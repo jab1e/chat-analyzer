@@ -1,202 +1,30 @@
 #!/usr/bin/env python3
-"""
-Privacy-Safe Chat Analyzer
-Anonymizes names → runs analysis → optionally cleans up
-No data ever leaves your machine.
+"""Backward-compatible privacy CLI entry point and re-export shim."""
 
-Privacy principles:
-- Names are replaced with inisial (A, B, C) untuk melindungi identitas
-- Teks pesan tidak diubah - hanya nama pengirim yang diganti
-- Anonimisasi hanya mengganti nama pengirim; teks pesan mungkin tetap memuat informasi pribadi lain
-- File .anon.txt yang sudah ada tidak di-overwrite
-- Hanya file yang dibuat oleh proses ini yang akan dihapus di cleanup
-"""
-
-import re
-import sys
-import json
-import argparse
 from pathlib import Path
-from datetime import datetime
-from typing import Dict, Optional
-import tempfile
-import uuid
+import sys
 
 if __package__ in (None, ""):
     _repo_root = str(Path(__file__).resolve().parent.parent)
     if _repo_root not in sys.path:
         sys.path.insert(0, _repo_root)
 
-from chat_analyzer.chat_analyzer_enhanced import (
-    AnalysisKey,
-    ChatAnalyzer,
-    ChatParser,
-    ReportGenerator,
-    markdown_to_docx,
-)
+from chat_analyzer.analysis import ChatAnalyzer
+from chat_analyzer.cli.privacy_cli import main
+from chat_analyzer.models import AnalysisKey
+from chat_analyzer.parsers import ChatParser
 from chat_analyzer.privacy import PrivacyWrapper
+from chat_analyzer.reporting import ReportGenerator, markdown_to_docx
 
+__all__ = [
+    "AnalysisKey",
+    "ChatAnalyzer",
+    "ChatParser",
+    "PrivacyWrapper",
+    "ReportGenerator",
+    "main",
+    "markdown_to_docx",
+]
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Privacy-Safe Chat Analyzer",
-        epilog="""
-Mode privasi:
-  --anonymize     Ganti nama dengan A, B, C sebelum analisis
-  --no-cleanup    Simpan file anonim (untuk debugging)
-  --restore       Kembalikan nama asli di laporan
-  --docx          Export ke format DOCX (butuh python-docx)
-        """
-    )
-    parser.add_argument('files', nargs='+', help='File chat export')
-    parser.add_argument('-o', '--output', help='File output atau direktori')
-    parser.add_argument('--anonymize', action='store_true', help='Anonymize names before analysis')
-    parser.add_argument('--no-cleanup', action='store_true', help='Keep anonymized file')
-    parser.add_argument('--restore', action='store_true', help='Restore names in final report')
-    parser.add_argument('--lang', choices=['id', 'en'], default='id')
-    parser.add_argument('--json', action='store_true')
-    parser.add_argument('--no-timeline', action='store_true')
-    parser.add_argument('--no-stage', action='store_true')
-    parser.add_argument('--docx', action='store_true', help='Export to DOCX format')
-
-    args = parser.parse_args()
-
-    input_files = []
-    for filepath_str in args.files:
-        filepath = Path(filepath_str)
-        if not filepath.exists():
-            print(f"❌ File tidak ditemukan: {filepath}", file=sys.stderr)
-            continue
-        input_files.append(filepath)
-
-    if not input_files:
-        print("❌ Tidak ada file yang valid", file=sys.stderr)
-        sys.exit(1)
-
-    # Determine output target. A path with no suffix (or an existing dir) is a directory.
-    output_dir = None
-    single_out = None
-    if args.output:
-        out_path = Path(args.output)
-        if out_path.is_dir() or out_path.suffix == '' or len(input_files) > 1:
-            output_dir = out_path
-            output_dir.mkdir(parents=True, exist_ok=True)
-        else:
-            single_out = out_path
-            single_out.parent.mkdir(parents=True, exist_ok=True)
-
-    warnings = []
-
-    for filepath in input_files:
-        print(f"📄 Memproses: {filepath.name}")
-
-        wrapper = None
-        analyze_file = filepath
-
-        if args.anonymize:
-            wrapper = PrivacyWrapper(filepath)
-            analyze_file = wrapper.anonymize()
-            print(f"  ✅ File sudah dinormalisasi")
-        else:
-            print("  ⚠️  RUNNING WITHOUT ANONYMIZATION - NAMA ADA DI LAPORAN", file=sys.stderr)
-            warnings.append(f"{filepath.name}: tanpa anonimisasi")
-            confirm = input("   Lanjutkan? (y/N): ").strip().lower()
-            if confirm != 'y':
-                print("   Dilewati.")
-                if wrapper:
-                    wrapper.cleanup()
-                continue
-
-        chat_parser = ChatParser()
-        try:
-            messages = chat_parser.parse_file(analyze_file)
-        except ValueError as e:
-            print(f"❌ Gagal parse: {e}", file=sys.stderr)
-            if wrapper:
-                wrapper.cleanup()
-            continue
-
-        print(f"  {len(messages)} pesan, {len(chat_parser.participants)} peserta")
-
-        analyzer = ChatAnalyzer(messages, chat_parser.participants)
-        results = analyzer.run_all()
-
-        if args.no_timeline:
-            results = [r for r in results if r.key != AnalysisKey.EMOTION_TIMELINE]
-        if args.no_stage:
-            results = [r for r in results if r.key != AnalysisKey.RELATIONSHIP_STAGE]
-
-        report_gen = ReportGenerator(results, chat_parser, args.lang)
-        markdown = report_gen.generate()
-
-        # Tambahkan pemetaan anonimisasi (referensi nama asli -> inisial)
-        if wrapper:
-            ref_map = wrapper.get_reference_map()
-            if ref_map:
-                md_lines = markdown.split('\n')
-                md_lines.append("\n## 🗝️ Pemetaan Anonimisasi")
-                md_lines.append("\nNama pengirim telah diganti untuk melindungi privasi:")
-                for real, anon in ref_map.items():
-                    md_lines.append(f"- **{anon}** → **{real}**")
-                md_lines.append("\n*Anda dapat menghapus bagian ini sebelum membagikan laporan.*")
-                markdown = '\n'.join(md_lines)
-
-        if wrapper and args.restore:
-            markdown = wrapper.restore_report(markdown)
-            print("  ✅ Nama dikembalikan di laporan")
-
-        # Penamaan output unik
-        if output_dir:
-            base_name = filepath.stem
-            if len(input_files) > 1:
-                base_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{filepath.stem}_analysis"
-            try:
-                out_file = output_dir / f"{base_name}.md"
-                out_file.write_text(markdown, encoding='utf-8')
-                print(f"  ✅ Laporan: {out_file}")
-                if args.json:
-                    json_file = out_file.with_suffix('.json')
-                    json_data = {
-                        'file': str(filepath),
-                        'format': chat_parser.format_detected,
-                        'participants': list(chat_parser.participants),
-                        'message_count': len(chat_parser.messages),
-                        'anonymized': args.anonymize,
-                        'analyses': [r.name for r in results]
-                    }
-                    json_file.write_text(json.dumps(json_data, ensure_ascii=False, indent=2), encoding='utf-8')
-                    print(f"  ✅ Data JSON: {json_file}")
-                if args.docx:
-                    try:
-                        docx_file = output_dir / f"{base_name}.docx"
-                        markdown_to_docx(markdown, docx_file)
-                        print(f"  ✅ Laporan DOCX: {docx_file}")
-                    except ImportError as e:
-                        print(f"  ❌ python-docx tidak tersedia: {e}", file=sys.stderr)
-                        print("     Laporan tetap tersimpan sebagai Markdown saja.")
-                        warnings.append(f"{filepath.name}: DOCX gagal (python-docx tidak tersedia)")
-            except Exception as e:
-                print(f"  ❌ Gagal menyimpan laporan: {e}", file=sys.stderr)
-                warnings.append(f"{filepath.name}: gagal menyimpan output")
-        elif single_out:
-            out_file = single_out
-            out_file.write_text(markdown, encoding='utf-8')
-            print(f"  ✅ Laporan: {out_file}")
-        else:
-            print(markdown)
-
-        if wrapper and not args.no_cleanup:
-            wrapper.cleanup()
-
-        print()
-
-    if warnings:
-        print("=== PERINGATAN ===", file=sys.stderr)
-        for w in warnings:
-            print(f"  ⚠️ {w}", file=sys.stderr)
-
-    print("\nSelesai. Gunakan laporan ini untuk refleksi pribadi, bukan diagnosis.", file=sys.stderr)
-
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -3,10 +3,32 @@
 from collections import defaultdict
 from typing import Any, Dict, List
 
-from ..models import AnalysisKey
+from ..models import AnalysisKey, AnalysisResult
 from .stack import Domain, ResearchSource, ResearchStack
 
 RESEARCH_STACK_AVAILABLE = True
+
+DEFAULT_RESEARCH_KEYS: Dict[str, List[str]] = {
+    AnalysisKey.INITIATION_BALANCE: ["attachment_communication"],
+    AnalysisKey.RESPONSE_TIME: ["text_expectations", "attachment_communication", "ghosting_correlates"],
+    AnalysisKey.MESSAGE_LENGTH: ["attachment_communication"],
+    AnalysisKey.QUESTION_PATTERNS: ["relational_aggression"],
+    AnalysisKey.REPETITION_PATTERNS: ["emotional_abuse_attachment"],
+    AnalysisKey.VALIDATION_SEEKING: ["emotional_abuse_attachment", "ghosting_correlates", "attachment_communication"],
+    AnalysisKey.DOUBLE_TEXT: ["ghosting_breadcrumbing", "ghosting_correlates", "situationship_ambiguity"],
+    AnalysisKey.EMOTION_TIMELINE: ["situationship_ambiguity"],
+    AnalysisKey.RELATIONSHIP_STAGE: ["situationship_ambiguity", "situationship_scale", "attachment_communication"],
+}
+
+
+def enrich_results_with_research(results: List[AnalysisResult]) -> List[AnalysisResult]:
+    """Attach static ResearchEvidence entries to AnalysisResult objects after ChatAnalyzer.run_all()."""
+    for r in results:
+        if r.research_evidence is None:
+            keys = DEFAULT_RESEARCH_KEYS.get(r.key)
+            if keys:
+                r.research_evidence = ResearchEvidence.format_evidence(keys)
+    return results
 
 
 class ResearchEvidence:
