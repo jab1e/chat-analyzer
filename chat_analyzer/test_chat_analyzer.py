@@ -339,17 +339,20 @@ class TestAnalysisResultKeys(unittest.TestCase):
         self.assertEqual(len(keys), 8)
 
     def test_e_deep_researcher_dispatches_all_keys(self):
-        """Test E: DeepResearcher.get_comprehensive_evidence maps all 9 analysis keys."""
+        """Test E: DeepResearcher.get_comprehensive_evidence maps all evidence-backed analysis keys."""
         from dataclasses import asdict
-        from chat_analyzer_enhanced import DeepResearcher, RESEARCH_STACK_AVAILABLE
+        from chat_analyzer_enhanced import AnalysisKey, DeepResearcher, RESEARCH_STACK_AVAILABLE
         if not RESEARCH_STACK_AVAILABLE:
             self.skipTest("research_stack not available")
         _, results = self._run_sample()
         dr = DeepResearcher()
         bundle = dr.get_comprehensive_evidence([asdict(r) for r in results])
         for r in results:
-            self.assertIn(r.name, bundle)
-            self.assertGreater(len(bundle[r.name]), 0)
+            if r.key == AnalysisKey.QUESTION_PATTERNS:
+                self.assertNotIn(r.name, bundle)
+            else:
+                self.assertIn(r.name, bundle)
+                self.assertGreater(len(bundle[r.name]), 0)
 
     def test_h_unknown_key_handled_safely(self):
         """Test H: Unknown key does not crash ReportGenerator or mis-map in DeepResearcher."""
@@ -371,6 +374,98 @@ class TestAnalysisResultKeys(unittest.TestCase):
             dr = DeepResearcher()
             bundle = dr.get_comprehensive_evidence([asdict(unknown)])
             self.assertEqual(bundle, {})
+
+
+class TestT001Corrections(unittest.TestCase):
+    """Regression tests for T-001 minor corrections C-001, C-002, C-003."""
+
+    def setUp(self):
+        self.sample_path = Path(__file__).parent / "sample_chat.txt"
+
+    def _run_sample(self):
+        from chat_analyzer_enhanced import ChatParser, ChatAnalyzer
+        parser = ChatParser()
+        messages = parser.parse_file(self.sample_path)
+        analyzer = ChatAnalyzer(messages, parser.participants)
+        return parser, analyzer.run_all()
+
+    def test_c001_message_length_maps_to_attachment_communication(self):
+        """C-001: MESSAGE_LENGTH evidence uses attachment_communication, not ghosting_breadcrumbing."""
+        from dataclasses import asdict
+        from chat_analyzer_enhanced import AnalysisKey, DeepResearcher, RESEARCH_STACK_AVAILABLE
+        if not RESEARCH_STACK_AVAILABLE:
+            self.skipTest("research_stack not available")
+        _, results = self._run_sample()
+        msg_len = next(r for r in results if r.key == AnalysisKey.MESSAGE_LENGTH)
+        dr = DeepResearcher()
+        bundle = dr.get_comprehensive_evidence([asdict(msg_len)])
+        self.assertIn(msg_len.name, bundle)
+        domains = {ev["domain"] for ev in bundle[msg_len.name]}
+        self.assertIn("attachment_communication", domains)
+        self.assertNotIn("ghosting_breadcrumbing", domains)
+
+    def test_c002_question_patterns_uses_neutral_no_evidence_fallback(self):
+        """C-002: QUESTION_PATTERNS does not force validation_seeking or relational_aggression."""
+        from dataclasses import asdict
+        from chat_analyzer_enhanced import AnalysisKey, DeepResearcher, RESEARCH_STACK_AVAILABLE
+        if not RESEARCH_STACK_AVAILABLE:
+            self.skipTest("research_stack not available")
+        _, results = self._run_sample()
+        q_res = next(r for r in results if r.key == AnalysisKey.QUESTION_PATTERNS)
+        dr = DeepResearcher()
+        bundle = dr.get_comprehensive_evidence([asdict(q_res)])
+        self.assertNotIn(q_res.name, bundle)
+
+    def test_c003_legacy_five_arg_constructor_and_empty_key_report_dispatch(self):
+        """C-003: Legacy 5-arg AnalysisResult with empty key renders metric table via name fallback."""
+        from chat_analyzer_enhanced import AnalysisResult, ReportGenerator
+        parser, _ = self._run_sample()
+        legacy = AnalysisResult(
+            "Panjang Pesan",
+            "Rata-rata jumlah kata per pesan",
+            {
+                "Aku": {"total_messages": 10, "total_words": 50, "avg_words": 5.0, "avg_chars": 25.0},
+                "Dia": {"total_messages": 10, "total_words": 40, "avg_words": 4.0, "avg_chars": 20.0},
+            },
+            "Panjang pesan seimbang.",
+            "Rekomendasi.",
+        )
+        self.assertEqual(legacy.key, "")
+        report = ReportGenerator([legacy], parser).generate()
+        self.assertIn("| Rata-rata kata/pesan |", report)
+        self.assertIn("| Panjang Pesan | Ratio Aku/Dia |", report)
+
+    def test_c003_valid_key_takes_priority_over_display_name(self):
+        """C-003: Valid stable key takes priority over display name even if name matches another metric."""
+        from chat_analyzer_enhanced import AnalysisKey, AnalysisResult, ReportGenerator
+        parser, _ = self._run_sample()
+        res = AnalysisResult(
+            key=AnalysisKey.DOUBLE_TEXT,
+            name="Panjang Pesan",  # Deliberately misleading legacy name
+            description="Test priority",
+            findings={"Aku": {"double_text_count": 4, "sequences": []}, "Dia": {"double_text_count": 0, "sequences": []}},
+            insight="Double text insight",
+            recommendation="Rec",
+        )
+        report = ReportGenerator([res], parser).generate()
+        self.assertIn("| Double/Triple Text |", report)
+        self.assertNotIn("| Rata-rata kata/pesan |", report)
+
+    def test_c003_unknown_non_empty_key_does_not_fallback_to_name(self):
+        """C-003: Unknown non-empty key must not fall back to display name."""
+        from chat_analyzer_enhanced import AnalysisResult, ReportGenerator
+        parser, _ = self._run_sample()
+        res = AnalysisResult(
+            key="unknown_custom_key",
+            name="Panjang Pesan",
+            description="Test unknown non-empty key",
+            findings={"Aku": {"total_messages": 1, "total_words": 1, "avg_words": 1.0, "avg_chars": 1.0}},
+            insight="Custom insight",
+            recommendation="Custom rec",
+        )
+        report = ReportGenerator([res], parser).generate()
+        self.assertIn("## 1. Panjang Pesan", report)
+        self.assertNotIn("| Rata-rata kata/pesan |", report)
 
 
 if __name__ == '__main__':

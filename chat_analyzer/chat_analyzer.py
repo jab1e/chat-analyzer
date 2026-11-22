@@ -654,10 +654,28 @@ class ChatAnalyzer:
 class ReportGenerator:
     """Generate laporan Markdown"""
 
+    _LEGACY_NAME_TO_KEY = {
+        "Keseimbangan Inisiasi": AnalysisKey.INITIATION_BALANCE,
+        "Kecepatan Respons": AnalysisKey.RESPONSE_TIME,
+        "Panjang Pesan": AnalysisKey.MESSAGE_LENGTH,
+        "Pola Pertanyaan": AnalysisKey.QUESTION_PATTERNS,
+        "Pola Repetisi": AnalysisKey.REPETITION_PATTERNS,
+        "Mencari Validasi Emosional": AnalysisKey.VALIDATION_SEEKING,
+        "Kecenderungan Pencarian Validasi Emosional": AnalysisKey.VALIDATION_SEEKING,
+        "Kirim Ulang Tanpa Balasan (Double Text)": AnalysisKey.DOUBLE_TEXT,
+        "Timeline Emosi": AnalysisKey.EMOTION_TIMELINE,
+    }
+
     def __init__(self, results: List[AnalysisResult], parser: ChatParser, language: str = 'id'):
         self.results = results
         self.parser = parser
         self.language = language
+
+    def _resolve_key(self, result: AnalysisResult) -> str:
+        """Return stable key when present; fall back to legacy display name only if key is empty."""
+        if result.key:
+            return result.key
+        return self._LEGACY_NAME_TO_KEY.get(result.name, "")
 
     def generate(self) -> str:
         lines = []
@@ -674,6 +692,7 @@ class ReportGenerator:
         lines.append("")
 
         for i, r in enumerate(self.results, 1):
+            r_key = self._resolve_key(r)
             lines.append(f"## {i}. {r.name}")
             lines.append("")
             lines.append(f"*{r.description}*")
@@ -683,26 +702,26 @@ class ReportGenerator:
             lines.append("### Temuan")
             lines.append("")
 
-            if r.key == AnalysisKey.INITIATION_BALANCE:
+            if r_key == AnalysisKey.INITIATION_BALANCE:
                 for sender, data in r.findings.items():
                     lines.append(f"- **{sender}**: {data['initiations']} inisiasi ({data['percentage']}%)")
 
-            elif r.key == AnalysisKey.RESPONSE_TIME:
+            elif r_key == AnalysisKey.RESPONSE_TIME:
                 for sender, data in r.findings.items():
                     if data['count'] > 0:
                         lines.append(f"- **{sender}**: rata-rata {data['avg_minutes']:.0f} menit ({data['avg_hours']:.1f} jam), median {data['median_minutes']:.0f} menit, dari {data['count']} respons")
                     else:
                         lines.append(f"- **{sender}**: tidak ada data respons")
 
-            elif r.key == AnalysisKey.MESSAGE_LENGTH:
+            elif r_key == AnalysisKey.MESSAGE_LENGTH:
                 for sender, data in r.findings.items():
                     lines.append(f"- **{sender}**: {data['total_messages']} pesan, {data['total_words']} total kata, rata-rata {data['avg_words']:.1f} kata/pesan")
 
-            elif r.key == AnalysisKey.QUESTION_PATTERNS:
+            elif r_key == AnalysisKey.QUESTION_PATTERNS:
                 for sender, data in r.findings.items():
                     lines.append(f"- **{sender}**: {data['questions_asked']} pertanyaan, ~{data['estimated_answered']} terjawab ({data['answer_rate']}%)")
 
-            elif r.key == AnalysisKey.REPETITION_PATTERNS:
+            elif r_key == AnalysisKey.REPETITION_PATTERNS:
                 for sender, cats in r.findings.items():
                     if cats:
                         lines.append(f"- **{sender}**:")
@@ -711,19 +730,19 @@ class ReportGenerator:
                     else:
                         lines.append(f"- **{sender}**: tidak ada pola repetisi signifikan")
 
-            elif r.key == AnalysisKey.VALIDATION_SEEKING:
+            elif r_key == AnalysisKey.VALIDATION_SEEKING:
                 for sender, data in r.findings.items():
                     lines.append(f"- **{sender}**: {data['count']} kali")
                     for ex in data['examples']:
                         lines.append(f"  - Contoh: \"{ex}...\"")
 
-            elif r.key == AnalysisKey.DOUBLE_TEXT:
+            elif r_key == AnalysisKey.DOUBLE_TEXT:
                 for sender, data in r.findings.items():
                     lines.append(f"- **{sender}**: {data['double_text_count']} kali")
                     for seq in data['sequences'][:3]:
                         lines.append(f"  - {seq['count']} pesan berurutan ({seq['first']} - {seq['last']})")
 
-            elif r.key == AnalysisKey.EMOTION_TIMELINE:
+            elif r_key == AnalysisKey.EMOTION_TIMELINE:
                 for t in r.findings['timeline'][:12]:
                     sender_info = ""
                     if t['senders']:
@@ -756,39 +775,40 @@ class ReportGenerator:
         # Auto-detect pola merah
         red_flags = []
         for r in self.results:
-            if r.key == AnalysisKey.INITIATION_BALANCE:
+            r_key = self._resolve_key(r)
+            if r_key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
                     if diff > 40:
                         red_flags.append(f"⚠️ Inisiasi sangat tidak seimbang ({diff:.0f}% selisih)")
-            elif r.key == AnalysisKey.RESPONSE_TIME:
+            elif r_key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     if r.findings[a]['avg_hours'] > 6 and r.findings[b]['avg_hours'] < 0.5:
                         red_flags.append(f"⚠️ Respons asimetris: {a} {r.findings[a]['avg_hours']:.1f} jam vs {b} {r.findings[b]['avg_hours']:.1f} jam")
-            elif r.key == AnalysisKey.MESSAGE_LENGTH:
+            elif r_key == AnalysisKey.MESSAGE_LENGTH:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     ratio = r.findings[a]['avg_words'] / r.findings[b]['avg_words'] if r.findings[b]['avg_words'] > 0 else 0
                     if ratio > 4 or ratio < 0.25:
                         red_flags.append(f"⚠️ Panjang pesan sangat tidak seimbang (ratio {max(ratio, 1/ratio):.1f}x)")
-            elif r.key == AnalysisKey.QUESTION_PATTERNS:
+            elif r_key == AnalysisKey.QUESTION_PATTERNS:
                 for sender, data in r.findings.items():
                     if data['questions_asked'] > 5 and data['answer_rate'] < 30:
                         red_flags.append(f"⚠️ {sender}: banyak pertanyaan ({data['questions_asked']}) tapi jarang dijawab ({data['answer_rate']}%)")
-            elif r.key == AnalysisKey.VALIDATION_SEEKING:
+            elif r_key == AnalysisKey.VALIDATION_SEEKING:
                 for sender, data in r.findings.items():
                     if data['count'] > 8:
                         red_flags.append(f"⚠️ {sender}: mencari validasi emosional berulang ({data['count']}x)")
-            elif r.key == AnalysisKey.DOUBLE_TEXT:
+            elif r_key == AnalysisKey.DOUBLE_TEXT:
                 for sender, data in r.findings.items():
                     if data['double_text_count'] > 5:
                         red_flags.append(f"⚠️ {sender}: double/triple text sering ({data['double_text_count']}x)")
-            elif r.key == AnalysisKey.EMOTION_TIMELINE:
+            elif r_key == AnalysisKey.EMOTION_TIMELINE:
                 if 'menjadi lebih negatif' in r.findings['trend'].lower():
                     red_flags.append(f"⚠️ Tren emosi menurun: {r.findings['trend']}")
 
