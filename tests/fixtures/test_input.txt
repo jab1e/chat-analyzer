@@ -1,0 +1,34 @@
+[12/01/2024, 10:00:00] Ani: Hai Budi, apa kabar?
+[12/01/2024, 10:01:00] Budi: Hai Ani, kabar baik. Kamu?
+[12/01/2024, 10:02:00] Ani: Aku baik juga. Sayang kan?
+[12/01/2024, 10:03:00] Budi: Iya sayang.
+[12/01/2024, 10:04:00] Ani: Janji tidak pergi ya?
+[12/01/2024, 10:05:00] Budi: Janji, aku tidak pergi.
+[12/01/2024, 10:06:00] Ani: Kamu sayang kan aku?
+[12/01/2024, 10:07:00] Budi: Iya, aku sayang kamu.
+[12/01/2024, 10:08:00] Ani: Percaya aku ya?
+[12/01/2024, 10:09:00] Budi: Percaya.
+[12/01/2024, 10:10:00] Ani: Penting banget buat aku.
+[12/01/2024, 10:11:00] Budi: Oke, aku paham.
+[13/01/2024, 08:00:00] Ani: Pagi sayang!
+[13/01/2024, 08:05:00] Budi: Pagi. Gimana tidurnya?
+[13/01/2024, 08:10:00] Ani: Tidur baik. Kamu?
+[13/01/2024, 08:15:00] Budi: Biasa aja.
+[13/01/2024, 08:20:00] Ani: Aku kangen kamu.
+[13/01/2024, 08:25:00] Budi: Aku juga kangen.
+[14/01/2024, 20:00:00] Ani: Malam Budi. Udah makan?
+[14/01/2024, 20:10:00] Budi: Belum. Lagi sibuk.
+[14/01/2024, 20:15:00] Ani: Oke, makan ya nanti. Jangan lupa.
+[14/01/2024, 20:20:00] Budi: Iya, makasih sayang.
+[15/01/2024, 12:00:00] Ani: Siang! Apa kabar?
+[15/01/2024, 12:30:00] Budi: Siang. Kabar baik.
+[15/01/2024, 12:35:00] Ani: Sayang kan masih?
+[15/01/2024, 12:40:00] Budi: Iya sayang, kenapa tanya terus?
+[15/01/2024, 12:45:00] Ani: Cuma mau yakin aja. Janji tidak pergi.
+[15/01/2024, 12:50:00] Budi: Udah bilang janji. Aku tidak pergi.
+[16/01/2024, 18:00:00] Ani: Sore Budi. Gimana kerjaan?
+[16/01/2024, 18:15:00] Budi: Capek. Stress.
+[16/01/2024, 18:20:00] Ani: Aduh, maaf ya. Istirahat ya nanti.
+[16/01/2024, 18:25:00] Budi: Iya. Kamu juga istirahat.
+[16/01/2024, 18:30:00] Ani: Iya. Sayang kamu ya.
+[16/01/2024, 18:35:00] Budi: Aku juga sayang kamu.

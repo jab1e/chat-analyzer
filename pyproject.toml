@@ -18,4 +18,5 @@ dev = ["pytest"]
 include = ["chat_analyzer*"]
 
 [tool.pytest.ini_options]
-testpaths = ["chat_analyzer"]
+testpaths = ["tests"]
+pythonpath = ["."]

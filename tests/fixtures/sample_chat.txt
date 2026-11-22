@@ -1,0 +1,41 @@
+[15/01/2024, 10:30:15] Aku: Hai, apa kabar?
+[15/01/2024, 10:31:20] Dia: Hai! Kabar baik, kamu?
+[15/01/2024, 10:32:00] Aku: Baik juga. Lagi apa?
+[15/01/2024, 10:32:45] Dia: Lagi kerja, sibuk banget hari ini
+[15/01/2024, 10:33:10] Aku: Oh ya udah, semangat ya
+[15/01/2024, 10:33:20] Aku: Jangan lupa makan ya
+[15/01/2024, 10:33:30] Aku: Sayang kan
+[15/01/2024, 10:35:00] Dia: Iya iya, makasih
+[15/01/2024, 10:35:15] Aku: Iya kan sayang?
+[15/01/2024, 10:36:00] Dia: Iya
+[15/01/2024, 10:40:00] Aku: Kamu sayang kan sama aku?
+[15/01/2024, 10:41:00] Dia: Ya udah lah
+[15/01/2024, 10:42:00] Aku: Maaf ya, cuma nanya
+[15/01/2024, 10:42:30] Aku: Ya udah deh
+[15/01/2024, 10:43:00] Aku: Bye
+[16/01/2024, 09:00:00] Aku: Pagii
+[16/01/2024, 09:05:00] Dia: Pagi
+[16/01/2024, 09:10:00] Aku: Gimana kabarnya hari ini?
+[16/01/2024, 09:15:00] Dia: Biasa aja
+[16/01/2024, 09:20:00] Aku: Oh gitu. Udah makan?
+[16/01/2024, 09:25:00] Dia: Belum
+[16/01/2024, 09:30:00] Aku: Makan apa nanti?
+[16/01/2024, 09:35:00] Dia: Ga tau
+[16/01/2024, 09:40:00] Aku: Ya udah, aku pergi dulu
+[16/01/2024, 09:41:00] Aku: Dadah
+[15/02/2024, 20:00:00] Aku: Sayang, kenapa kamu jarang balas chat aku?
+[15/02/2024, 20:05:00] Dia: Sibuk
+[15/02/2024, 20:06:00] Aku: Tapi dulu kamu selalu balas cepet
+[15/02/2024, 20:07:00] Aku: Aku kecewa banget
+[15/02/2024, 20:08:00] Aku: Kamu masih sayang kan sama aku?
+[15/02/2024, 20:10:00] Dia: Ya udah
+[15/02/2024, 20:11:00] Aku: Maaf ya, aku cuma sedih
+[15/02/2024, 20:12:00] Aku: Sayang kan?
+[15/02/2024, 20:15:00] Dia: Iya
+[15/03/2024, 14:00:00] Aku: Hai
+[15/03/2024, 14:05:00] Aku: Kamu di mana?
+[15/03/2024, 14:10:00] Aku: Balas dong
+[15/03/2024, 14:15:00] Aku: Aku khawatir
+[15/03/2024, 14:20:00] Dia: Di rumah
+[15/03/2024, 14:21:00] Aku: Oh ok
+[15/03/2024, 14:22:00] Aku: Ya udah
