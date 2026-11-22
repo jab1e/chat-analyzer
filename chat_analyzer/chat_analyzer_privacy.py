@@ -44,39 +44,84 @@ class PrivacyWrapper:
         self.reverse_mapping: Dict[str, str] = {}  # letter -> real_name
         self._cleanup_requested = False  # Track apakah cleanup diminta
     
+    _FORMAT_SPECS = [
+        ("whatsapp", ChatParser.WHATSAPP_PATTERN),
+        ("whatsapp_alt", ChatParser.WHATSAPP_ALT_PATTERN),
+        ("whatsapp_id", ChatParser.WHATSAPP_ID_PATTERN),
+        ("generic", ChatParser.GENERIC_PATTERN),
+    ]
+
+    @staticmethod
+    def _next_label(index: int) -> str:
+        if index < 26:
+            return chr(65 + index)
+        return f"P{index + 1}"
+
+    def _detect_format(self, lines) -> Optional[tuple]:
+        for line in lines[:50]:
+            stripped = line.strip()
+            if not stripped:
+                continue
+            for fmt, pattern in self._FORMAT_SPECS:
+                if pattern.match(stripped):
+                    return fmt, pattern
+        return None
+
+    @staticmethod
+    def _format_line(fmt: str, groups: tuple, anon_name: str) -> str:
+        if fmt == "whatsapp":
+            date, time_str, _, message = groups
+            return f"[{date}, {time_str}] {anon_name}: {message}"
+        if fmt == "whatsapp_alt":
+            date, time_str, _, message = groups
+            return f"{date}, {time_str} - {anon_name}: {message}"
+        if fmt == "whatsapp_id":
+            date, time_str, _, message = groups
+            return f"{date} {time_str} - {anon_name}: {message}"
+        dt_str, _, message = groups
+        return f"{dt_str} {anon_name}: {message}"
+
     def anonymize(self) -> Path:
-        """Replace real names with A, B, C..."""
+        """Replace real names with A, B, C... across all supported parser formats."""
         content = self.original_file.read_text(encoding='utf-8', errors='ignore')
         lines = content.splitlines()
-        
-        # First pass: discover names
-        name_pattern = re.compile(
-            r'^\[(\d{1,2}/\d{1,2}/\d{4}),\s*(\d{1,2}:\d{2}(?::\d{2})?)\]\s*([^:]+):\s*(.+)$'
-        )
-        
-        for line in lines:
-            match = name_pattern.match(line.strip())
-            if match:
-                name = match.group(3).strip()
-                if name not in self.name_mapping:
-                    letter = chr(65 + len(self.name_mapping))  # A, B, C...
-                    self.name_mapping[name] = letter
-                    self.reverse_mapping[letter] = name
-        
-        # Second pass: replace names
-        anonymized_lines = []
-        for line in lines:
-            match = name_pattern.match(line.strip())
-            if match:
-                date = match.group(1)
-                time = match.group(2)
-                name = match.group(3).strip()
-                message = match.group(4)
-                anon_name = self.name_mapping.get(name, name)
-                anonymized_lines.append(f"[{date}, {time}] {anon_name}: {message}")
-            else:
-                anonymized_lines.append(line)
-        
+
+        self.name_mapping = {}
+        self.reverse_mapping = {}
+
+        detected = self._detect_format(lines)
+        if detected is not None:
+            fmt, pattern = detected
+            sender_idx = 2 if fmt == "generic" else 3
+
+            # First pass: discover non-empty sender names
+            for line in lines:
+                match = pattern.match(line.strip())
+                if match:
+                    name = match.group(sender_idx).strip()
+                    if not name:
+                        continue
+                    if name not in self.name_mapping:
+                        label = self._next_label(len(self.name_mapping))
+                        self.name_mapping[name] = label
+                        self.reverse_mapping[label] = name
+
+            # Second pass: replace sender names while preserving timestamps and content
+            anonymized_lines = []
+            for line in lines:
+                match = pattern.match(line.strip())
+                if match:
+                    name = match.group(sender_idx).strip()
+                    if name:
+                        anon_name = self.name_mapping.get(name, name)
+                        anonymized_lines.append(self._format_line(fmt, match.groups(), anon_name))
+                    else:
+                        anonymized_lines.append(line)
+                else:
+                    anonymized_lines.append(line)
+        else:
+            anonymized_lines = lines
+
         # Buat file anonim dengan nama unik di folder yang sama
         # Hindari overwrite file yang sudah ada
         original_stem = self.original_file.stem
@@ -84,13 +129,13 @@ class PrivacyWrapper:
             anon_name = self.original_file.with_name(f"{original_stem}_anon_{self._unique_id}.txt")
         else:
             anon_name = self.original_file.parent / f"{original_stem}_anon_{self._unique_id}.txt"
-        
+
         self.anonymized_file = anon_name
         self.anonymized_file.write_text('\n'.join(anonymized_lines), encoding='utf-8')
-        
+
         # NOTA: Kami tidak mencetak mapping nama ke terminal untuk melindungi privasi
         # Mapping hanya tersedia secara programatik jika diperlukan
-        
+
         return self.anonymized_file
     
     def cleanup(self):

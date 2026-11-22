@@ -619,5 +619,148 @@ class TestT002MathAndCrashFixes(unittest.TestCase):
         self.assertIn("Tidak ada pesan", report)
 
 
+class TestT003PrivacyAllFormats(unittest.TestCase):
+    """Regression tests for T-003 (BUG-004/BUG-008): PrivacyWrapper across all 4 parser formats."""
+
+    def setUp(self):
+        self.tmp_dir = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
+    def _anonymize_and_parse(self, filename: str, text: str):
+        from chat_analyzer_privacy import PrivacyWrapper
+        from chat_analyzer_enhanced import ChatParser
+        src = self.tmp_dir / filename
+        src.write_text(text, encoding="utf-8")
+        wrapper = PrivacyWrapper(src)
+        anon_path = wrapper.anonymize()
+        parser = ChatParser()
+        msgs = parser.parse_file(anon_path)
+        return wrapper, anon_path, parser, msgs, text
+
+    def test_01_whatsapp_format_anonymized_and_parseable(self):
+        text = (
+            "[15/01/2024, 10:30:15] Alice: Halo Bob\n"
+            "[15/01/2024, 10:31:20] Bob: Hai Alice, apa kabar?\n"
+        )
+        wrapper, anon_path, parser, msgs, _ = self._anonymize_and_parse("wa.txt", text)
+        self.assertEqual(parser.format_detected, "whatsapp")
+        self.assertEqual([m.sender for m in msgs], ["A", "B"])
+        self.assertEqual(wrapper.get_reference_map(), {"Alice": "A", "Bob": "B"})
+        wrapper.cleanup()
+
+    def test_02_whatsapp_alt_format_anonymized_and_parseable(self):
+        text = (
+            "15/01/2024, 10:30 - Alice: Halo Bob\n"
+            "15/01/2024, 10:31 - Bob: Hai Alice, apa kabar?\n"
+        )
+        wrapper, anon_path, parser, msgs, _ = self._anonymize_and_parse("wa_alt.txt", text)
+        self.assertEqual(parser.format_detected, "whatsapp_alt")
+        self.assertEqual([m.sender for m in msgs], ["A", "B"])
+        self.assertEqual(wrapper.get_reference_map(), {"Alice": "A", "Bob": "B"})
+        anon_text = anon_path.read_text(encoding="utf-8")
+        self.assertNotIn("15/01/2024, 10:30 - Alice:", anon_text)
+        wrapper.cleanup()
+
+    def test_03_whatsapp_id_format_anonymized_and_parseable(self):
+        text = (
+            "15/01/24 10.30 - Alice: Halo Bob\n"
+            "15/01/24 10.31 - Bob: Hai Alice, apa kabar?\n"
+        )
+        wrapper, anon_path, parser, msgs, _ = self._anonymize_and_parse("wa_id.txt", text)
+        self.assertEqual(parser.format_detected, "whatsapp_id")
+        self.assertEqual([m.sender for m in msgs], ["A", "B"])
+        self.assertEqual(wrapper.get_reference_map(), {"Alice": "A", "Bob": "B"})
+        wrapper.cleanup()
+
+    def test_04_generic_iso_format_anonymized_and_parseable(self):
+        text = (
+            "2024-01-15 10:30:15 Alice: Halo Bob\n"
+            "2024-01-15T10:31:20 Bob: Hai Alice, apa kabar?\n"
+        )
+        wrapper, anon_path, parser, msgs, _ = self._anonymize_and_parse("generic.txt", text)
+        self.assertEqual(parser.format_detected, "generic")
+        self.assertEqual([m.sender for m in msgs], ["A", "B"])
+        self.assertEqual(wrapper.get_reference_map(), {"Alice": "A", "Bob": "B"})
+        wrapper.cleanup()
+
+    def test_05_multiple_and_repeated_participants_consistent(self):
+        text = (
+            "15/01/2024, 10:30 - Alice: Satu\n"
+            "15/01/2024, 10:31 - Bob: Dua\n"
+            "15/01/2024, 10:32 - Charlie: Tiga\n"
+            "15/01/2024, 10:33 - Alice: Empat\n"
+            "15/01/2024, 10:34 - Charlie: Lima\n"
+        )
+        wrapper, _, _, msgs, _ = self._anonymize_and_parse("multi.txt", text)
+        self.assertEqual([m.sender for m in msgs], ["A", "B", "C", "A", "C"])
+        self.assertEqual(wrapper.get_reference_map(), {"Alice": "A", "Bob": "B", "Charlie": "C"})
+        wrapper.cleanup()
+
+    def test_06_participant_name_in_message_content_not_corrupted(self):
+        """Ordinary words/names inside message body are preserved per PrivacyWrapper spec."""
+        text = (
+            "15/01/2024, 10:30 - Budi: Budi mau makan dulu\n"
+            "15/01/2024, 10:31 - Ani: Oke Budi\n"
+        )
+        wrapper, _, _, msgs, _ = self._anonymize_and_parse("content_name.txt", text)
+        self.assertEqual([m.sender for m in msgs], ["A", "B"])
+        self.assertEqual(msgs[0].content, "Budi mau makan dulu")
+        self.assertEqual(msgs[1].content, "Oke Budi")
+        wrapper.cleanup()
+
+    def test_07_empty_conversation_handled_safely(self):
+        from chat_analyzer_privacy import PrivacyWrapper
+        src = self.tmp_dir / "empty.txt"
+        src.write_text("", encoding="utf-8")
+        wrapper = PrivacyWrapper(src)
+        anon_path = wrapper.anonymize()
+        self.assertTrue(anon_path.exists())
+        self.assertEqual(anon_path.read_text(encoding="utf-8"), "")
+        self.assertEqual(wrapper.get_reference_map(), {})
+        wrapper.cleanup()
+
+    def test_08_malformed_empty_sender_does_not_crash_or_map_empty(self):
+        from chat_analyzer_privacy import PrivacyWrapper
+        src = self.tmp_dir / "malformed.txt"
+        text = (
+            "15/01/2024, 10:30 -   : Pesan tanpa pengirim\n"
+            "15/01/2024, 10:31 - Alice: Pesan valid\n"
+        )
+        src.write_text(text, encoding="utf-8")
+        wrapper = PrivacyWrapper(src)
+        anon_path = wrapper.anonymize()
+        self.assertEqual(wrapper.get_reference_map(), {"Alice": "A"})
+        anon_text = anon_path.read_text(encoding="utf-8")
+        self.assertIn("A: Pesan valid", anon_text)
+        wrapper.cleanup()
+
+    def test_09_timestamps_order_and_original_file_preserved(self):
+        text = (
+            "15/01/24 10.30 - Alice: Pertama\n"
+            "lanjutan baris kedua\n"
+            "15/01/24 10.35 - Bob: Kedua\n"
+        )
+        src = self.tmp_dir / "preserve.txt"
+        src.write_text(text, encoding="utf-8")
+        from chat_analyzer_privacy import PrivacyWrapper
+        from chat_analyzer_enhanced import ChatParser
+        wrapper = PrivacyWrapper(src)
+        anon_path = wrapper.anonymize()
+
+        # Original input file must remain completely untouched
+        self.assertEqual(src.read_text(encoding="utf-8"), text)
+
+        parser = ChatParser()
+        msgs = parser.parse_file(anon_path)
+        self.assertEqual(len(msgs), 2)
+        self.assertEqual(msgs[0].timestamp.strftime("%Y-%m-%d %H:%M"), "2024-01-15 10:30")
+        self.assertEqual(msgs[1].timestamp.strftime("%Y-%m-%d %H:%M"), "2024-01-15 10:35")
+        self.assertEqual(msgs[0].content, "Pertama\nlanjutan baris kedua")
+        self.assertEqual(msgs[1].content, "Kedua")
+        wrapper.cleanup()
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
