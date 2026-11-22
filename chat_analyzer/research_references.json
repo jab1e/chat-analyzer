@@ -1,0 +1,49 @@
+{
+  "situationship_ambiguity": {
+    "citation": "Christensen & Malae (2026). From Courtship to Situationship: Understanding the Rise of Relationship Ambiguity in Young Adulthood. Sociology Compass.",
+    "doi": "10.1111/soc4.70260",
+    "key_finding": "Situationships are liminal relational forms where partners are neither fully committed nor entirely casual. Relationship ambiguity has increased as courtship pathways became less standardized.",
+    "relevance": "Validates analyzing communication patterns differently based on relationship stage"
+  },
+  "ghosting_breadcrumbing": {
+    "citation": "Navarro et al. (2021). Ghosting and breadcrumbing: prevalence and relations with online dating behaviors among young adults. Escritos de Psicología.",
+    "doi": "10.24310/espsiescpsi.v13i2.9960",
+    "key_finding": "Ghosting (sudden cessation of contact) and breadcrumbing (sending flirtatious but non-committal messages) are common digital dating behaviors. Both correlate with attachment anxiety and avoidance.",
+    "relevance": "Double-texting after no response may be response to breadcrumbing behavior"
+  },
+  "ghosting_correlates": {
+    "citation": "Freedman et al. (2020). Psychological Correlates of Ghosting and Breadcrumbing Experiences. Int. J. Environmental Research and Public Health.",
+    "doi": "10.3390/ijerph17031116",
+    "key_finding": "People high in attachment anxiety are MORE likely to be ghosted; avoidant individuals more likely to ghost others. Ghosting victims report higher loneliness.",
+    "relevance": "Anxious attachment individuals may experience more ambiguous communication patterns"
+  },
+  "attachment_communication": {
+    "citation": "Zhang & Zheng (2021). Masculine Voices Predict Attachment Style and Relationship Communication Patterns in Romantic Relationships. Journal of Sex & Marital Therapy.",
+    "doi": "10.1080/0092623x.2020.1869125",
+    "key_finding": "Attachment style predicts communication patterns in romantic relationships. Secure attachment associated with more open, direct communication.",
+    "relevance": "Attachment theory provides framework for understanding communication patterns"
+  },
+  "text_expectations": {
+    "citation": "Coyne et al. (2017). Text messages and romantic relationships: an investigation of mobile communication technologies, attachment, and relationship quality.",
+    "key_finding": "Text communication frequency expectations vary by attachment style. Anxious individuals expect faster responses and send more texts.",
+    "relevance": "Response time analysis should consider attachment-related expectations"
+  },
+  "situationship_scale": {
+    "citation": "Rathode & Bhad (2023). Development and Validation of Situationship Scale. The Journal of Positive Psychology.",
+    "doi": "10.52783/tjjpt.v44.i4.804",
+    "key_finding": "Situationships characterized by ambiguity, lack of labels, uncertain commitment, and emotional investment without formal relationship status.",
+    "relevance": "Confirms situationship as distinct relationship category requiring different analysis"
+  },
+  "emotional_abuse_attachment": {
+    "citation": "Riggs (2010). Childhood Emotional Abuse and the Attachment System Across the Life Cycle. Journal of Aggression, Maltreatment & Trauma.",
+    "doi": "10.1080/10926770903475968",
+    "key_finding": "Childhood emotional abuse disrupts attachment system development, leading to anxious/preoccupied attachment patterns in adult relationships.",
+    "relevance": "Validation-seeking behavior may stem from early attachment disruptions"
+  },
+  "relational_aggression": {
+    "citation": "Linder et al. (2002). Relational Aggression and Victimization in Young Adults' Romantic Relationships. Social Development.",
+    "doi": "10.1111/1467-9507.00187",
+    "key_finding": "Relational aggression (manipulation, exclusion, silent treatment) occurs in romantic relationships and correlates with poor relationship quality.",
+    "relevance": "Silent treatment/ignoring messages can be form of relational aggression"
+  }
+}
