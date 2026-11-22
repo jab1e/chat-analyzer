@@ -222,28 +222,155 @@ class TestConfidenceScoreDisclaimers(unittest.TestCase):
     """Test bahwa skor confidence disajikan sebagai heuristik"""
     
     def test_confidence_presented_as_heuristic(self):
-        """Test bahwa confidence disajikan dengan disclaimer"""
+        """Test bahwa confidence disajikan dengan disclaimer (non-vacuous)"""
+        from chat_analyzer_enhanced import AnalysisKey, ChatParser, ChatAnalyzer
+        
+        tmp_dir = Path(tempfile.mkdtemp())
+        try:
+            test_chat = tmp_dir / "test.txt"
+            test_chat.write_text("[1/11/2026, 10:30:00] John: Hi\n[1/11/2026, 10:31:00] Jane: Hello\n", encoding="utf-8")
+            
+            parser = ChatParser()
+            messages = parser.parse_file(test_chat)
+            analyzer = ChatAnalyzer(messages, parser.participants)
+            results = analyzer.run_all()
+            
+            stage_result = next((r for r in results if r.key == AnalysisKey.RELATIONSHIP_STAGE), None)
+            self.assertIsNotNone(stage_result)
+            self.assertIn("heuristic_confidence", stage_result.findings)
+            self.assertIn("limitations", stage_result.findings)
+            self.assertIn("heuristik", stage_result.insight.lower())
+            self.assertIn("bukan", stage_result.description.lower())
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+class TestAnalysisResultKeys(unittest.TestCase):
+    """Regression tests for T-001: stable AnalysisResult.key dispatch."""
+
+    def setUp(self):
+        self.tmp_dir = Path(tempfile.mkdtemp())
+        self.sample_path = Path(__file__).parent / "sample_chat.txt"
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp_dir, ignore_errors=True)
+
+    def _run_sample(self):
         from chat_analyzer_enhanced import ChatParser, ChatAnalyzer
-        
-        # Parse sample chat
-        test_chat = Path(tempfile.mkdtemp()) / "test.txt"
-        test_chat.write_text("[1/11/2026, 10:30:00] John: Hi\n[1/11/2026, 10:31:00] Jane: Hello\n")
-        
         parser = ChatParser()
-        messages = parser.parse_file(test_chat)
+        messages = parser.parse_file(self.sample_path)
         analyzer = ChatAnalyzer(messages, parser.participants)
-        results = analyzer.run_all()
-        
-        # Find relationship stage result
-        stage_result = next((r for r in results if r.name == "Klasifikasi Status Hubungan"), None)
-        
-        if stage_result:
-            # Cek bahwa insight tidak menggunakan bahwa "pasti" atau "diagnosis"
-            self.assertIn("confidence", stage_result.findings)
-        
-        # Cleanup
-        test_chat.unlink(missing_ok=True)
-        test_chat.parent.rmdir()
+        return parser, analyzer.run_all()
+
+    def test_a_stable_keys_exist_and_unique(self):
+        """Test A: Every AnalysisResult has a non-empty unique stable key."""
+        from chat_analyzer_enhanced import AnalysisKey
+        _, results = self._run_sample()
+        keys = [r.key for r in results]
+        self.assertEqual(len(keys), 9)
+        self.assertTrue(all(isinstance(k, str) and len(k) > 0 for k in keys))
+        self.assertEqual(len(keys), len(set(keys)))
+        self.assertIn(AnalysisKey.RELATIONSHIP_STAGE, keys)
+        self.assertIn(AnalysisKey.VALIDATION_SEEKING, keys)
+
+    def test_b_and_g_display_names_preserved_in_results_and_report(self):
+        """Test B & G: Existing human-readable display names remain unchanged and appear in reports."""
+        from chat_analyzer_enhanced import AnalysisKey, ReportGenerator
+        parser, results = self._run_sample()
+        by_key = {r.key: r for r in results}
+        self.assertEqual(
+            by_key[AnalysisKey.RELATIONSHIP_STAGE].name,
+            "Pola Komunikasi Relasional (Deskriptif, Heuristik)",
+        )
+        self.assertEqual(
+            by_key[AnalysisKey.VALIDATION_SEEKING].name,
+            "Kecenderungan Pencarian Validasi Emosional",
+        )
+        report = ReportGenerator(results, parser).generate()
+        self.assertIn("## 1. Pola Komunikasi Relasional (Deskriptif, Heuristik)", report)
+        self.assertIn("## 7. Kecenderungan Pencarian Validasi Emosional", report)
+
+    def test_c_report_dispatch_uses_key_not_display_name(self):
+        """Test C: ReportGenerator dispatches by .key even if .name changes, and renders stage/validation tables."""
+        from dataclasses import replace
+        from chat_analyzer_enhanced import AnalysisKey, ReportGenerator
+        parser, results = self._run_sample()
+
+        # Real results render stage & validation tables that were previously skipped
+        real_report = ReportGenerator(results, parser).generate()
+        self.assertIn("| Indikasi Heuristik |", real_report)
+        self.assertIn("| Validasi emosional |", real_report)
+
+        # Mutate display names only: key-based dispatch must still render tables
+        renamed = [
+            replace(r, name="Custom Stage Title") if r.key == AnalysisKey.RELATIONSHIP_STAGE
+            else replace(r, name="Custom Validation Title") if r.key == AnalysisKey.VALIDATION_SEEKING
+            else r
+            for r in results
+        ]
+        custom_report = ReportGenerator(renamed, parser).generate()
+        self.assertIn("## 1. Custom Stage Title", custom_report)
+        self.assertIn("| Indikasi Heuristik |", custom_report)
+        self.assertIn("## 7. Custom Validation Title", custom_report)
+        self.assertIn("| Validasi emosional |", custom_report)
+
+    def test_d_cli_no_stage_filtering(self):
+        """Test D: --no-stage CLI flag excludes relationship stage using stable key."""
+        import subprocess
+        out_json = self.tmp_dir / "out.json"
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).parent / "chat_analyzer_enhanced.py"),
+                str(self.sample_path),
+                "--json",
+                "--no-stage",
+                "-o",
+                str(out_json),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        import json
+        data = json.loads(out_json.read_text(encoding="utf-8"))
+        keys = [a.get("key") for a in data["analyses"]]
+        self.assertNotIn("relationship_stage", keys)
+        self.assertEqual(len(keys), 8)
+
+    def test_e_deep_researcher_dispatches_all_keys(self):
+        """Test E: DeepResearcher.get_comprehensive_evidence maps all 9 analysis keys."""
+        from dataclasses import asdict
+        from chat_analyzer_enhanced import DeepResearcher, RESEARCH_STACK_AVAILABLE
+        if not RESEARCH_STACK_AVAILABLE:
+            self.skipTest("research_stack not available")
+        _, results = self._run_sample()
+        dr = DeepResearcher()
+        bundle = dr.get_comprehensive_evidence([asdict(r) for r in results])
+        for r in results:
+            self.assertIn(r.name, bundle)
+            self.assertGreater(len(bundle[r.name]), 0)
+
+    def test_h_unknown_key_handled_safely(self):
+        """Test H: Unknown key does not crash ReportGenerator or mis-map in DeepResearcher."""
+        from dataclasses import asdict
+        from chat_analyzer_enhanced import AnalysisResult, ReportGenerator, DeepResearcher, RESEARCH_STACK_AVAILABLE
+        parser, _ = self._run_sample()
+        unknown = AnalysisResult(
+            key="unknown_future_metric",
+            name="Unknown Future Metric",
+            description="Test unknown key",
+            findings={"foo": 1},
+            insight="Some insight",
+            recommendation="Some recommendation",
+        )
+        report = ReportGenerator([unknown], parser).generate()
+        self.assertIn("## 1. Unknown Future Metric", report)
+        self.assertIn("Some insight", report)
+        if RESEARCH_STACK_AVAILABLE:
+            dr = DeepResearcher()
+            bundle = dr.get_comprehensive_evidence([asdict(unknown)])
+            self.assertEqual(bundle, {})
 
 
 if __name__ == '__main__':

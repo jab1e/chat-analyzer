@@ -55,6 +55,20 @@ class Message:
     char_count: int = 0
 
 
+class AnalysisKey:
+    """Stable machine-readable identifiers for AnalysisResult dispatch."""
+
+    RELATIONSHIP_STAGE = "relationship_stage"
+    INITIATION_BALANCE = "initiation_balance"
+    RESPONSE_TIME = "response_time"
+    MESSAGE_LENGTH = "message_length"
+    QUESTION_PATTERNS = "question_patterns"
+    REPETITION_PATTERNS = "repetition_patterns"
+    VALIDATION_SEEKING = "validation_seeking"
+    DOUBLE_TEXT = "double_text"
+    EMOTION_TIMELINE = "emotion_timeline"
+
+
 @dataclass
 class AnalysisResult:
     name: str
@@ -63,6 +77,7 @@ class AnalysisResult:
     insight: str
     recommendation: str
     research_evidence: Optional[Dict] = None  # NEW: research-backed evidence
+    key: str = ""
 
 
 @dataclass
@@ -225,9 +240,21 @@ class DeepResearcher:
         
         for result in analysis_results:
             name = result.get('name', '')
+            key = result.get('key', '')
             findings = result.get('findings', {})
             
-            # Map analysis names to finding keys
+            # Map stable keys (preferred) or legacy display names to finding keys
+            key_to_finding_key = {
+                AnalysisKey.INITIATION_BALANCE: 'initiation_asymmetry',
+                AnalysisKey.RESPONSE_TIME: 'response_time_asymmetry',
+                AnalysisKey.MESSAGE_LENGTH: 'response_time_asymmetry',
+                AnalysisKey.QUESTION_PATTERNS: 'validation_seeking',
+                AnalysisKey.REPETITION_PATTERNS: 'validation_seeking',
+                AnalysisKey.VALIDATION_SEEKING: 'validation_seeking',
+                AnalysisKey.DOUBLE_TEXT: 'double_texting',
+                AnalysisKey.EMOTION_TIMELINE: 'emotional_dysregulation',
+                AnalysisKey.RELATIONSHIP_STAGE: 'situationship_classification',
+            }
             name_to_keys = {
                 'Keseimbangan Inisiasi': 'initiation_asymmetry',
                 'Response Time': 'response_time_asymmetry',
@@ -241,7 +268,10 @@ class DeepResearcher:
                 'Konflik': 'conflict_escalation',
             }
             
-            finding_key = name_to_keys.get(name)
+            if key:
+                finding_key = key_to_finding_key.get(key)
+            else:
+                finding_key = name_to_keys.get(name)
             if finding_key:
                 evidence_bundle[name] = self.get_evidence_for_finding(finding_key, findings)
         
@@ -791,6 +821,7 @@ class ChatAnalyzer:
             insight = f"{len(sender_list)} peserta. Distribusi inisiasi: " + ", ".join(f"{k}: {v['percentage']}%" for k, v in findings.items())
         
         return AnalysisResult(
+            key=AnalysisKey.INITIATION_BALANCE,
             name="Keseimbangan Inisiasi",
             description="Siapa yang biasanya memulai percakapan",
             findings=findings,
@@ -834,6 +865,7 @@ class ChatAnalyzer:
             insight = "Kecepatan respons: " + ", ".join(f"{k}: {v['avg_minutes']:.0f} menit (N={v['sample_size']})" for k, v in findings.items())
         
         return AnalysisResult(
+            key=AnalysisKey.RESPONSE_TIME,
             name="Kecepatan Respons",
             description="Berapa lama masing-masing merespons pesan lawan (indikasi pola komunikasi, bukan diagnosis gaya attachment)",
             findings=findings,
@@ -869,6 +901,7 @@ class ChatAnalyzer:
             insight = "Panjang rata-rata: " + ", ".join(f"{k}: {v['avg_words']:.0f} kata" for k, v in findings.items())
         
         return AnalysisResult(
+            key=AnalysisKey.MESSAGE_LENGTH,
             name="Panjang Pesan",
             description="Rata-rata jumlah kata per pesan per pengirim",
             findings=findings,
@@ -918,6 +951,7 @@ class ChatAnalyzer:
             insight = "Pertanyaan: " + ", ".join(f"{k}: {v['questions_asked']} ({v['answer_rate']}% jawab)" for k, v in findings.items())
         
         return AnalysisResult(
+            key=AnalysisKey.QUESTION_PATTERNS,
             name="Pola Pertanyaan",
             description="Jumlah pertanyaan diajukan dan seberapa banyak yang mendapat jawaban",
             findings=findings,
@@ -960,6 +994,7 @@ class ChatAnalyzer:
         insight = "; ".join(insights) if insights else "Tidak ditemukan pola repetisi signifikan."
         
         return AnalysisResult(
+            key=AnalysisKey.REPETITION_PATTERNS,
             name="Pola Repetisi",
             description="Frasa yang diulang berulang (indikasi pola emosional/komunikasi)",
             findings=findings,
@@ -1007,6 +1042,7 @@ class ChatAnalyzer:
             insight = "Validasi: " + ", ".join(f"{k}: {v['count']}x (N={v['sample_size']})" for k, v in findings.items())
         
         return AnalysisResult(
+            key=AnalysisKey.VALIDATION_SEEKING,
             name="Kecenderungan Pencarian Validasi Emosional",
             description="Kebutuhan berulang akan konfirmasi cinta/perhatian/komitmen (indikasi pola komunikasi, bukan diagnosis psikologis)",
             findings=findings,
@@ -1069,6 +1105,7 @@ class ChatAnalyzer:
             insight = "Kirim ulang tanpa balasan: " + ", ".join(f"{k}: {v['double_text_count']}x" for k, v in findings.items())
         
         return AnalysisResult(
+            key=AnalysisKey.DOUBLE_TEXT,
             name="Kirim Ulang Tanpa Balasan (Double Text)",
             description="Mengirim pesan lanjutan <30 menit setelah pesan sendiri, tanpa respons lawan",
             findings=findings,
@@ -1147,6 +1184,7 @@ class ChatAnalyzer:
             insight += f" ... dan {len(timeline)-6} bulan lagi"
         
         return AnalysisResult(
+            key=AnalysisKey.EMOTION_TIMELINE,
             name="Timeline Emosi",
             description="Perubahan tono emosional (positif/negatif) per bulan",
             findings=findings,
@@ -1190,6 +1228,7 @@ class ChatAnalyzer:
             insight += f"- {imp}\n"
         
         return AnalysisResult(
+            key=AnalysisKey.RELATIONSHIP_STAGE,
             name="Pola Komunikasi Relasional (Deskriptif, Heuristik)",
             description="Identifikasi pola komunikasi relasional berdasarkan metrik teks. BUKAN klasifikasi status hubungan, BUKAN diagnosa gaya attachment. Semua label bersifat heuristik, belum tervalidasi, dan konteks budaya Indonesia.",
             findings=findings,
@@ -1274,17 +1313,17 @@ class ReportGenerator:
         
         summary_points = []
         for r in self.results:
-            if r.name == "Klasifikasi Status Hubungan":
-                stage_label = r.findings.get('stage_label', r.findings.get('stage', 'Tidak diketahui'))
-                conf = r.findings.get('confidence', 0)
+            if r.key == AnalysisKey.RELATIONSHIP_STAGE:
+                stage_label = r.findings.get('pattern_label', r.findings.get('stage_label', r.findings.get('stage', 'Tidak diketahui')))
+                conf = r.findings.get('heuristic_confidence', r.findings.get('confidence', 0))
                 summary_points.append(f"Status hubungan terdeteksi: **{stage_label}** (indikasi heuristik {conf:.0%})")
-            elif r.name == "Keseimbangan Inisiasi":
+            elif r.key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
                     summary_points.append(f"Inisiasi percakapan: {'cukup seimbang' if diff <= 30 else f'tidak seimbang (selisih {diff:.0f}%)'}")
-            elif r.name == "Kecepatan Respons":
+            elif r.key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1294,7 +1333,7 @@ class ReportGenerator:
                         summary_points.append(f"Kecepatan respons: asimetris ({a} ~{avg_a:.1f} jam vs {b} ~{avg_b:.1f} jam)")
                     else:
                         summary_points.append(f"Kecepatan respons: rata-rata {a} {avg_a:.1f} jam, {b} {avg_b:.1f} jam")
-            elif r.name == "Kirim Ulang Tanpa Balasan (Double Text)":
+            elif r.key == AnalysisKey.DOUBLE_TEXT:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1302,7 +1341,7 @@ class ReportGenerator:
                     dt_b = r.findings[b].get('double_text_count', 0)
                     if dt_a > 3 or dt_b > 3:
                         summary_points.append(f"Double-text terdeteksi: {a} {dt_a}x, {b} {dt_b}x")
-            elif r.name == "Timeline Emosi":
+            elif r.key == AnalysisKey.EMOTION_TIMELINE:
                 trend = r.findings.get('trend', '')
                 if 'negatif' in trend.lower():
                     summary_points.append(f"Tren emosi: {trend}")
@@ -1334,12 +1373,14 @@ class ReportGenerator:
             lines.append("### 📊 Metrik Utama")
             lines.append("")
             
-            if r.name == "Klasifikasi Status Hubungan":
+            if r.key == AnalysisKey.RELATIONSHIP_STAGE:
                 f = r.findings
+                stage_label = f.get('pattern_label', f.get('stage_label', 'N/A'))
+                conf = f.get('heuristic_confidence', f.get('confidence', 0))
                 lines.append("| Metrik | Nilai | Definisi | Periode | Data (N) |")
                 lines.append("|--------|-------|----------|---------|----------|")
-                lines.append(f"| Stage | {f.get('stage_label', 'N/A')} | Kategori status hubungan | {period_str} | {f.get('evidence', {}).get('total_messages', 0)} pesan |")
-                lines.append(f"| Indikasi Heuristik | {f.get('confidence', 0):.0%} | Keyakinan berbasis pola, bukan statistik | {period_str} | — |")
+                lines.append(f"| Stage | {stage_label} | Kategori status hubungan | {period_str} | {f.get('evidence', {}).get('total_messages', 0)} pesan |")
+                lines.append(f"| Indikasi Heuristik | {conf:.0%} | Keyakinan berbasis pola, bukan statistik | {period_str} | — |")
                 lines.append(f"| Durasi | {f.get('evidence', {}).get('duration_days', 0)} hari | Rentang waktu percakapan | {period_str} | — |")
                 lines.append(f"| Total Pesan | {f.get('evidence', {}).get('total_messages', 0)} | Jumlah pesan terparse | {period_str} | — |")
                 lines.append(f"| Ratio Pesan | {f.get('evidence', {}).get('msg_ratio', 0):.2f} | Proporsi pesan antar peserta | {period_str} | — |")
@@ -1347,7 +1388,7 @@ class ReportGenerator:
                 lines.append(f"| Asimetri Respons | {f.get('evidence', {}).get('response_asymmetry', 0):.0f} menit | Selisih waktu respons rata-rata | {period_str} | — |")
                 lines.append("")
             
-            elif r.name == "Keseimbangan Inisiasi":
+            elif r.key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1357,7 +1398,7 @@ class ReportGenerator:
                     lines.append(f"| Persentase | {r.findings[a]['percentage']:.1f}% | {r.findings[b]['percentage']:.1f}% | Proporsi inisiasi total | {period_str} | — |")
                     lines.append("")
             
-            elif r.name == "Kecepatan Respons":
+            elif r.key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1372,7 +1413,7 @@ class ReportGenerator:
                             lines.append(f"| Respons | tidak ada data | tidak ada data | Tidak ada respons tercatat | {period_str} | 0 |")
                     lines.append("")
             
-            elif r.name == "Panjang Pesan":
+            elif r.key == AnalysisKey.MESSAGE_LENGTH:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1383,7 +1424,7 @@ class ReportGenerator:
                         lines.append(f"| Rata-rata kata/pesan | {d['avg_words']:.1f} | — | Panjang rata-rata pesan | {period_str} | {d['total_messages']} pesan |")
                     lines.append("")
             
-            elif r.name == "Pola Pertanyaan":
+            elif r.key == AnalysisKey.QUESTION_PATTERNS:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1395,7 +1436,7 @@ class ReportGenerator:
                         lines.append(f"| Diperkirakan terjawab | {d.get('estimated_answered', 0)} ({d.get('answer_rate', 0)}%) | — | Proporsi pertanyaan yang mendapat jawaban | {period_str} | {d['questions_asked']} |")
                     lines.append("")
             
-            elif r.name == "Pola Repetisi":
+            elif r.key == AnalysisKey.REPETITION_PATTERNS:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1408,7 +1449,7 @@ class ReportGenerator:
                             lines.append(f"| {sender} | {top_cat[0].replace('_', ' ').title()} | {top_cat[1]}x | Frasa yang paling sering diulang | {period_str} |")
                     lines.append("")
             
-            elif r.name == "Mencari Validasi Emosional":
+            elif r.key == AnalysisKey.VALIDATION_SEEKING:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1419,7 +1460,7 @@ class ReportGenerator:
                         lines.append(f"| Validasi emosional | {d['count']} | — | Kebutuhan konfirmasi cinta/perhatian | {period_str} | {d['count']} kejadian |")
                     lines.append("")
             
-            elif r.name == "Kirim Ulang Tanpa Balasan (Double Text)":
+            elif r.key == AnalysisKey.DOUBLE_TEXT:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1430,7 +1471,7 @@ class ReportGenerator:
                         lines.append(f"| Double/Triple Text | {d['double_text_count']} | — | Kirim lanjutan <30 menit tanpa balasan | {period_str} | {d['double_text_count']} episode |")
                     lines.append("")
             
-            elif r.name == "Timeline Emosi":
+            elif r.key == AnalysisKey.EMOTION_TIMELINE:
                 lines.append("| Bulan | Total Pesan | Rasio Positif | Rasio Negatif | Definisi | Data (N) |")
                 lines.append("|-------|-------------|---------------|---------------|----------|----------|")
                 for t in r.findings['timeline'][:12]:
@@ -1449,10 +1490,10 @@ class ReportGenerator:
             # Interpretasi
             lines.append("### 🔍 Kemungkinan Interpretasi")
             lines.append("")
-            if r.name == "Klasifikasi Status Hubungan":
+            if r.key == AnalysisKey.RELATIONSHIP_STAGE:
                 for imp in r.findings.get('communication_implications', []):
                     lines.append(f"- {imp}")
-            elif r.name == "Keseimbangan Inisiasi":
+            elif r.key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1461,7 +1502,7 @@ class ReportGenerator:
                         lines.append(f"- Satu pihak mendominasi inisiasi ({diff:.0f}% selisih). Bisa indikasi ketertarikan tidak seimbang, atau beda gaya komunikasi.")
                     else:
                         lines.append("- Inisiasi relatif seimbang. Kedua pihak berkontribusi pada memulai percakapan.")
-            elif r.name == "Kecepatan Respons":
+            elif r.key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1471,7 +1512,7 @@ class ReportGenerator:
                         lines.append(f"- {a} merespons jauh lebih lambat. Bisa karena sibuk, gaya attachment avoidant, atau prioritas berbeda.")
                     else:
                         lines.append("- Kecepatan respons dalam rentang wajar. Tidak ada asimetri ekstrem.")
-            elif r.name == "Kirim Ulang Tanpa Balasan (Double Text)":
+            elif r.key == AnalysisKey.DOUBLE_TEXT:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1481,7 +1522,7 @@ class ReportGenerator:
                         lines.append("- Double-text sering = respons normal terhadap ketidakpastian/ambiguitas (situationship), bukan 'terlalu drama'.")
                     else:
                         lines.append("- Double-text jarang. Pola komunikasi cukup sabar menunggu balasan.")
-            elif r.name == "Timeline Emosi":
+            elif r.key == AnalysisKey.EMOTION_TIMELINE:
                 trend = r.findings.get('trend', '')
                 if 'negatif' in trend.lower():
                     lines.append("- Tren emosi menurun → biasanya titik balik hubungan. Identifikasi bulan transisi untuk memahami pemicu.")
@@ -1509,16 +1550,18 @@ class ReportGenerator:
         lines.append("|----------|--------------|-------|")
         
         for r in self.results:
-            if r.name == "Klasifikasi Status Hubungan":
+            if r.key == AnalysisKey.RELATIONSHIP_STAGE:
                 f = r.findings
-                lines.append(f"| Status Hubungan | Stage | {f.get('stage_label', 'N/A')} ({f.get('confidence', 0):.0%}) |")
-            elif r.name == "Keseimbangan Inisiasi":
+                stage_label = f.get('pattern_label', f.get('stage_label', 'N/A'))
+                conf = f.get('heuristic_confidence', f.get('confidence', 0))
+                lines.append(f"| Status Hubungan | Stage | {stage_label} ({conf:.0%}) |")
+            elif r.key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
                     lines.append(f"| Inisiasi | Selisih Proporsi | {diff:.0f}% |")
-            elif r.name == "Kecepatan Respons":
+            elif r.key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
@@ -1526,31 +1569,31 @@ class ReportGenerator:
                     avg_b = r.findings[b].get('avg_hours', 0)
                     lines.append(f"| Respons | Rata-rata {a} | {avg_a:.1f} jam |")
                     lines.append(f"| Respons | Rata-rata {b} | {avg_b:.1f} jam |")
-            elif r.name == "Panjang Pesan":
+            elif r.key == AnalysisKey.MESSAGE_LENGTH:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     ratio = r.findings[a]['avg_words'] / r.findings[b]['avg_words'] if r.findings[b]['avg_words'] > 0 else 0
                     lines.append(f"| Panjang Pesan | Ratio {a}/{b} | {ratio:.1f}x |")
-            elif r.name == "Pola Pertanyaan":
+            elif r.key == AnalysisKey.QUESTION_PATTERNS:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     lines.append(f"| Pertanyaan | Answer Rate {a} | {r.findings[a].get('answer_rate', 0)}% |")
                     lines.append(f"| Pertanyaan | Answer Rate {b} | {r.findings[b].get('answer_rate', 0)}% |")
-            elif r.name == "Mencari Validasi Emosional":
+            elif r.key == AnalysisKey.VALIDATION_SEEKING:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     lines.append(f"| Validasi | {a} | {r.findings[a]['count']}x |")
                     lines.append(f"| Validasi | {b} | {r.findings[b]['count']}x |")
-            elif r.name == "Kirim Ulang Tanpa Balasan (Double Text)":
+            elif r.key == AnalysisKey.DOUBLE_TEXT:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
                     lines.append(f"| Double Text | {a} | {r.findings[a]['double_text_count']}x |")
                     lines.append(f"| Double Text | {b} | {r.findings[b]['double_text_count']}x |")
-            elif r.name == "Timeline Emosi":
+            elif r.key == AnalysisKey.EMOTION_TIMELINE:
                 trend = r.findings.get('trend', '')
                 lines.append(f"| Emosi | Tren | {trend} |")
         
@@ -1845,9 +1888,9 @@ Contoh penggunaan:
         results = analyzer.run_all()
 
         if args.no_timeline:
-            results = [r for r in results if r.name != "Timeline Emosi"]
+            results = [r for r in results if r.key != AnalysisKey.EMOTION_TIMELINE]
         if args.no_stage:
-            results = [r for r in results if r.name != "Klasifikasi Status Hubungan"]
+            results = [r for r in results if r.key != AnalysisKey.RELATIONSHIP_STAGE]
 
         all_results.append(results)
         all_parsers.append(chat_parser)

@@ -24,7 +24,7 @@ import uuid
 
 # Import the enhanced analyzer
 sys.path.insert(0, str(Path(__file__).parent))
-from chat_analyzer_enhanced import ChatParser, ChatAnalyzer, ReportGenerator, markdown_to_docx
+from chat_analyzer_enhanced import AnalysisKey, ChatParser, ChatAnalyzer, ReportGenerator, markdown_to_docx
 
 
 class PrivacyWrapper:
@@ -202,9 +202,9 @@ Mode privasi:
         results = analyzer.run_all()
 
         if args.no_timeline:
-            results = [r for r in results if r.name != "Timeline Emosi"]
+            results = [r for r in results if r.key != AnalysisKey.EMOTION_TIMELINE]
         if args.no_stage:
-            results = [r for r in results if r.name != "Klasifikasi Status Hubungan"]
+            results = [r for r in results if r.key != AnalysisKey.RELATIONSHIP_STAGE]
 
         report_gen = ReportGenerator(results, chat_parser, args.lang)
         markdown = report_gen.generate()
