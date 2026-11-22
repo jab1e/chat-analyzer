@@ -324,15 +324,26 @@ class ChatAnalyzer:
                 }
 
         sender_list = list(findings.keys())
-        if len(sender_list) == 2:
+        if not findings:
+            insight = "Tidak ada pesan yang dapat dianalisis untuk panjang pesan."
+        elif len(sender_list) == 2:
             a, b = sender_list
-            ratio = findings[a]['avg_words'] / findings[b]['avg_words'] if findings[b]['avg_words'] > 0 else 0
-            if ratio > 3:
-                insight = f"{a} menulis {findings[a]['avg_words']:.0f} kata/pesan, {b} hanya {findings[b]['avg_words']:.0f} kata (ratio {ratio:.1f}x). Indikasi over-explaining atau over-sharing dari {a}."
-            elif ratio < 0.33:
-                insight = f"{b} menulis {findings[b]['avg_words']:.0f} kata/pesan, {a} hanya {findings[a]['avg_words']:.0f} kata (ratio {1/ratio:.1f}x)."
+            avg_a = findings[a]['avg_words']
+            avg_b = findings[b]['avg_words']
+            if avg_a == 0 and avg_b == 0:
+                insight = f"Kedua peserta ({a} dan {b}) memiliki rata-rata 0 kata/pesan (rasio tidak tersedia)."
+            elif avg_b == 0:
+                insight = f"{a} menulis {avg_a:.0f} kata/pesan, {b} 0 kata/pesan (rasio tidak terdefinisi karena rata-rata kata {b} nol)."
+            elif avg_a == 0:
+                insight = f"{b} menulis {avg_b:.0f} kata/pesan, {a} 0 kata/pesan (rasio tidak terdefinisi karena rata-rata kata {a} nol)."
             else:
-                insight = f"Panjang pesan seimbang: {a} {findings[a]['avg_words']:.0f} kata, {b} {findings[b]['avg_words']:.0f} kata."
+                ratio = avg_a / avg_b
+                if ratio > 3:
+                    insight = f"{a} menulis {avg_a:.0f} kata/pesan, {b} hanya {avg_b:.0f} kata (ratio {ratio:.1f}x). Indikasi over-explaining atau over-sharing dari {a}."
+                elif ratio < 0.33:
+                    insight = f"{b} menulis {avg_b:.0f} kata/pesan, {a} hanya {avg_a:.0f} kata (ratio {1/ratio:.1f}x)."
+                else:
+                    insight = f"Panjang pesan seimbang: {a} {avg_a:.0f} kata, {b} {avg_b:.0f} kata."
         else:
             insight = "Panjang rata-rata: " + ", ".join(f"{k}: {v['avg_words']:.0f} kata" for k, v in findings.items())
 
@@ -793,9 +804,12 @@ class ReportGenerator:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
-                    ratio = r.findings[a]['avg_words'] / r.findings[b]['avg_words'] if r.findings[b]['avg_words'] > 0 else 0
-                    if ratio > 4 or ratio < 0.25:
-                        red_flags.append(f"⚠️ Panjang pesan sangat tidak seimbang (ratio {max(ratio, 1/ratio):.1f}x)")
+                    avg_a = r.findings[a]['avg_words']
+                    avg_b = r.findings[b]['avg_words']
+                    if avg_a > 0 and avg_b > 0:
+                        ratio = avg_a / avg_b
+                        if ratio > 4 or ratio < 0.25:
+                            red_flags.append(f"⚠️ Panjang pesan sangat tidak seimbang (ratio {max(ratio, 1/ratio):.1f}x)")
             elif r_key == AnalysisKey.QUESTION_PATTERNS:
                 for sender, data in r.findings.items():
                     if data['questions_asked'] > 5 and data['answer_rate'] < 30:
