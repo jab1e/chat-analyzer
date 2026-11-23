@@ -146,8 +146,15 @@ class ReportGenerator:
                         summary_points.append(f"Double-text terdeteksi: {a} {dt_a}x, {b} {dt_b}x")
             elif r_key == AnalysisKey.EMOTION_TIMELINE:
                 trend = r.findings.get('trend', '')
-                if 'negatif' in trend.lower():
-                    summary_points.append(f"Tren emosi: {trend}")
+                trend_dir = r.findings.get('trend_direction')
+                trend_avail = r.findings.get('trend_available', 'tidak cukup' not in trend.lower())
+                if trend_avail and 'tidak cukup' not in trend.lower():
+                    if trend_dir == 'negative':
+                        summary_points.append(f"Keseimbangan leksikal bersih (timeline): {trend}")
+                    elif trend_dir == 'positive':
+                        summary_points.append(f"Keseimbangan leksikal bersih (timeline): {trend}")
+                    elif trend_dir is None and ('negatif' in trend.lower() or 'positif' in trend.lower()):
+                        summary_points.append(f"Keseimbangan leksikal bersih (timeline): {trend}")
         
         if summary_points:
             for pt in summary_points:
@@ -266,6 +273,23 @@ class ReportGenerator:
                             lines.append(f"| Median respons | {d['median_minutes']:.0f} menit | — | Titik tengah waktu respons | {period_str} | {d['count']} respons |")
                         else:
                             lines.append(f"| Respons | tidak ada data | tidak ada data | Tidak ada respons tercatat | {period_str} | 0 |")
+                    total_skipped = max(
+                        (
+                            r.findings[s].get(
+                                'total_skipped_mixed_tz_pairs',
+                                r.findings[s].get('skipped_mixed_tz_pairs', 0),
+                            )
+                            for s in [a, b]
+                        ),
+                        default=0,
+                    )
+                    if total_skipped > 0:
+                        sk_a = r.findings[a].get('skipped_mixed_tz_pairs', 0)
+                        sk_b = r.findings[b].get('skipped_mixed_tz_pairs', 0)
+                        lines.append(
+                            f"| Pasangan Respons Dilewati (Zona Waktu Campuran) | {sk_a} | {sk_b} | "
+                            f"Pasangan lintas pengirim dengan campuran timestamp naive/aware | {period_str} | {total_skipped} dilewati |"
+                        )
                     lines.append("")
             
             elif r_key == AnalysisKey.MESSAGE_LENGTH:
@@ -327,12 +351,26 @@ class ReportGenerator:
                     lines.append("")
             
             elif r_key == AnalysisKey.EMOTION_TIMELINE:
-                lines.append("| Bulan | Total Pesan | Rasio Positif | Rasio Negatif | Definisi | Data (N) |")
-                lines.append("|-------|-------------|---------------|---------------|----------|----------|")
-                for t in r.findings['timeline'][:12]:
-                    lines.append(f"| {t['month']} | {t['total_messages']} | {t['pos_ratio']:.0%} | {t['neg_ratio']:.0%} | Tren emosional bulanan | {t['total_messages']} |")
-                if len(r.findings['timeline']) > 12:
-                    lines.append(f"| ... | ... | ... | ... | dan {len(r.findings['timeline'])-12} bulan lagi | ... |")
+                timeline_rows = r.findings.get('timeline', [])
+                if not timeline_rows:
+                    lines.append("Belum ada pesan teks yang tersedia untuk timeline bulanan.")
+                else:
+                    min_m = r.findings.get('min_monthly_messages', 5)
+                    lines.append("| Bulan | Total Pesan | Rasio Positif | Rasio Negatif | Definisi | Data (N) |")
+                    lines.append("|-------|-------------|---------------|---------------|----------|----------|")
+                    for t in timeline_rows[:12]:
+                        is_low = t.get('low_sample', t['total_messages'] < min_m)
+                        data_n = (
+                            f"{t['total_messages']} (<{min_m}; di bawah ambang operasional)"
+                            if is_low
+                            else f"{t['total_messages']}"
+                        )
+                        lines.append(
+                            f"| {t['month']} | {t['total_messages']} | {t['pos_ratio']:.0%} | {t['neg_ratio']:.0%} | "
+                            f"Proporsi pesan dengan sinyal leksikal bulanan | {data_n} |"
+                        )
+                    if len(timeline_rows) > 12:
+                        lines.append(f"| ... | ... | ... | ... | dan {len(timeline_rows)-12} bulan lagi | ... |")
                 lines.append("")
             
             # Temuan
@@ -381,6 +419,18 @@ class ReportGenerator:
                         lines.append(f"- {a} merespons jauh lebih lambat. Bisa karena sibuk, gaya attachment avoidant, atau prioritas berbeda.")
                     else:
                         lines.append("- Kecepatan respons dalam rentang wajar. Tidak ada asimetri ekstrem.")
+                total_skipped = max(
+                    (
+                        d.get('total_skipped_mixed_tz_pairs', d.get('skipped_mixed_tz_pairs', 0))
+                        for d in r.findings.values()
+                        if isinstance(d, dict)
+                    ),
+                    default=0,
+                )
+                if total_skipped > 0:
+                    lines.append(
+                        f"- Catatan zona waktu: {total_skipped} pasangan respons lintas pengirim dilewati dari perhitungan waktu respons karena ketidakcocokan status zona waktu (campuran timestamp naive dan timezone-aware)."
+                    )
             elif r_key == AnalysisKey.DOUBLE_TEXT:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
@@ -393,10 +443,29 @@ class ReportGenerator:
                         lines.append("- Double-text jarang. Pola komunikasi cukup sabar menunggu balasan.")
             elif r_key == AnalysisKey.EMOTION_TIMELINE:
                 trend = r.findings.get('trend', '')
-                if 'negatif' in trend.lower():
-                    lines.append("- Tren emosi menurun → biasanya titik balik hubungan. Identifikasi bulan transisi untuk memahami pemicu.")
+                trend_dir = r.findings.get('trend_direction')
+                trend_avail = r.findings.get('trend_available', 'tidak cukup' not in trend.lower())
+                if not trend_avail or 'tidak cukup' in trend.lower():
+                    lines.append(
+                        "- Data bulanan belum memenuhi jumlah atau ambang sampel operasional minimal untuk menilai tren linear keseimbangan leksikal."
+                    )
+                elif trend_dir == 'negative' or (trend_dir is None and 'negatif' in trend.lower()):
+                    lines.append(
+                        "- Keseimbangan leksikal bersih (proporsi pesan bertanda positif dikurangi proporsi bertanda negatif) bergeser ke arah sinyal negatif sepanjang rentang bulan berkualifikasi. "
+                        "Penurunan saldo bersih ini dapat berasal dari berkurangnya sinyal positif, meningkatnya sinyal negatif, atau keduanya, serta sensitif terhadap topik eksternal, sarkasme, dan keterbatasan kamus."
+                    )
+                elif trend_dir == 'positive' or (trend_dir is None and 'positif' in trend.lower()):
+                    lines.append(
+                        "- Keseimbangan leksikal bersih (proporsi pesan bertanda positif dikurangi negatif) bergeser ke arah sinyal positif sepanjang rentang bulan berkualifikasi; tetap interpretasikan bersama konteks percakapan nyata."
+                    )
                 else:
-                    lines.append("- Tren emosi stabil/positif → dinamika hubungan relatif sehat.")
+                    lines.append(
+                        "- Tidak ada tren linear yang jelas pada keseimbangan leksikal bersih (perubahan terpasang di dalam ambang ±10 poin persentase). "
+                        "Analisis linear ini tidak mendeteksi pola non-linear (misalnya pola berbentuk U atau fluktuasi siklik) dan bukan bukti komunikasi yang stabil atau sehat."
+                    )
+                lines.append(
+                    "- Catatan pembobotan regresi (`equal_month_weight`): setiap bulan yang memenuhi ambang sampel operasional minimal diberi bobot yang sama dalam regresi OLS tanpa memandang perbedaan volume pesan bulanan (mis. bulan dengan 5 pesan memiliki bobot regresi yang sama dengan bulan dengan 500 pesan)."
+                )
             else:
                 lines.append("- Interpretasi kontekstual bergantung pada dinamis hubungan spesifik Anda.")
             lines.append("")
@@ -592,7 +661,7 @@ class ReportGenerator:
         lines.append("### 3. Caveat Interpretasi Spesifik")
         lines.append("- **Label 'Pola Komunikasi: ...' = DESKRIPTIF, BUKAN DIAGNOSTIK**. Menghindari kata 'attachment', 'secure', 'anxious', 'avoidant' sebagai label individu.")
         lines.append("- **Confidence score = keyakinan heuristik, BUKAN probabilitas statistik**. 80% confidence ≠ 80% benar secara klinis.")
-        lines.append("- **Emotion timeline = analisis sentimen kata/emoji, BUKAN pengukuran affek nyata**. Akurasi ~60-70% untuk bahasa Indonesia.")
+        lines.append("- **Emotion timeline = analisis sentimen kata/emoji, BUKAN pengukuran affek nyata**. Belum ada studi validasi akurasi pada kamus leksikal ini; skor sangat sensitif terhadap sarkasme, slang, topik percakapan, dan pola non-linear. Regresi tren menggunakan pembobotan bulan setara (`equal_month_weight`), sehingga setiap bulan berkualifikasi memiliki bobot yang sama tanpa memandang volume pesan bulanan.")
         lines.append("- **Klasifikasi stage = taksonomi heuristik, BUKAN tahap perkembangan hubungan yang terbukti.**")
         lines.append("")
         lines.append("### 4. Rekomendasi Penggunaan Etis")

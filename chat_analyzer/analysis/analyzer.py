@@ -2,11 +2,150 @@
 
 from collections import defaultdict
 import re
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
-from ..models import AnalysisKey, AnalysisResult, Message
+from ..models import AnalysisKey, AnalysisResult, Message, MessageType
 from .classifier import RelationshipClassifier, _resolve_segmentation
-from .segmentation import SegmentationConfig, SegmentationResult
+from .segmentation import SegmentationConfig, SegmentationResult, _is_actually_aware
+
+
+MIN_MONTHLY_MESSAGES: int = 5
+_TREND_NET_CHANGE_THRESHOLD: float = 0.10
+
+# Category-separated Unicode normalization: strip zero-width marks only (keep U+FE0F)
+# and normalize Unicode whitespace separators (including U+202F) to ASCII space.
+_ZERO_WIDTH_FORMAT_RE = re.compile(r"[\u200b\u200c\u200d\u200e\u200f\ufeff]")
+_UNICODE_SPACE_RE = re.compile(r"[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]")
+
+_POSITIVE_LEXICAL_PATTERNS = (
+    r"terima\s+kasih",
+    r"senang",
+    r"bahagia",
+    r"syukur",
+    r"cinta",
+    r"sayang",
+    r"love",
+    r"happy",
+    r"great",
+    r"good",
+    r"mantap",
+    r"keren",
+    r"bagus",
+    r"hebat",
+    r"makasih",
+    r"thanks",
+    r"senyum",
+    r"tawa",
+    r"ha(?:ha)+h?",
+    r"wk(?:wk)+w?k?",
+)
+
+_NEGATIVE_LEXICAL_PATTERNS = (
+    r"sedih",
+    r"kecewa",
+    r"marah",
+    r"sakit",
+    r"pusing",
+    r"stress",
+    r"capek",
+    r"lelah",
+    r"bosan",
+    r"jenuh",
+    r"benci",
+    r"munyak",
+    r"tolol",
+    r"bodoh",
+    r"goblok",
+    r"anjing",
+    r"bangsat",
+    r"fuck",
+    r"shit",
+    r"damn",
+)
+
+_POS_LEXICAL_RE = re.compile(
+    rf"(?<!\w)(?:{'|'.join(_POSITIVE_LEXICAL_PATTERNS)})(?!\w)",
+    re.IGNORECASE,
+)
+_NEG_LEXICAL_RE = re.compile(
+    rf"(?<!\w)(?:{'|'.join(_NEGATIVE_LEXICAL_PATTERNS)})(?!\w)",
+    re.IGNORECASE,
+)
+
+_POS_EMOJI_RE = re.compile(r"(?:\u2764\ufe0f?|😊|😍|🥰|😘)")
+_NEG_EMOJI_RE = re.compile(r"(?:😭|😢|😡|😤|💔|😞|😔)")
+
+_NEGATION_WORDS = frozenset({
+    "tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk",
+    "bukan", "jangan", "kurang", "belum",
+    "not", "no", "never",
+    "don't", "dont", "didn't", "didnt",
+    "isn't", "isnt", "wasn't", "wasnt",
+    "won't", "wont",
+})
+
+
+_CLAUSE_SPLIT_RE = re.compile(r"[.!?,;:\n]+")
+_WORD_TOKEN_RE = re.compile(r"[\w']+")
+
+
+def _normalize_text_for_lexicon(text: str) -> str:
+    """Strip zero-width formatting marks (preserving U+FE0F) and normalize Unicode spaces."""
+    cleaned = _ZERO_WIDTH_FORMAT_RE.sub("", text)
+    return _UNICODE_SPACE_RE.sub(" ", cleaned)
+
+
+def _count_unnegated_lexical_matches(normalized_text: str, pattern: re.Pattern) -> int:
+    """Count lexical matches not preceded by a negator within 1-2 tokens in the same clause."""
+    count = 0
+    for match in pattern.finditer(normalized_text):
+        clause = _CLAUSE_SPLIT_RE.split(normalized_text[:match.start()])[-1]
+        tokens = _WORD_TOKEN_RE.findall(clause.lower())
+        if any(tok in _NEGATION_WORDS for tok in tokens[-2:]):
+            continue
+        count += 1
+    return count
+
+
+def _extract_lexical_signals(text: str) -> Tuple[int, int]:
+    """Return (pos_hits, neg_hits) with lexical-only negation guard and unguarded emojis."""
+    normalized = _normalize_text_for_lexicon(text)
+    pos_hits = (
+        _count_unnegated_lexical_matches(normalized, _POS_LEXICAL_RE)
+        + len(_POS_EMOJI_RE.findall(normalized))
+    )
+    neg_hits = (
+        _count_unnegated_lexical_matches(normalized, _NEG_LEXICAL_RE)
+        + len(_NEG_EMOJI_RE.findall(normalized))
+    )
+    return pos_hits, neg_hits
+
+
+def _parse_month_ordinal(month_key: str) -> int:
+    """Convert 'YYYY-MM' into a monotonic integer calendar-month ordinal."""
+    year_str, month_str = month_key.split("-")
+    return int(year_str) * 12 + (int(month_str) - 1)
+
+
+def _compute_calendar_ols(
+    ordinals: Sequence[int],
+    values: Sequence[float],
+) -> Tuple[float, float]:
+    """Compute OLS (slope_per_month, fitted_change) over calendar-month ordinals."""
+    if len(ordinals) < 2 or len(ordinals) != len(values):
+        return 0.0, 0.0
+    x0 = ordinals[0]
+    xs = [o - x0 for o in ordinals]
+    n = len(xs)
+    x_mean = sum(xs) / n
+    y_mean = sum(values) / n
+    denom = sum((x - x_mean) ** 2 for x in xs)
+    if denom == 0:
+        return 0.0, 0.0
+    numer = sum((x - x_mean) * (y - y_mean) for x, y in zip(xs, values))
+    slope = numer / denom
+    fitted_change = slope * (xs[-1] - xs[0])
+    return slope, fitted_change
 
 
 def _format_gap_minutes(minutes: float) -> str:
@@ -15,6 +154,8 @@ def _format_gap_minutes(minutes: float) -> str:
 
 class ChatAnalyzer:
     """Analisis pola komunikasi tanpa coupling langsung ke research layer."""
+
+    MIN_MONTHLY_MESSAGES = MIN_MONTHLY_MESSAGES
 
     def __init__(
         self,
@@ -46,8 +187,10 @@ class ChatAnalyzer:
         stats = defaultdict(lambda: {
             'count': 0, 'words': 0, 'chars': 0, 'questions': 0,
             'first_message': None, 'last_message': None,
-            'response_times': [], 'initiations': 0
+            'response_times': [], 'initiations': 0,
+            'skipped_mixed_tz_pairs': 0,
         })
+        skipped_mixed_tz_total = 0
 
         for msg in self.messages:
             s = stats[msg.sender]
@@ -56,18 +199,30 @@ class ChatAnalyzer:
             s['chars'] += msg.char_count
             if msg.is_question:
                 s['questions'] += 1
-            if s['first_message'] is None or msg.timestamp < s['first_message']:
+            if s['first_message'] is None or (
+                _is_actually_aware(msg.timestamp) == _is_actually_aware(s['first_message'])
+                and msg.timestamp < s['first_message']
+            ):
                 s['first_message'] = msg.timestamp
-            if s['last_message'] is None or msg.timestamp > s['last_message']:
+            if s['last_message'] is None or (
+                _is_actually_aware(msg.timestamp) == _is_actually_aware(s['last_message'])
+                and msg.timestamp > s['last_message']
+            ):
                 s['last_message'] = msg.timestamp
 
         for i in range(1, len(self.messages)):
             prev = self.messages[i-1]
             curr = self.messages[i]
             if prev.sender != curr.sender:
-                delta = (curr.timestamp - prev.timestamp).total_seconds() / 60
-                if delta <= 1440:
-                    stats[curr.sender]['response_times'].append(delta)
+                if _is_actually_aware(curr.timestamp) == _is_actually_aware(prev.timestamp):
+                    delta = (curr.timestamp - prev.timestamp).total_seconds() / 60
+                    if delta <= 1440:
+                        stats[curr.sender]['response_times'].append(delta)
+                else:
+                    stats[curr.sender]['skipped_mixed_tz_pairs'] += 1
+                    skipped_mixed_tz_total += 1
+
+        self.skipped_mixed_tz_response_pairs = skipped_mixed_tz_total
 
         gap_openings = dict(self.segmentation_result.gap_observed_episode_openings_by_sender)
         for sender, count in gap_openings.items():
@@ -164,8 +319,14 @@ class ChatAnalyzer:
 
     def analyze_response_time(self) -> AnalysisResult:
         findings = {}
+        total_skipped = getattr(
+            self,
+            'skipped_mixed_tz_response_pairs',
+            sum(s.get('skipped_mixed_tz_pairs', 0) for s in self.sender_stats.values()),
+        )
         for sender, s in self.sender_stats.items():
             times = s['response_times']
+            skipped = s.get('skipped_mixed_tz_pairs', 0)
             if times:
                 avg = sum(times) / len(times)
                 median = sorted(times)[len(times)//2]
@@ -181,10 +342,21 @@ class ChatAnalyzer:
                     'median_minutes': round(median, 1),
                     'avg_hours': round(avg/60, 2),
                     'sample_size': n,
-                    'confidence_interval_minutes': ci
+                    'confidence_interval_minutes': ci,
+                    'skipped_mixed_tz_pairs': skipped,
+                    'total_skipped_mixed_tz_pairs': total_skipped,
                 }
             else:
-                findings[sender] = {'count': 0, 'avg_minutes': 0, 'median_minutes': 0, 'avg_hours': 0, 'sample_size': 0, 'confidence_interval_minutes': 0}
+                findings[sender] = {
+                    'count': 0,
+                    'avg_minutes': 0,
+                    'median_minutes': 0,
+                    'avg_hours': 0,
+                    'sample_size': 0,
+                    'confidence_interval_minutes': 0,
+                    'skipped_mixed_tz_pairs': skipped,
+                    'total_skipped_mixed_tz_pairs': total_skipped,
+                }
 
         sender_list = list(findings.keys())
         if len(sender_list) == 2:
@@ -194,6 +366,12 @@ class ChatAnalyzer:
                 insight += f" {a} merespons jauh lebih lambat (asimetri komunikasi)."
         else:
             insight = "Kecepatan respons: " + ", ".join(f"{k}: {v['avg_minutes']:.0f} menit (N={v['sample_size']})" for k, v in findings.items())
+
+        if total_skipped > 0:
+            insight += (
+                f" Catatan: {total_skipped} pasangan respons lintas pengirim dilewati karena perbedaan "
+                "status zona waktu (campuran timestamp naive dan timezone-aware)."
+            )
 
         return AnalysisResult(
             key=AnalysisKey.RESPONSE_TIME,
@@ -465,81 +643,202 @@ class ChatAnalyzer:
         )
 
     def analyze_emotion_timeline(self) -> AnalysisResult:
-        positive_words = ['senang', 'bahagia', 'syukur', 'cinta', 'sayang', 'love', 'happy', 'great', 'good', 'mantap', 'keren', 'bagus', 'hebat', 'terima kasih', 'makasih', 'thanks', 'senyum', 'tawa', 'haha', 'wkwk', '😊', '😍', '❤️', '🥰', '😘']
-        negative_words = ['sedih', 'kecewa', 'marah', 'sakit', 'pusing', 'stress', 'capek', 'lelah', 'bosan', 'jenuh', 'benci', 'munyak', 'tolol', 'bodoh', 'goblok', 'anjing', 'bangsat', 'fuck', 'shit', 'damn', '😭', '😢', '😡', '😤', '💔', '😞', '😔']
+        text_messages = [
+            msg for msg in self.messages
+            if getattr(msg, "message_type", MessageType.TEXT) == MessageType.TEXT
+        ]
 
-        monthly = defaultdict(lambda: {'pos': 0, 'neg': 0, 'total': 0, 'senders': defaultdict(lambda: {'pos': 0, 'neg': 0})})
+        has_naive = False
+        has_aware = False
+        for msg in text_messages:
+            if _is_actually_aware(msg.timestamp):
+                has_aware = True
+            else:
+                has_naive = True
+        mixed_tz = has_naive and has_aware
 
-        for msg in self.messages:
+        monthly = defaultdict(lambda: {
+            'pos_hits': 0,
+            'neg_hits': 0,
+            'pos_messages': 0,
+            'neg_messages': 0,
+            'total': 0,
+            'senders': defaultdict(lambda: {
+                'pos_hits': 0,
+                'neg_hits': 0,
+                'pos_messages': 0,
+                'neg_messages': 0,
+                'total': 0,
+            }),
+        })
+
+        for msg in text_messages:
             month_key = msg.timestamp.strftime('%Y-%m')
-            content_lower = msg.content.lower()
+            pos_hits, neg_hits = _extract_lexical_signals(msg.content)
 
-            pos_count = sum(content_lower.count(w) for w in positive_words)
-            neg_count = sum(content_lower.count(w) for w in negative_words)
+            bucket = monthly[month_key]
+            bucket['pos_hits'] += pos_hits
+            bucket['neg_hits'] += neg_hits
+            if pos_hits > 0:
+                bucket['pos_messages'] += 1
+            if neg_hits > 0:
+                bucket['neg_messages'] += 1
+            bucket['total'] += 1
 
-            monthly[month_key]['pos'] += pos_count
-            monthly[month_key]['neg'] += neg_count
-            monthly[month_key]['total'] += 1
-            monthly[month_key]['senders'][msg.sender]['pos'] += pos_count
-            monthly[month_key]['senders'][msg.sender]['neg'] += neg_count
+            sb = bucket['senders'][msg.sender]
+            sb['pos_hits'] += pos_hits
+            sb['neg_hits'] += neg_hits
+            if pos_hits > 0:
+                sb['pos_messages'] += 1
+            if neg_hits > 0:
+                sb['neg_messages'] += 1
+            sb['total'] += 1
 
         timeline = []
+        qualifying_ordinals: List[int] = []
+        qualifying_pos: List[float] = []
+        qualifying_neg: List[float] = []
+        qualifying_net: List[float] = []
+
         for month in sorted(monthly.keys()):
             data = monthly[month]
             total = data['total']
             if total == 0:
                 continue
-            pos_ratio = data['pos'] / total if total > 0 else 0
-            neg_ratio = data['neg'] / total if total > 0 else 0
+            pos_msgs = data['pos_messages']
+            neg_msgs = data['neg_messages']
+            pos_ratio_exact = pos_msgs / total
+            neg_ratio_exact = neg_msgs / total
+            net_ratio_exact = (pos_msgs - neg_msgs) / total
+            qualifying_flag = total >= self.MIN_MONTHLY_MESSAGES
 
             sender_detail = {}
-            for s, sd in data['senders'].items():
-                s_total = sd['pos'] + sd['neg']
-                if s_total > 0:
-                    sender_detail[s] = {
-                        'pos_ratio': round(sd['pos'] / s_total, 2),
-                        'neg_ratio': round(sd['neg'] / s_total, 2)
-                    }
+            for sender in sorted(data['senders'].keys()):
+                sd = data['senders'][sender]
+                s_total = sd['total']
+                if s_total == 0:
+                    continue
+                s_pos_msgs = sd['pos_messages']
+                s_neg_msgs = sd['neg_messages']
+                sender_detail[sender] = {
+                    'total_messages': s_total,
+                    'pos_messages': s_pos_msgs,
+                    'neg_messages': s_neg_msgs,
+                    'pos_hits': sd['pos_hits'],
+                    'neg_hits': sd['neg_hits'],
+                    'pos_ratio': round(s_pos_msgs / s_total, 2),
+                    'neg_ratio': round(s_neg_msgs / s_total, 2),
+                    'net_ratio': round((s_pos_msgs - s_neg_msgs) / s_total, 2),
+                }
 
             timeline.append({
                 'month': month,
                 'total_messages': total,
-                'pos_ratio': round(pos_ratio, 2),
-                'neg_ratio': round(neg_ratio, 2),
-                'senders': sender_detail
+                'pos_messages': pos_msgs,
+                'neg_messages': neg_msgs,
+                'pos_hits': data['pos_hits'],
+                'neg_hits': data['neg_hits'],
+                'pos_ratio': round(pos_ratio_exact, 2),
+                'neg_ratio': round(neg_ratio_exact, 2),
+                'net_ratio': round(net_ratio_exact, 2),
+                'qualifying': qualifying_flag,
+                'low_sample': not qualifying_flag,
+                'senders': sender_detail,
             })
 
-        if len(timeline) >= 2:
-            first = timeline[0]
-            last = timeline[-1]
-            pos_change = last['pos_ratio'] - first['pos_ratio']
-            neg_change = last['neg_ratio'] - first['neg_ratio']
+            if qualifying_flag:
+                qualifying_ordinals.append(_parse_month_ordinal(month))
+                qualifying_pos.append(pos_ratio_exact)
+                qualifying_neg.append(neg_ratio_exact)
+                qualifying_net.append(net_ratio_exact)
 
-            if neg_change > 0.1:
-                trend = "Menjadi lebih negatif seiring waktu"
-            elif pos_change > 0.1:
-                trend = "Menjadi lebih positif seiring waktu"
+        qualifying_count = len(qualifying_ordinals)
+        if qualifying_count >= 2:
+            qualifying_span_months = qualifying_ordinals[-1] - qualifying_ordinals[0]
+            pos_slope, pos_change = _compute_calendar_ols(qualifying_ordinals, qualifying_pos)
+            neg_slope, neg_change = _compute_calendar_ols(qualifying_ordinals, qualifying_neg)
+            net_slope, net_change = _compute_calendar_ols(qualifying_ordinals, qualifying_net)
+            trend_available = True
+            trend_unavailable_reason = None
+
+            net_change_cmp = round(net_change, 10)
+            if net_change_cmp <= -_TREND_NET_CHANGE_THRESHOLD:
+                trend = "Keseimbangan leksikal bersih bergeser ke arah sinyal negatif seiring waktu"
+                trend_direction = "negative"
+            elif net_change_cmp >= _TREND_NET_CHANGE_THRESHOLD:
+                trend = "Keseimbangan leksikal bersih bergeser ke arah sinyal positif seiring waktu"
+                trend_direction = "positive"
             else:
-                trend = "Relatif stabil"
+                trend = "Tidak ada tren linear yang jelas"
+                trend_direction = "no_clear_linear_trend"
         else:
+            qualifying_span_months = 0
+            pos_slope = 0.0
+            neg_slope = 0.0
+            net_slope = 0.0
+            pos_change = 0.0
+            neg_change = 0.0
+            net_change = 0.0
+            trend_available = False
+            trend_unavailable_reason = "insufficient_qualifying_months"
             trend = "Data tidak cukup untuk tren bulanan"
+            trend_direction = None
 
-        findings = {'timeline': timeline, 'trend': trend}
+        findings = {
+            'timeline': timeline,
+            'trend': trend,
+            'trend_direction': trend_direction,
+            'trend_available': trend_available,
+            'trend_unavailable_reason': trend_unavailable_reason,
+            'min_monthly_messages': self.MIN_MONTHLY_MESSAGES,
+            'total_months': len(timeline),
+            'qualifying_months': qualifying_count,
+            'low_sample_months': len(timeline) - qualifying_count,
+            'qualifying_span_months': qualifying_span_months,
+            'metric_definition': 'per_message_presence_rate',
+            'trend_weighting_method': 'equal_month_weight',
+            'pos_slope_per_month': round(pos_slope, 4),
+            'neg_slope_per_month': round(neg_slope, 4),
+            'net_slope_per_month': round(net_slope, 4),
+            'pos_fitted_change': round(pos_change, 4),
+            'neg_fitted_change': round(neg_change, 4),
+            'net_fitted_change': round(net_change, 4),
+            'mixed_timezone_timestamps': mixed_tz,
+            'timestamp_bucketing_policy': 'wall_clock_month',
+        }
 
-        insight = f"Tren emosi: {trend}. " + "; ".join(
-            f"{t['month']}: {t['total_messages']} pesan, pos {t['pos_ratio']:.0%}, neg {t['neg_ratio']:.0%}"
-            for t in timeline[:6]
-        )
-        if len(timeline) > 6:
-            insight += f" ... dan {len(timeline)-6} bulan lagi"
+        if timeline:
+            month_summaries = "; ".join(
+                f"{t['month']}: {t['total_messages']} pesan, pos {t['pos_ratio']:.0%}, neg {t['neg_ratio']:.0%}"
+                for t in timeline[:6]
+            )
+            insight = f"Tren keseimbangan leksikal: {trend}. {month_summaries}"
+            if len(timeline) > 6:
+                insight += f" ... dan {len(timeline) - 6} bulan lagi"
+        else:
+            insight = f"Tren keseimbangan leksikal: {trend}."
+
+        if mixed_tz:
+            insight += (
+                " Catatan: data memuat campuran timestamp dengan dan tanpa zona waktu; "
+                "pengelompokan bulan menggunakan wall-clock timestamp tercatat tanpa konversi UTC."
+            )
 
         return AnalysisResult(
             key=AnalysisKey.EMOTION_TIMELINE,
             name="Timeline Emosi",
-            description="Perubahan tono emosional (positif/negatif) per bulan",
+            description=(
+                "Frekuensi kemunculan sinyal leksikal positif/negatif per bulan berbasis kamus terbatas "
+                "(sinyal teks teramati bukan pengukuran keadaan emosi nyata)"
+            ),
             findings=findings,
             insight=insight,
-            recommendation="Jika tren negatif naik tajam di bulan tertentu, itu biasanya titik balik hubungan. Identifikasi bulan itu -> apa yang terjadi? Gunakan untuk belajar mengenali tanda-tanda awal.",
+            recommendation=(
+                "Pergeseran keseimbangan leksikal berbasis kamus dapat dipengaruhi perubahan topik, "
+                "stres eksternal, humor/sarkasme, atau variasi jumlah pesan — bukan bukti titik balik "
+                "hubungan atau keadaan emosi nyata. Gunakan ringkasan bulanan ini sebatas pemantik "
+                "refleksi bersama konteks percakapan sebenarnya."
+            ),
         )
 
     def analyze_relationship_stage(self) -> AnalysisResult:
