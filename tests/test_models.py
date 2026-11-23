@@ -3,10 +3,17 @@
 import shutil
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from chat_analyzer.analysis import ChatAnalyzer
-from chat_analyzer.models import AnalysisKey
+from chat_analyzer.models import (
+    AnalysisKey,
+    LineDiagnostic,
+    Message,
+    MessageType,
+    ParseReport,
+)
 from chat_analyzer.parsers import ChatParser
 
 SAMPLE_CHAT_PATH = Path(__file__).resolve().parent / "fixtures" / "sample_chat.txt"
@@ -56,3 +63,63 @@ class TestModelKeys(unittest.TestCase):
         self.assertEqual(len(keys), len(set(keys)))
         self.assertIn(AnalysisKey.RELATIONSHIP_STAGE, keys)
         self.assertIn(AnalysisKey.VALIDATION_SEEKING, keys)
+
+
+class TestNormalizedMessageModel(unittest.TestCase):
+    """Verify backward-compatible Message construction and T-005 normalized models."""
+
+    def test_legacy_positional_and_keyword_construction(self):
+        ts = datetime(2026, 1, 15, 10, 30, 0)
+
+        msg_pos = Message(ts, "Alice", "Hello?", "raw", True, 1, 6)
+        self.assertEqual(msg_pos.timestamp, ts)
+        self.assertEqual(msg_pos.sender, "Alice")
+        self.assertEqual(msg_pos.content, "Hello?")
+        self.assertEqual(msg_pos.raw_line, "raw")
+        self.assertTrue(msg_pos.is_question)
+        self.assertEqual(msg_pos.word_count, 1)
+        self.assertEqual(msg_pos.char_count, 6)
+        self.assertEqual(msg_pos.message_type, MessageType.TEXT)
+        self.assertEqual(msg_pos.message_id, "")
+        self.assertEqual(msg_pos.line_number, 0)
+        self.assertEqual(msg_pos.end_line_number, 0)
+        self.assertIsNone(msg_pos.media_type)
+        self.assertEqual(msg_pos.attachment_meta, {})
+        self.assertFalse(msg_pos.timezone_aware)
+        self.assertEqual(msg_pos.tz_note, "naive_local_assumed")
+        self.assertEqual(msg_pos.parse_warnings, [])
+
+        msg_kw = Message(timestamp=ts, sender="Bob", content="Hi", raw_line="raw2")
+        self.assertFalse(msg_kw.is_question)
+        self.assertEqual(msg_kw.word_count, 0)
+        self.assertEqual(msg_kw.char_count, 0)
+        # Ensure mutable default fields are not shared across instances
+        msg_pos.parse_warnings.append("w1")
+        msg_pos.attachment_meta["k"] = "v"
+        self.assertEqual(msg_kw.parse_warnings, [])
+        self.assertEqual(msg_kw.attachment_meta, {})
+
+    def test_message_type_string_values(self):
+        self.assertEqual(MessageType.TEXT.value, "text")
+        self.assertEqual(MessageType.MEDIA.value, "media")
+        self.assertEqual(MessageType.SYSTEM.value, "system")
+        self.assertEqual(MessageType.DELETED.value, "deleted")
+        self.assertEqual(MessageType.TEXT, "text")
+
+    def test_parse_report_and_diagnostic_defaults(self):
+        diag = LineDiagnostic(line_number=3, reason="invalid_timestamp", detail="bad date", line_length=24)
+        self.assertEqual(diag.line_number, 3)
+        self.assertEqual(diag.reason, "invalid_timestamp")
+        self.assertEqual(diag.line_length, 24)
+
+        report = ParseReport(
+            source_file="chat.txt",
+            format_detected="whatsapp",
+            date_format_requested="auto",
+            date_format_resolved="dmy",
+        )
+        self.assertFalse(report.date_ambiguity_detected)
+        self.assertEqual(report.total_lines, 0)
+        self.assertEqual(report.ambiguous_dates, 0)
+        self.assertEqual(report.diagnostics, [])
+        self.assertEqual(report.warnings, [])

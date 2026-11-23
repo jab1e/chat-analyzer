@@ -1,12 +1,25 @@
 """Shared core domain models for Chat Analyzer."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum
 from typing import Any, Dict, List, Optional
+
+
+class MessageType(str, Enum):
+    """Normalized record classification for parsed chat entries."""
+
+    TEXT = "text"
+    MEDIA = "media"
+    SYSTEM = "system"
+    DELETED = "deleted"
 
 
 @dataclass
 class Message:
+    """Normalized chat message record preserving 7-field legacy constructor compatibility."""
+
+    # --- Legacy fields (unchanged order & defaults) ---
     timestamp: datetime
     sender: str
     content: str
@@ -14,6 +27,58 @@ class Message:
     is_question: bool = False
     word_count: int = 0
     char_count: int = 0
+
+    # --- Normalized T-005 fields ---
+    message_id: str = ""
+    message_type: MessageType = MessageType.TEXT
+    line_number: int = 0
+    end_line_number: int = 0
+    media_type: Optional[str] = None
+    attachment_meta: Dict[str, Any] = field(default_factory=dict)
+    timezone_aware: bool = False
+    tz_note: str = "naive_local_assumed"
+    parse_warnings: List[str] = field(default_factory=list)
+
+
+@dataclass
+class LineDiagnostic:
+    """Privacy-safe structural diagnostic for an unparsed or erroneous input line."""
+
+    line_number: int
+    reason: str
+    detail: str = ""
+    line_length: int = 0
+
+
+@dataclass
+class ParseReport:
+    """Line-level and record-level accounting report for a single parsed file."""
+
+    source_file: str
+    format_detected: str
+    date_format_requested: str
+    date_format_resolved: str
+    date_ambiguity_detected: bool = False
+
+    # --- 1. Physical Input Line Partition ---
+    total_lines: int = 0
+    blank_lines: int = 0
+    header_lines_parsed: int = 0
+    continuation_lines: int = 0
+    unparsed_lines: int = 0
+
+    # --- 2. Normalized Message Record Partition ---
+    total_records: int = 0
+    parsed_messages: int = 0
+    system_messages: int = 0
+    media_messages: int = 0
+    deleted_messages: int = 0
+
+    # --- 3. Diagnostic Event Counters ---
+    ambiguous_dates: int = 0
+    invalid_timestamps: int = 0
+    warnings: List[str] = field(default_factory=list)
+    diagnostics: List[LineDiagnostic] = field(default_factory=list)
 
 
 class AnalysisKey:
