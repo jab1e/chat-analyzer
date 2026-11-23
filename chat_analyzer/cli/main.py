@@ -83,7 +83,11 @@ Contoh penggunaan:
 
         print(f"   {len(messages)} pesan, {len(chat_parser.participants)} peserta", file=sys.stderr)
 
-        analyzer = ChatAnalyzer(messages, chat_parser.participants)
+        analyzer = ChatAnalyzer(
+            messages,
+            chat_parser.participants,
+            all_messages=chat_parser.all_messages,
+        )
         results = analyzer.run_all()
         enrich_results_with_research(results)
 

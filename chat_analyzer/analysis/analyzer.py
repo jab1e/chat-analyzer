@@ -2,20 +2,45 @@
 
 from collections import defaultdict
 import re
-from typing import Dict, List
+from typing import Dict, List, Optional, Sequence
 
 from ..models import AnalysisKey, AnalysisResult, Message
-from .classifier import RelationshipClassifier
+from .classifier import RelationshipClassifier, _resolve_segmentation
+from .segmentation import SegmentationConfig, SegmentationResult
+
+
+def _format_gap_minutes(minutes: float) -> str:
+    return str(int(minutes)) if float(minutes).is_integer() else f"{minutes:g}"
 
 
 class ChatAnalyzer:
     """Analisis pola komunikasi tanpa coupling langsung ke research layer."""
 
-    def __init__(self, messages: List[Message], participants: set):
+    def __init__(
+        self,
+        messages: List[Message],
+        participants: set,
+        *,
+        all_messages: Optional[Sequence[Message]] = None,
+        segmentation_config: Optional[SegmentationConfig] = None,
+        segmentation_result: Optional[SegmentationResult] = None,
+    ):
         self.messages = messages
-        self.participants = list(participants)
+        self.participants = sorted(set(participants))
+        self.segmentation_result, self.segmentation_input_scope = _resolve_segmentation(
+            messages,
+            all_messages=all_messages,
+            segmentation_config=segmentation_config,
+            segmentation_result=segmentation_result,
+        )
         self.sender_stats = self._compute_sender_stats()
-        self.relationship_classifier = RelationshipClassifier(messages, self.participants)
+        self.relationship_classifier = RelationshipClassifier(
+            messages,
+            self.participants,
+            all_messages=all_messages,
+            segmentation_config=segmentation_config,
+            segmentation_result=self.segmentation_result,
+        )
 
     def _compute_sender_stats(self) -> Dict[str, Dict]:
         stats = defaultdict(lambda: {
@@ -43,41 +68,98 @@ class ChatAnalyzer:
                 delta = (curr.timestamp - prev.timestamp).total_seconds() / 60
                 if delta <= 1440:
                     stats[curr.sender]['response_times'].append(delta)
-                stats[curr.sender]['initiations'] += 1
 
-        if self.messages:
-            stats[self.messages[0].sender]['initiations'] += 1
+        gap_openings = dict(self.segmentation_result.gap_observed_episode_openings_by_sender)
+        for sender, count in gap_openings.items():
+            if sender in stats:
+                stats[sender]['initiations'] = count
 
         return dict(stats)
 
     def analyze_balance(self) -> AnalysisResult:
-        total_init = sum(s['initiations'] for s in self.sender_stats.values())
+        seg = self.segmentation_result
+        gap_openings = dict(seg.gap_observed_episode_openings_by_sender)
+        activity_openings = dict(seg.activity_openings_by_sender)
+        turn_counts = dict(seg.turn_counts_by_sender)
+        transitions_sent = dict(seg.transitions_sent_by_sender)
+        transitions_received = dict(seg.transitions_received_by_sender)
+
+        episode_count = len(seg.episodes)
+        left_censored_count = seg.left_censored_episode_count
+        total_transitions = len(seg.transitions)
+        gap_minutes = seg.config.episode_gap_minutes
+        gap_str = _format_gap_minutes(gap_minutes)
+
+        senders = sorted(
+            set(self.participants)
+            | set(self.sender_stats.keys())
+            | set(gap_openings.keys())
+            | set(activity_openings.keys())
+        )
+        total_gap_observed = sum(gap_openings.get(s, 0) for s in senders)
+        low_sample_caveat = total_gap_observed < 5
+
         findings = {}
-        for sender, s in self.sender_stats.items():
-            pct = (s['initiations'] / total_init * 100) if total_init > 0 else 0
+        for sender in senders:
+            count = gap_openings.get(sender, 0)
+            pct = round((count / total_gap_observed * 100), 1) if total_gap_observed > 0 else 0.0
             findings[sender] = {
-                'initiations': s['initiations'],
-                'percentage': round(pct, 1)
+                'gap_observed_episode_opening_count': count,
+                'initiations': count,
+                'percentage': pct,
+                'activity_opening_count': activity_openings.get(sender, 0),
+                'turn_count': turn_counts.get(sender, 0),
+                'transitions_sent_count': transitions_sent.get(sender, 0),
+                'transitions_received_count': transitions_received.get(sender, 0),
+                'episode_count': episode_count,
+                'left_censored_episode_count': left_censored_count,
+                'total_speaker_transition_count': total_transitions,
+                'episode_gap_minutes': gap_minutes,
+                'segmentation_input_scope': self.segmentation_input_scope,
+                'low_sample_caveat': low_sample_caveat,
             }
 
         sender_list = list(findings.keys())
-        if len(sender_list) == 2:
+        if total_gap_observed == 0:
+            insight = (
+                f"Tidak ada pembukaan episode teramati setelah jeda inaktivitas ≥ {gap_str} menit "
+                f"(total {episode_count} episode; {left_censored_count} episode pertama bersifat left-censored)."
+            )
+        elif len(sender_list) == 2:
             a, b = sender_list
             diff = abs(findings[a]['percentage'] - findings[b]['percentage'])
             if diff > 30:
-                insight = f"Tidak seimbang: {a} menginisiasi {findings[a]['percentage']}%, {b} hanya {findings[b]['percentage']}%. Perbedaan {diff:.0f}%."
+                insight = (
+                    f"Distribusi pembukaan episode (jeda ≥ {gap_str} menit) tidak seimbang: "
+                    f"{a} {findings[a]['percentage']}%, {b} {findings[b]['percentage']}% "
+                    f"(selisih {diff:.0f}%, N={total_gap_observed} pembukaan teramati)."
+                )
             else:
-                insight = f"Cukup seimbang: {a} {findings[a]['percentage']}%, {b} {findings[b]['percentage']}%."
+                insight = (
+                    f"Distribusi pembukaan episode (jeda ≥ {gap_str} menit) cukup seimbang: "
+                    f"{a} {findings[a]['percentage']}%, {b} {findings[b]['percentage']}% "
+                    f"(N={total_gap_observed} pembukaan teramati)."
+                )
+            if low_sample_caveat:
+                insight += " Catatan: jumlah sampel pembukaan episode teramati kecil (<5), sehingga persentase belum stabil."
         else:
-            insight = f"{len(sender_list)} peserta. Distribusi inisiasi: " + ", ".join(f"{k}: {v['percentage']}%" for k, v in findings.items())
+            insight = (
+                f"{len(sender_list)} peserta. Distribusi pembukaan episode (jeda ≥ {gap_str} menit, N={total_gap_observed}): "
+                + ", ".join(f"{k}: {v['percentage']}%" for k, v in findings.items())
+            )
+            if low_sample_caveat:
+                insight += " Catatan: jumlah sampel pembukaan episode teramati kecil (<5), sehingga persentase belum stabil."
 
         return AnalysisResult(
             key=AnalysisKey.INITIATION_BALANCE,
             name="Keseimbangan Inisiasi",
-            description="Siapa yang biasanya memulai percakapan",
+            description=(
+                f"Pembukaan episode setelah jeda inaktivitas teramati (ambang {gap_str} menit; "
+                "mengukur aktivitas teramati setelah jeda, bukan bukti niat inisiasi)"
+            ),
             findings=findings,
             insight=insight,
-            recommendation="Jika kamu selalu yang memulai, coba tunggu 1-2 hari. Jika tidak ada inisiasi dari lawan, itu sinyal. Komunikasi sehat butuh dua arah.",
+            recommendation="Metrik ini menggambarkan siapa yang mengirim aktivitas pertama setelah jeda inaktivitas panjang, bukan bukti niat atau tingkat kepedulian. Pertimbangkan konteks jadwal, pekerjaan, dan komunikasi di luar chat sebelum menarik kesimpulan.",
         )
 
     def analyze_response_time(self) -> AnalysisResult:
@@ -466,12 +548,34 @@ class ChatAnalyzer:
 
         n_messages = stage.evidence.get('total_messages', 0)
         n_participants = len(stage.evidence.get('participants', []))
+        classification_available = (
+            stage.stage != 'undefined'
+            and stage.evidence.get('classification_available', True)
+        )
+        unavailable_reason = (
+            None
+            if classification_available
+            else stage.evidence.get('classification_unavailable_reason', 'requires_exactly_two_participants')
+        )
+
+        if classification_available:
+            heuristic_confidence = round(stage.confidence, 3)
+            confidence_interval_95 = (
+                round(1.96 * (stage.confidence * (1 - stage.confidence) / max(n_messages, 1)) ** 0.5, 3)
+                if n_messages > 0
+                else 0
+            )
+        else:
+            heuristic_confidence = None
+            confidence_interval_95 = None
 
         findings = {
             'pattern_key': stage.stage,
             'pattern_label': stage.description,
-            'heuristic_confidence': round(stage.confidence, 3),
-            'confidence_interval_95': round(1.96 * (stage.confidence * (1 - stage.confidence) / max(n_messages, 1)) ** 0.5, 3) if n_messages > 0 else 0,
+            'classification_available': classification_available,
+            'classification_unavailable_reason': unavailable_reason,
+            'heuristic_confidence': heuristic_confidence,
+            'confidence_interval_95': confidence_interval_95,
             'sample_size_messages': n_messages,
             'sample_size_participants': n_participants,
             'duration_days': stage.evidence.get('duration_days', 0),
@@ -487,11 +591,18 @@ class ChatAnalyzer:
             ]
         }
 
-        insight = f"Pola komunikasi terdeteksi: **{stage.description}** (indikasi heuristik {stage.confidence:.0%}, CI 95% ±{findings['confidence_interval_95']:.0%}, N={n_messages} pesan).\n\n"
-        insight += "**⚠️ INI DESKRIPSI POLA KOMUNIKASI, BUKAN LABEL STATUS HUBUNGAN ATAU DIAGNOSA ATTACHMENT.**\n\n"
-        insight += "**Implikasi komunikasi:**\n"
-        for imp in stage.communication_implications:
-            insight += f"- {imp}\n"
+        if classification_available:
+            insight = f"Pola komunikasi terdeteksi: **{stage.description}** (indikasi heuristik {stage.confidence:.0%}, CI 95% ±{findings['confidence_interval_95']:.0%}, N={n_messages} pesan).\n\n"
+            insight += "**⚠️ INI DESKRIPSI POLA KOMUNIKASI, BUKAN LABEL STATUS HUBUNGAN ATAU DIAGNOSA ATTACHMENT.**\n\n"
+            insight += "**Implikasi komunikasi:**\n"
+            for imp in stage.communication_implications:
+                insight += f"- {imp}\n"
+        else:
+            insight = (
+                f"Klasifikasi pola komunikasi tidak tersedia: **{stage.description}** "
+                f"(N={n_messages} pesan, {n_participants} peserta unik; membutuhkan tepat dua peserta unik).\n\n"
+            )
+            insight += "**⚠️ INI DESKRIPSI POLA KOMUNIKASI, BUKAN LABEL STATUS HUBUNGAN ATAU DIAGNOSA ATTACHMENT.**\n"
 
         return AnalysisResult(
             key=AnalysisKey.RELATIONSHIP_STAGE,

@@ -1,10 +1,17 @@
 # Markdown report generator.
 
 from datetime import datetime
+import math
 from typing import Any, Dict, List, Optional
 
 from ..models import AnalysisKey, AnalysisResult
 from ..parsers import ChatParser
+
+
+def _fmt_gap(gap_minutes: Optional[float]) -> Optional[str]:
+    if gap_minutes is None:
+        return None
+    return str(int(gap_minutes)) if float(gap_minutes).is_integer() else f"{gap_minutes:g}"
 
 
 class ReportGenerator:
@@ -92,14 +99,33 @@ class ReportGenerator:
             r_key = self._resolve_key(r)
             if r_key == AnalysisKey.RELATIONSHIP_STAGE:
                 stage_label = r.findings.get('pattern_label', r.findings.get('stage_label', r.findings.get('stage', 'Tidak diketahui')))
-                conf = r.findings.get('heuristic_confidence', r.findings.get('confidence', 0))
-                summary_points.append(f"Status hubungan terdeteksi: **{stage_label}** (indikasi heuristik {conf:.0%})")
+                conf = r.findings.get('heuristic_confidence', r.findings.get('confidence'))
+                classification_available = r.findings.get(
+                    'classification_available',
+                    r.findings.get('pattern_key') != 'undefined',
+                )
+                if not classification_available or conf is None:
+                    summary_points.append(
+                        f"Klasifikasi pola komunikasi: **Tidak tersedia** ({stage_label})"
+                    )
+                else:
+                    summary_points.append(f"Status hubungan terdeteksi: **{stage_label}** (indikasi heuristik {conf:.0%})")
             elif r_key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
-                    diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
-                    summary_points.append(f"Inisiasi percakapan: {'cukup seimbang' if diff <= 30 else f'tidak seimbang (selisih {diff:.0f}%)'}")
+                    gap_str = _fmt_gap(r.findings[a].get('episode_gap_minutes'))
+                    gap_label = f" (jeda ≥ {gap_str} menit)" if gap_str is not None else ""
+                    total_n = r.findings[a]['initiations'] + r.findings[b]['initiations']
+                    if total_n == 0:
+                        summary_points.append(
+                            f"Pembukaan Episode{gap_label}: Tidak tersedia (N=0 pembukaan setelah jeda; episode pertama left-censored)"
+                        )
+                    else:
+                        diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
+                        summary_points.append(
+                            f"Pembukaan Episode{gap_label}: {'cukup seimbang' if diff <= 30 else f'tidak seimbang (selisih {diff:.0f}%)'} (N={total_n}, aktivitas teramati bukan bukti niat inisiasi)"
+                        )
             elif r_key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
@@ -154,26 +180,77 @@ class ReportGenerator:
             if r_key == AnalysisKey.RELATIONSHIP_STAGE:
                 f = r.findings
                 stage_label = f.get('pattern_label', f.get('stage_label', 'N/A'))
-                conf = f.get('heuristic_confidence', f.get('confidence', 0))
+                conf = f.get('heuristic_confidence', f.get('confidence'))
+                classification_available = f.get(
+                    'classification_available',
+                    f.get('pattern_key') != 'undefined',
+                )
                 lines.append("| Metrik | Nilai | Definisi | Periode | Data (N) |")
                 lines.append("|--------|-------|----------|---------|----------|")
-                lines.append(f"| Stage | {stage_label} | Kategori status hubungan | {period_str} | {f.get('evidence', {}).get('total_messages', 0)} pesan |")
-                lines.append(f"| Indikasi Heuristik | {conf:.0%} | Keyakinan berbasis pola, bukan statistik | {period_str} | — |")
+                if not classification_available or conf is None:
+                    lines.append(f"| Klasifikasi Pola | {stage_label} | Membutuhkan tepat dua peserta unik | {period_str} | {f.get('evidence', {}).get('total_messages', 0)} pesan |")
+                    lines.append(f"| Indikasi Heuristik | Tidak tersedia | Klasifikasi membutuhkan tepat dua peserta unik | {period_str} | — |")
+                else:
+                    lines.append(f"| Stage | {stage_label} | Kategori status hubungan | {period_str} | {f.get('evidence', {}).get('total_messages', 0)} pesan |")
+                    lines.append(f"| Indikasi Heuristik | {conf:.0%} | Keyakinan berbasis pola, bukan statistik | {period_str} | — |")
                 lines.append(f"| Durasi | {f.get('evidence', {}).get('duration_days', 0)} hari | Rentang waktu percakapan | {period_str} | — |")
                 lines.append(f"| Total Pesan | {f.get('evidence', {}).get('total_messages', 0)} | Jumlah pesan terparse | {period_str} | — |")
-                lines.append(f"| Ratio Pesan | {f.get('evidence', {}).get('msg_ratio', 0):.2f} | Proporsi pesan antar peserta | {period_str} | — |")
-                lines.append(f"| Ratio Inisiasi | {f.get('evidence', {}).get('initiation_ratio', 0):.2f} | Siapa memulai percakapan | {period_str} | — |")
-                lines.append(f"| Asimetri Respons | {f.get('evidence', {}).get('response_asymmetry', 0):.0f} menit | Selisih waktu respons rata-rata | {period_str} | — |")
+                ev = f.get('evidence', {})
+                if not classification_available or 'msg_ratio' not in ev:
+                    lines.append(f"| Ratio Pesan | Tidak tersedia | Proporsi pesan antar peserta | {period_str} | — |")
+                else:
+                    lines.append(f"| Ratio Pesan | {ev.get('msg_ratio', 0):.2f} | Proporsi pesan antar peserta | {period_str} | — |")
+                pa = ev.get('participant_a')
+                pb = ev.get('participant_b')
+                gap_str = _fmt_gap(ev.get('episode_gap_minutes'))
+                gap_desc = (
+                    f"Rasio pembukaan episode teramati (jeda ≥ {gap_str} menit; bukan bukti niat inisiasi)"
+                    if gap_str is not None
+                    else "Rasio pembukaan episode teramati setelah jeda inaktivitas (bukan bukti niat inisiasi)"
+                )
+                ratio_avail = ev.get('initiation_ratio_available')
+                ratio_val = ev.get('initiation_ratio', 0.0)
+                if pa and pb:
+                    ratio_label = f"Rasio Pembukaan Episode ({pa}/{pb})"
+                    if ratio_avail is False:
+                        ratio_display = "Tidak tersedia (N=0)"
+                    elif isinstance(ratio_val, float) and math.isinf(ratio_val):
+                        ratio_display = f"∞ ({pb}=0)"
+                    else:
+                        ratio_display = f"{ratio_val:.2f}"
+                else:
+                    ratio_label = "Rasio Pembukaan Episode"
+                    ratio_display = "Tidak tersedia (membutuhkan tepat dua peserta)"
+                lines.append(f"| {ratio_label} | {ratio_display} | {gap_desc} | {period_str} | — |")
+                if not classification_available or 'response_asymmetry' not in ev:
+                    lines.append(f"| Asimetri Respons | Tidak tersedia | Selisih waktu respons rata-rata | {period_str} | — |")
+                else:
+                    lines.append(f"| Asimetri Respons | {ev.get('response_asymmetry', 0):.0f} menit | Selisih waktu respons rata-rata | {period_str} | — |")
                 lines.append("")
             
             elif r_key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
+                    gap_str = _fmt_gap(r.findings[a].get('episode_gap_minutes'))
+                    gap_label = f" (jeda ≥ {gap_str} menit)" if gap_str is not None else ""
+                    total_n = r.findings[a]['initiations'] + r.findings[b]['initiations']
                     lines.append("| Metrik | " + a + " | " + b + " | Definisi | Periode | Data (N) |")
                     lines.append("|--------|------|------|----------|---------|----------|")
-                    lines.append(f"| Inisiasi | {r.findings[a]['initiations']} | {r.findings[b]['initiations']} | Jumlah kali memulai percakapan | {period_str} | {r.findings[a]['initiations'] + r.findings[b]['initiations']} |")
-                    lines.append(f"| Persentase | {r.findings[a]['percentage']:.1f}% | {r.findings[b]['percentage']:.1f}% | Proporsi inisiasi total | {period_str} | — |")
+                    lines.append(
+                        f"| Pembukaan Episode{gap_label} | {r.findings[a]['initiations']} | {r.findings[b]['initiations']} | "
+                        f"Aktivitas pembuka episode setelah jeda teramati (bukan bukti niat inisiasi) | {period_str} | {total_n} |"
+                    )
+                    if total_n == 0:
+                        lines.append(
+                            f"| Persentase Pembukaan Episode{gap_label} | Tidak tersedia (N=0) | Tidak tersedia (N=0) | "
+                            f"Proporsi pembukaan episode teramati | {period_str} | 0 |"
+                        )
+                    else:
+                        lines.append(
+                            f"| Persentase Pembukaan Episode{gap_label} | {r.findings[a]['percentage']:.1f}% | {r.findings[b]['percentage']:.1f}% | "
+                            f"Proporsi pembukaan episode teramati | {period_str} | {total_n} |"
+                        )
                     lines.append("")
             
             elif r_key == AnalysisKey.RESPONSE_TIME:
@@ -275,11 +352,25 @@ class ReportGenerator:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
-                    diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
-                    if diff > 30:
-                        lines.append(f"- Satu pihak mendominasi inisiasi ({diff:.0f}% selisih). Bisa indikasi ketertarikan tidak seimbang, atau beda gaya komunikasi.")
+                    gap_str = _fmt_gap(r.findings[a].get('episode_gap_minutes'))
+                    gap_label = f" (jeda ≥ {gap_str} menit)" if gap_str is not None else ""
+                    total_n = r.findings[a]['initiations'] + r.findings[b]['initiations']
+                    if total_n == 0:
+                        lines.append(
+                            f"- Belum ada pembukaan episode teramati{gap_label} (episode pertama bersifat left-censored); keseimbangan tidak dapat dinilai."
+                        )
                     else:
-                        lines.append("- Inisiasi relatif seimbang. Kedua pihak berkontribusi pada memulai percakapan.")
+                        diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
+                        if diff > 30:
+                            lines.append(
+                                f"- Satu pihak lebih sering tercatat pada Pembukaan Episode{gap_label} ({diff:.0f}% selisih, N={total_n}). "
+                                "Ini mencerminkan aktivitas teramati setelah jeda inaktivitas, bukan bukti niat inisiasi atau tingkat ketertarikan."
+                            )
+                        else:
+                            lines.append(
+                                f"- Pembukaan Episode{gap_label} relatif seimbang (N={total_n}). "
+                                "Metrik ini mencerminkan aktivitas teramati setelah jeda inaktivitas, bukan bukti niat inisiasi."
+                            )
             elif r_key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
@@ -332,14 +423,27 @@ class ReportGenerator:
             if r_key == AnalysisKey.RELATIONSHIP_STAGE:
                 f = r.findings
                 stage_label = f.get('pattern_label', f.get('stage_label', 'N/A'))
-                conf = f.get('heuristic_confidence', f.get('confidence', 0))
-                lines.append(f"| Status Hubungan | Stage | {stage_label} ({conf:.0%}) |")
+                conf = f.get('heuristic_confidence', f.get('confidence'))
+                classification_available = f.get(
+                    'classification_available',
+                    f.get('pattern_key') != 'undefined',
+                )
+                if not classification_available or conf is None:
+                    lines.append("| Pola Komunikasi | Klasifikasi | Tidak tersedia (membutuhkan tepat dua peserta unik) |")
+                else:
+                    lines.append(f"| Status Hubungan | Stage | {stage_label} ({conf:.0%}) |")
             elif r_key == AnalysisKey.INITIATION_BALANCE:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
-                    diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
-                    lines.append(f"| Inisiasi | Selisih Proporsi | {diff:.0f}% |")
+                    gap_str = _fmt_gap(r.findings[a].get('episode_gap_minutes'))
+                    gap_label = f" (jeda ≥ {gap_str} menit)" if gap_str is not None else ""
+                    total_n = r.findings[a]['initiations'] + r.findings[b]['initiations']
+                    if total_n == 0:
+                        lines.append(f"| Pembukaan Episode{gap_label} | Selisih Proporsi | Tidak tersedia (N=0) |")
+                    else:
+                        diff = abs(r.findings[a]['percentage'] - r.findings[b]['percentage'])
+                        lines.append(f"| Pembukaan Episode{gap_label} | Selisih Proporsi | {diff:.0f}% |")
             elif r_key == AnalysisKey.RESPONSE_TIME:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:

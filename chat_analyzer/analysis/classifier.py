@@ -2,30 +2,124 @@
 
 from collections import defaultdict
 import re
-from typing import Dict, List
+from typing import Dict, List, Optional, Sequence, Tuple
 
-from ..models import Message, RelationshipStage
+from ..models import Message, MessageType, RelationshipStage
+from .segmentation import SegmentationConfig, SegmentationResult, segment_conversation
+
+
+def _resolve_segmentation(
+    messages: Sequence[Message],
+    all_messages: Optional[Sequence[Message]] = None,
+    segmentation_config: Optional[SegmentationConfig] = None,
+    segmentation_result: Optional[SegmentationResult] = None,
+) -> Tuple[SegmentationResult, str]:
+    """Validate optional all_messages/segmentation_result and return (SegmentationResult, scope)."""
+    if all_messages is not None:
+        text_projection = [m for m in all_messages if m.message_type == MessageType.TEXT]
+        if len(text_projection) != len(messages) or any(
+            a != b for a, b in zip(text_projection, messages)
+        ):
+            raise ValueError(
+                "all_messages TEXT projection does not match messages in length, order, and Message equality."
+            )
+        seg_input: Sequence[Message] = all_messages
+        scope = "all_messages"
+    else:
+        seg_input = messages
+        scope = "messages_argument_only"
+
+    if segmentation_result is not None:
+        if segmentation_config is not None and segmentation_result.config != segmentation_config:
+            raise ValueError(
+                "Injected segmentation_result.config does not match provided segmentation_config."
+            )
+        if segmentation_result.total_input_messages != len(seg_input):
+            raise ValueError(
+                f"Injected segmentation_result.total_input_messages ({segmentation_result.total_input_messages}) "
+                f"does not match segmentation input length ({len(seg_input)})."
+            )
+        for ep in segmentation_result.episodes:
+            if len(ep.activity_message_indices) != len(ep.activity_message_ids):
+                raise ValueError(
+                    f"Episode {ep.episode_id} has mismatched activity_message_indices "
+                    f"({len(ep.activity_message_indices)}) and activity_message_ids "
+                    f"({len(ep.activity_message_ids)})."
+                )
+            for idx, mid in zip(ep.activity_message_indices, ep.activity_message_ids):
+                if not (0 <= idx < len(seg_input)):
+                    raise ValueError(
+                        f"Episode {ep.episode_id} activity index {idx} is out of bounds "
+                        f"for input length {len(seg_input)}."
+                    )
+                if seg_input[idx].message_id != mid:
+                    raise ValueError(
+                        f"Episode {ep.episode_id} activity message_id at index {idx} does not match input."
+                    )
+        return segmentation_result, scope
+
+    return segment_conversation(seg_input, config=segmentation_config), scope
 
 
 class RelationshipClassifier:
     """Klasifikasi tingkat kesesuaian status hubungan berdasarkan pola komunikasi"""
 
-    def __init__(self, messages: List[Message], participants: List[str]):
+    def __init__(
+        self,
+        messages: List[Message],
+        participants: List[str],
+        *,
+        all_messages: Optional[Sequence[Message]] = None,
+        segmentation_config: Optional[SegmentationConfig] = None,
+        segmentation_result: Optional[SegmentationResult] = None,
+    ):
         self.messages = messages
-        self.participants = participants
+        self.participants = sorted(set(participants))
+        self.segmentation_result, self.segmentation_input_scope = _resolve_segmentation(
+            messages,
+            all_messages=all_messages,
+            segmentation_config=segmentation_config,
+            segmentation_result=segmentation_result,
+        )
+
+    def _build_non_dyad_evidence(self) -> Dict:
+        seg = self.segmentation_result
+        if self.messages:
+            duration_days = (self.messages[-1].timestamp - self.messages[0].timestamp).days
+        else:
+            duration_days = 0
+        return {
+            'participants': list(self.participants),
+            'participant_a': None,
+            'participant_b': None,
+            'duration_days': duration_days,
+            'total_messages': len(self.messages),
+            'gap_observed_openings_a': 0,
+            'gap_observed_openings_b': 0,
+            'initiation_ratio': 0.0,
+            'initiation_ratio_available': False,
+            'initiation_ratio_unavailable_reason': 'requires_exactly_two_participants',
+            'episode_count': len(seg.episodes),
+            'left_censored_episode_count': seg.left_censored_episode_count,
+            'episode_gap_minutes': seg.config.episode_gap_minutes,
+            'speaker_transition_count': len(seg.transitions),
+            'segmentation_input_scope': self.segmentation_input_scope,
+            'classification_available': False,
+            'classification_unavailable_reason': 'requires_exactly_two_participants',
+        }
 
     def classify(self) -> RelationshipStage:
         """Klasifikasikan stage hubungan berdasarkan bukti komunikasi"""
         if len(self.participants) != 2:
             return RelationshipStage(
                 stage='undefined',
-                confidence=0.5,
-                evidence={},
-                description="Analisis stage hubungan optimal untuk 2 peserta (dyad).",
+                confidence=0.0,
+                evidence=self._build_non_dyad_evidence(),
+                description="Klasifikasi pola komunikasi tidak tersedia (membutuhkan tepat dua peserta unik).",
                 communication_implications=[]
             )
 
-        a, b = self.participants
+        a, b = self.participants[0], self.participants[1]
 
         # Hitung metrik kunci
         metrics = self._compute_metrics(a, b)
@@ -48,7 +142,6 @@ class RelationshipClassifier:
     def _compute_metrics(self, a: str, b: str) -> Dict:
         """Hitung metrik komunikasi untuk klasifikasi"""
         rt_a, rt_b = [], []
-        init_a = init_b = 0
         count_a = count_b = 0
         q_a = q_b = 0
         dt_a = dt_b = 0
@@ -56,11 +149,10 @@ class RelationshipClassifier:
         pos_a = pos_b = 0
         neg_a = neg_b = 0
 
-        if self.messages:
-            if self.messages[0].sender == a:
-                init_a += 1
-            else:
-                init_b += 1
+        seg = self.segmentation_result
+        gap_openings = dict(seg.gap_observed_episode_openings_by_sender)
+        init_a = gap_openings.get(a, 0)
+        init_b = gap_openings.get(b, 0)
 
         for i in range(len(self.messages)):
             msg = self.messages[i]
@@ -82,10 +174,6 @@ class RelationshipClassifier:
                             rt_a.append(delta)
                         else:
                             rt_b.append(delta)
-                    if msg.sender == a:
-                        init_a += 1
-                    else:
-                        init_b += 1
 
         for sender, dt_var in [(a, 'dt_a'), (b, 'dt_b')]:
             current_seq = []
@@ -142,12 +230,36 @@ class RelationshipClassifier:
         total_a = sum(1 for m in self.messages if m.sender == a)
         total_b = sum(1 for m in self.messages if m.sender == b)
 
+        if init_b > 0:
+            initiation_ratio = round(init_a / init_b, 2)
+            initiation_ratio_available = True
+            unavailable_reason = None
+        elif init_a > 0:
+            initiation_ratio = float('inf')
+            initiation_ratio_available = True
+            unavailable_reason = None
+        else:
+            initiation_ratio = 0.0
+            initiation_ratio_available = False
+            unavailable_reason = 'no_gap_observed_openings'
+
         return {
             'participants': [a, b],
+            'participant_a': a,
+            'participant_b': b,
             'duration_days': duration_days,
             'total_messages': len(self.messages),
             'msg_ratio': round(total_a / total_b, 2) if total_b > 0 else 0,
-            'initiation_ratio': round(init_a / init_b, 2) if init_b > 0 else (float('inf') if init_a > 0 else 1),
+            'gap_observed_openings_a': init_a,
+            'gap_observed_openings_b': init_b,
+            'initiation_ratio': initiation_ratio,
+            'initiation_ratio_available': initiation_ratio_available,
+            'initiation_ratio_unavailable_reason': unavailable_reason,
+            'episode_count': len(seg.episodes),
+            'left_censored_episode_count': seg.left_censored_episode_count,
+            'episode_gap_minutes': seg.config.episode_gap_minutes,
+            'speaker_transition_count': len(seg.transitions),
+            'segmentation_input_scope': self.segmentation_input_scope,
             'avg_response_a': round(sum(rt_a)/len(rt_a), 1) if rt_a else 0,
             'avg_response_b': round(sum(rt_b)/len(rt_b), 1) if rt_b else 0,
             'response_asymmetry': round(abs((sum(rt_a)/len(rt_a) if rt_a else 0) - (sum(rt_b)/len(rt_b) if rt_b else 0)), 1),
