@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 class MessageType(str, Enum):
@@ -95,6 +95,112 @@ class AnalysisKey:
     EMOTION_TIMELINE = "emotion_timeline"
 
 
+@dataclass(frozen=True)
+class ContextMessageRef:
+    """Bounded contextual message reference attached to an evidence item."""
+
+    message_index: int
+    message_id: str
+    line_number: int
+    end_line_number: int
+    timestamp: str
+    sender: str
+    message_type: str
+    snippet: Optional[str]
+    relative_offset: int
+    position: str = "before"
+    episode_id: Optional[str] = None
+    turn_id: Optional[str] = None
+    has_content_snippet: bool = False
+    provenance_complete: bool = True
+
+
+@dataclass(frozen=True)
+class StageDriverProvenance:
+    """Driver-level provenance record for composite relationship stage metrics."""
+
+    driver_key: str
+    provenance_status: str
+    used_in_stage_scoring: bool
+    candidate_count: int
+    returned_count: int
+    metric_value_summary: str
+    note: str
+
+
+@dataclass(frozen=True)
+class EvidenceRef:
+    """Traceable reference linking an analytical finding back to source messages."""
+
+    evidence_id: str
+    analysis_key: str
+    unit_type: str
+    evidence_subtype: str
+    attribution_scope: str
+    evidence_role: str
+    reason: str
+    rule_detail: str
+    index_scope: str
+    message_index: int
+    message_indices: Tuple[int, ...]
+    message_id: str
+    message_ids: Tuple[str, ...]
+    line_number: int
+    end_line_number: int
+    timestamp: str
+    end_timestamp: str
+    timezone_aware: bool
+    tz_note: str
+    message_type: str
+    sender: str
+    participants: Tuple[str, ...]
+    turn_id: Optional[str] = None
+    episode_id: Optional[str] = None
+    snippet: Optional[str] = None
+    has_content_snippet: bool = False
+    context_before: Tuple[ContextMessageRef, ...] = ()
+    context_between: Tuple[ContextMessageRef, ...] = ()
+    context_after: Tuple[ContextMessageRef, ...] = ()
+    intervening_total_count: int = 0
+    intervening_context_truncated: bool = False
+    skipped_system_between_count: int = 0
+    provenance_complete: bool = True
+    rank_score: float = 0.0
+
+
+@dataclass(frozen=True)
+class EvidenceSummary:
+    """Coverage, provenance, and boundedness summary for one analysis output."""
+
+    analysis_key: str
+    evidence_role: str
+    total_evaluated_units: int
+    total_candidate_count: int
+    non_candidate_count: Optional[int]
+    returned_count: int
+    is_truncated: bool
+    coverage_ratio: Optional[float]
+    coverage_status: str
+    untraced_metric_count: int
+    anomaly_candidate_count: int
+    counterexample_count: Optional[int]
+    counterexample_semantics: Optional[str]
+    sufficiency_status: str
+    evidence_available: bool
+    unavailable_reason: Optional[str]
+    index_scope: str
+    snippet_policy: str
+    provenance_note: str
+    provenance_complete_count: int
+    provenance_incomplete_count: int
+    driver_coverage: Optional[Tuple[StageDriverProvenance, ...]] = None
+    distinct_scoring_direct_driver_count: Optional[int] = None
+    returned_scoring_direct_driver_count: Optional[int] = None
+    subgroup_counts: Optional[Tuple[Tuple[str, int], ...]] = None
+    returned_subgroup_counts: Optional[Tuple[Tuple[str, int], ...]] = None
+    classification_status: Optional[str] = None
+
+
 @dataclass
 class AnalysisResult:
     name: str
@@ -104,6 +210,8 @@ class AnalysisResult:
     recommendation: str
     research_evidence: Optional[Dict] = None  # NEW: research-backed evidence
     key: str = ""
+    evidence_refs: List[EvidenceRef] = field(default_factory=list)
+    evidence_summary: Optional[EvidenceSummary] = None
 
 
 @dataclass

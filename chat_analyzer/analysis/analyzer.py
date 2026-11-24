@@ -4,6 +4,7 @@ from collections import defaultdict
 import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from ..evidence import EvidenceConfig, EvidenceRetriever, sanitize_text_for_preview
 from ..models import AnalysisKey, AnalysisResult, Message, MessageType
 from .classifier import RelationshipClassifier, _resolve_segmentation
 from .segmentation import SegmentationConfig, SegmentationResult, _is_actually_aware
@@ -165,6 +166,7 @@ class ChatAnalyzer:
         all_messages: Optional[Sequence[Message]] = None,
         segmentation_config: Optional[SegmentationConfig] = None,
         segmentation_result: Optional[SegmentationResult] = None,
+        evidence_config: Optional[EvidenceConfig] = None,
     ):
         self.messages = messages
         self.participants = sorted(set(participants))
@@ -181,6 +183,41 @@ class ChatAnalyzer:
             all_messages=all_messages,
             segmentation_config=segmentation_config,
             segmentation_result=self.segmentation_result,
+        )
+        self._evidence_config = (
+            evidence_config if evidence_config is not None else EvidenceConfig()
+        )
+        self.evidence_retriever = EvidenceRetriever(
+            messages,
+            self.participants,
+            all_messages=all_messages,
+            segmentation_config=segmentation_config,
+            segmentation_result=self.segmentation_result,
+            config=self._evidence_config,
+        )
+
+    def _attach_evidence(
+        self,
+        result: AnalysisResult,
+        *,
+        classification_completed: bool = False,
+    ) -> AnalysisResult:
+        refs, summary = self.evidence_retriever.build_evidence_for_analysis(
+            result.key,
+            findings=result.findings,
+            classification_completed=classification_completed,
+        )
+        result.evidence_refs = refs
+        result.evidence_summary = summary
+        return result
+
+    def _format_legacy_preview(self, text: str, max_chars: int) -> str:
+        if not self._evidence_config.redact_legacy_findings_previews:
+            return text[:max_chars]
+        return sanitize_text_for_preview(
+            text,
+            max_chars=max_chars,
+            config=self._evidence_config,
         )
 
     def _compute_sender_stats(self) -> Dict[str, Dict]:
@@ -305,7 +342,7 @@ class ChatAnalyzer:
             if low_sample_caveat:
                 insight += " Catatan: jumlah sampel pembukaan episode teramati kecil (<5), sehingga persentase belum stabil."
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.INITIATION_BALANCE,
             name="Keseimbangan Inisiasi",
             description=(
@@ -315,7 +352,7 @@ class ChatAnalyzer:
             findings=findings,
             insight=insight,
             recommendation="Metrik ini menggambarkan siapa yang mengirim aktivitas pertama setelah jeda inaktivitas panjang, bukan bukti niat atau tingkat kepedulian. Pertimbangkan konteks jadwal, pekerjaan, dan komunikasi di luar chat sebelum menarik kesimpulan.",
-        )
+        ))
 
     def analyze_response_time(self) -> AnalysisResult:
         findings = {}
@@ -373,14 +410,14 @@ class ChatAnalyzer:
                 "status zona waktu (campuran timestamp naive dan timezone-aware)."
             )
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.RESPONSE_TIME,
             name="Kecepatan Respons",
             description="Berapa lama masing-masing merespons pesan lawan (indikasi pola komunikasi, bukan diagnosis gaya attachment)",
             findings=findings,
             insight=insight,
             recommendation="Jika kamu selalu balas instan tapi lawan butuh jam, hentikan kebiasaan menunggu di layar. Balas saat kamu luang, bukan saat notifikasi datang. Asimetri response time mengindikasikan perbedaan gaya komunikasi (Coyne et al., 2017).",
-        )
+        ))
 
     def analyze_message_length(self) -> AnalysisResult:
         findings = {}
@@ -419,14 +456,14 @@ class ChatAnalyzer:
         else:
             insight = "Panjang rata-rata: " + ", ".join(f"{k}: {v['avg_words']:.0f} kata" for k, v in findings.items())
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.MESSAGE_LENGTH,
             name="Panjang Pesan",
             description="Rata-rata jumlah kata per pesan per pengirim",
             findings=findings,
             insight=insight,
             recommendation="Pesan pendek bukan berarti tidak peduli. Pesan panjang bukan berarti lebih jujur. Cocokkan gaya: jika lawan singkat, kamu juga singkat. Jika butuh penjelasan, minta eksplisit.",
-        )
+        ))
 
     def analyze_questions(self) -> AnalysisResult:
         findings = {}
@@ -468,14 +505,14 @@ class ChatAnalyzer:
         else:
             insight = "Pertanyaan: " + ", ".join(f"{k}: {v['questions_asked']} ({v['answer_rate']}% jawab)" for k, v in findings.items())
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.QUESTION_PATTERNS,
             name="Pola Pertanyaan",
             description="Jumlah pertanyaan diajukan dan seberapa banyak yang mendapat jawaban",
             findings=findings,
             insight=insight,
             recommendation="Pertanyaan yang tidak dijawab berulang = batasan. Hentikan tanya hal yang sama. Jika butuh jawaban, tanya sekali dengan jelas: 'Aku butuh jawaban ya, bukan sekadar respons'.",
-        )
+        ))
 
     def analyze_repetition(self) -> AnalysisResult:
         pattern_keywords = {
@@ -510,14 +547,14 @@ class ChatAnalyzer:
 
         insight = "; ".join(insights) if insights else "Tidak ditemukan pola repetisi signifikan."
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.REPETITION_PATTERNS,
             name="Pola Repetisi",
             description="Frasa yang diulang berulang (indikasi pola emosional/komunikasi)",
             findings=findings,
             insight=insight,
             recommendation="Jika 'maaf' atau 'ya udah' muncul terus, tanya pada dirimu: 'Aku minta maaf apa? Aku setuju apa?' Frasa berulang biasanya menutupi perasaan asli yang tidak diungkapkan.",
-        )
+        ))
 
     def analyze_validation_seeking(self) -> AnalysisResult:
         validation_patterns = [
@@ -539,7 +576,7 @@ class ChatAnalyzer:
                     if re.search(pat, msg, re.IGNORECASE):
                         count += 1
                         if len(examples) < 3:
-                            examples.append(msg[:100])
+                            examples.append(self._format_legacy_preview(msg, 100))
                         break
             n = len(sender_msgs)
             if n > 0:
@@ -571,14 +608,14 @@ class ChatAnalyzer:
         else:
             insight = "Validasi: " + ", ".join(f"{k}: {v['count']}x (N={v['sample_size']})" for k, v in findings.items())
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.VALIDATION_SEEKING,
             name="Kecenderungan Pencarian Validasi Emosional",
             description="Kebutuhan berulang akan konfirmasi cinta/perhatian/komitmen (indikasi pola komunikasi, bukan diagnosis psikologis)",
             findings=findings,
             insight=insight,
             recommendation="Butuh validasi itu wajar. Butuh validasi *sangat sering* (setiap hari/chat) = kecenderungan pencarian validasi tinggi yang bisa merefleksikan ketidakpastian relasional. Coba catat: saat butuh validasi, apa yang sebenarnya dirasakan? Ketidakpastian status? Ketakutan ditinggal? Tidak dihargai? Tangani akarnya, bukan hanya gejalanya. (Riggs, 2010: trauma emosional masa kanak-kanak → pola pencarian validasi berlebihan dewasa)",
-        )
+        ))
 
     def analyze_after_read(self) -> AnalysisResult:
         findings = {}
@@ -602,7 +639,7 @@ class ChatAnalyzer:
                                     'count': len(current_seq),
                                     'first': current_seq[0].timestamp.strftime('%d/%m %H:%M'),
                                     'last': current_seq[-1].timestamp.strftime('%d/%m %H:%M'),
-                                    'preview': [m.content[:50] for m in current_seq[:3]]
+                                    'preview': [self._format_legacy_preview(m.content, 50) for m in current_seq[:3]]
                                 })
                     current_seq = []
 
@@ -616,7 +653,7 @@ class ChatAnalyzer:
                             'count': len(current_seq),
                             'first': current_seq[0].timestamp.strftime('%d/%m %H:%M'),
                             'last': current_seq[-1].timestamp.strftime('%d/%m %H:%M'),
-                            'preview': [m.content[:50] for m in current_seq[:3]]
+                            'preview': [self._format_legacy_preview(m.content, 50) for m in current_seq[:3]]
                         })
 
             findings[sender] = {
@@ -633,14 +670,14 @@ class ChatAnalyzer:
         else:
             insight = "Kirim ulang tanpa balasan: " + ", ".join(f"{k}: {v['double_text_count']}x" for k, v in findings.items())
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.DOUBLE_TEXT,
             name="Kirim Ulang Tanpa Balasan (Double Text)",
             description="Mengirim pesan lanjutan <30 menit setelah pesan sendiri, tanpa respons lawan",
             findings=findings,
             insight=insight,
             recommendation="Kirim satu pesan. Tunggu. Jika tidak dibalas dalam waktu wajar (beberapa jam), itu *sudah* jawabannya. Mengirim lanjutan hanya menambah tekanan dan menurunkan nilai diri sendiri. (Navarro et al., 2021: double-text sering respons terhadap breadcrumbing—lawannya memberi cukup perhatian tapi tidak komitmen)",
-        )
+        ))
 
     def analyze_emotion_timeline(self) -> AnalysisResult:
         text_messages = [
@@ -824,7 +861,7 @@ class ChatAnalyzer:
                 "pengelompokan bulan menggunakan wall-clock timestamp tercatat tanpa konversi UTC."
             )
 
-        return AnalysisResult(
+        return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.EMOTION_TIMELINE,
             name="Timeline Emosi",
             description=(
@@ -839,7 +876,7 @@ class ChatAnalyzer:
                 "hubungan atau keadaan emosi nyata. Gunakan ringkasan bulanan ini sebatas pemantik "
                 "refleksi bersama konteks percakapan sebenarnya."
             ),
-        )
+        ))
 
     def analyze_relationship_stage(self) -> AnalysisResult:
         """Klasifikasi pola komunikasi hubungan dengan evidence (deskriptif, bukan diagnostik)"""
@@ -903,13 +940,16 @@ class ChatAnalyzer:
             )
             insight += "**⚠️ INI DESKRIPSI POLA KOMUNIKASI, BUKAN LABEL STATUS HUBUNGAN ATAU DIAGNOSA ATTACHMENT.**\n"
 
-        return AnalysisResult(
-            key=AnalysisKey.RELATIONSHIP_STAGE,
-            name="Pola Komunikasi Relasional (Deskriptif, Heuristik)",
-            description="Identifikasi pola komunikasi relasional berdasarkan metrik teks. BUKAN klasifikasi status hubungan, BUKAN diagnosa gaya attachment. Semua label bersifat heuristik, belum tervalidasi, dan konteks budaya Indonesia.",
-            findings=findings,
-            insight=insight,
-            recommendation="Gunakan HANYA sebagai bahan refleksi & diskusi dengan pasangan. JANGAN gunakan sebagai label ('Kita situationship!'), justifikasi putus, diagnosis diri, atau bukti mediasi. Konfirmasi dengan kuesioner terstandar (ECR-R, RSQ) & konsultasi profesional jika perlu.",
+        return self._attach_evidence(
+            AnalysisResult(
+                key=AnalysisKey.RELATIONSHIP_STAGE,
+                name="Pola Komunikasi Relasional (Deskriptif, Heuristik)",
+                description="Identifikasi pola komunikasi relasional berdasarkan metrik teks. BUKAN klasifikasi status hubungan, BUKAN diagnosa gaya attachment. Semua label bersifat heuristik, belum tervalidasi, dan konteks budaya Indonesia.",
+                findings=findings,
+                insight=insight,
+                recommendation="Gunakan HANYA sebagai bahan refleksi & diskusi dengan pasangan. JANGAN gunakan sebagai label ('Kita situationship!'), justifikasi putus, diagnosis diri, atau bukti mediasi. Konfirmasi dengan kuesioner terstandar (ECR-R, RSQ) & konsultasi profesional jika perlu.",
+            ),
+            classification_completed=True,
         )
 
     def run_all(self) -> List[AnalysisResult]:
