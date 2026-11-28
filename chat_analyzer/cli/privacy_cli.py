@@ -1,17 +1,349 @@
 """Privacy wrapper CLI entry point for Chat Analyzer."""
 
 import argparse
+from dataclasses import asdict
 from datetime import datetime
 import json
 from pathlib import Path
 import sys
+from typing import Any, Dict, List, Optional, Tuple
+import uuid
 
 from ..analysis import ChatAnalyzer
+from ..evidence import EvidenceConfig
 from ..models import AnalysisKey
 from ..parsers import ChatParser
 from ..privacy import PrivacyWrapper
-from ..reporting import ReportGenerator, markdown_to_docx
+from ..reporting import DOCX_AVAILABLE, ReportGenerator, markdown_to_docx
 from ..research import enrich_results_with_research
+
+
+def _resolve_output_plan(
+    args: argparse.Namespace,
+    input_count: int,
+) -> Tuple[Optional[Path], Optional[Path], bool, bool, bool]:
+    """Validate CLI flag combinations and return (output_dir, single_out, want_json, want_md, want_docx)."""
+    want_json = bool(args.json)
+    want_docx = bool(args.docx)
+    want_md = not want_json and not want_docx
+
+    if args.include_map and not args.anonymize:
+        print("❌ --include-map hanya dapat digunakan bersama --anonymize.", file=sys.stderr)
+        sys.exit(1)
+    if args.restore and not args.anonymize:
+        print("❌ --restore hanya dapat digunakan bersama --anonymize.", file=sys.stderr)
+        sys.exit(1)
+    if args.include_map and args.restore:
+        print("❌ --include-map dan --restore tidak boleh digabung.", file=sys.stderr)
+        sys.exit(1)
+
+    output_dir: Optional[Path] = None
+    single_out: Optional[Path] = None
+
+    if args.output:
+        out_str = str(args.output)
+        out_path = Path(out_str)
+        if out_path.exists() and out_path.is_dir():
+            output_dir = out_path
+        elif out_path.exists() and out_path.is_file():
+            if input_count > 1:
+                print("❌ Tujuan file tunggal tidak dapat digunakan untuk banyak input.", file=sys.stderr)
+                sys.exit(1)
+            single_out = out_path
+        elif out_str.endswith(("/", "\\")) or out_path.suffix == "":
+            output_dir = out_path
+        else:
+            if input_count > 1:
+                print("❌ Untuk banyak input, tentukan direktori output (bukan file tunggal).", file=sys.stderr)
+                sys.exit(1)
+            single_out = out_path
+
+        if single_out is not None:
+            ext = single_out.suffix.lower()
+            if want_json and want_docx:
+                print("❌ File output tunggal tidak dapat mewakili format JSON dan DOCX sekaligus.", file=sys.stderr)
+                sys.exit(1)
+            if want_json and ext != ".json":
+                print("❌ Ekstensi file output harus .json saat menggunakan --json.", file=sys.stderr)
+                sys.exit(1)
+            if want_docx and not want_json and ext != ".docx":
+                print("❌ Ekstensi file output harus .docx saat menggunakan --docx.", file=sys.stderr)
+                sys.exit(1)
+            if want_md and ext not in (".md", ".markdown"):
+                print("❌ Ekstensi file output harus .md untuk laporan Markdown.", file=sys.stderr)
+                sys.exit(1)
+        elif output_dir is not None and want_docx and not want_json:
+            # Preserve legacy non-JSON directory compatibility: --docx emits both Markdown and DOCX.
+            want_md = True
+    else:
+        if want_docx:
+            print("❌ --docx memerlukan tujuan -o berupa direktori atau file .docx.", file=sys.stderr)
+            sys.exit(1)
+
+    if args.include_map and not (want_md or want_docx):
+        print("❌ --include-map hanya berlaku pada output laporan Markdown atau DOCX.", file=sys.stderr)
+        sys.exit(1)
+    if args.restore and not (want_md or want_docx):
+        print("❌ --restore hanya berlaku pada output laporan Markdown atau DOCX.", file=sys.stderr)
+        sys.exit(1)
+
+    if want_docx and not want_md and not DOCX_AVAILABLE:
+        print(
+            "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    return output_dir, single_out, want_json, want_md, want_docx
+
+
+def _unique_temp_sibling_path(directory: Path, prefix: str, suffix: str) -> Path:
+    """Return a non-existing neutral temporary path inside directory."""
+    while True:
+        candidate = directory / f"{prefix}_{uuid.uuid4().hex[:8]}{suffix}"
+        if not candidate.exists():
+            return candidate
+
+
+def _unique_temp_docx_path(directory: Path) -> Path:
+    """Return a non-existing neutral temporary DOCX path inside directory."""
+    return _unique_temp_sibling_path(directory, "docx_tmp", ".docx")
+
+
+def _replace_path(src: Path, dst: Path) -> None:
+    """Replace dst with src cleanly (isolated helper for filesystem transaction testing)."""
+    src.replace(dst)
+
+
+def _remove_temp_file(temp_path: Optional[Path]) -> bool:
+    """Remove only the temporary or rolled-back file created by the current process.
+
+    Returns True when temp_path is None, absent, or deleted; False if deletion fails with OSError.
+    """
+    if temp_path is None:
+        return True
+    try:
+        temp_path.unlink()
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
+def _cleanup_new_empty_dir(directory: Path, existed_before: bool) -> bool:
+    """Remove directory only if created by this process and completely empty.
+
+    Returns True when directory existed beforehand, is already absent, or rmdir succeeds.
+    Returns False if a newly created directory is non-empty or cannot be inspected/removed.
+    """
+    if existed_before:
+        return True
+    try:
+        if any(directory.iterdir()):
+            return False
+        directory.rmdir()
+        return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
+def _publish_json_and_docx_directory(
+    output_dir: Path,
+    json_file: Path,
+    docx_file: Path,
+    json_data: Dict[str, Any],
+    markdown: str,
+    *,
+    dir_existed_before: bool,
+) -> None:
+    """Publish JSON and DOCX using a rollback-aware best-effort two-file transaction.
+
+    Note: Publishing two separate files on POSIX/Windows is a best-effort rollback-aware
+    protocol rather than a single genuinely atomic multi-file filesystem operation.
+    """
+    tmp_json = _unique_temp_sibling_path(output_dir, "json_tmp", ".json")
+    try:
+        tmp_json.write_text(
+            json.dumps(json_data, ensure_ascii=False, indent=2),
+            encoding='utf-8',
+        )
+    except Exception:
+        cleanup_ok = _remove_temp_file(tmp_json)
+        dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
+        if cleanup_ok and dir_ok:
+            print("❌ Gagal menulis file JSON sementara.", file=sys.stderr)
+        else:
+            print(
+                "❌ Gagal menulis file JSON sementara; pembersihan sementara belum lengkap.",
+                file=sys.stderr,
+            )
+        sys.exit(1)
+
+    tmp_docx = _unique_temp_docx_path(output_dir)
+    try:
+        markdown_to_docx(markdown, tmp_docx)
+    except ImportError:
+        docx_ok = _remove_temp_file(tmp_docx)
+        json_ok = _remove_temp_file(tmp_json)
+        dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
+        if docx_ok and json_ok and dir_ok:
+            print(
+                "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat; pembersihan sementara belum lengkap.",
+                file=sys.stderr,
+            )
+        sys.exit(1)
+    except Exception:
+        docx_ok = _remove_temp_file(tmp_docx)
+        json_ok = _remove_temp_file(tmp_json)
+        dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
+        if docx_ok and json_ok and dir_ok:
+            print("❌ Gagal mengonversi laporan ke DOCX.", file=sys.stderr)
+        else:
+            print(
+                "❌ Gagal mengonversi laporan ke DOCX; pembersihan sementara belum lengkap.",
+                file=sys.stderr,
+            )
+        sys.exit(1)
+
+    had_existing_json = json_file.exists()
+    had_existing_docx = docx_file.exists()
+    bak_json: Optional[Path] = None
+    bak_docx: Optional[Path] = None
+    backed_up_json = False
+    backed_up_docx = False
+    published_json = False
+    published_docx = False
+
+    try:
+        if had_existing_json:
+            bak_json = _unique_temp_sibling_path(output_dir, "json_bak", ".json")
+            _replace_path(json_file, bak_json)
+            backed_up_json = True
+        if had_existing_docx:
+            bak_docx = _unique_temp_sibling_path(output_dir, "docx_bak", ".docx")
+            _replace_path(docx_file, bak_docx)
+            backed_up_docx = True
+
+        _replace_path(tmp_json, json_file)
+        published_json = True
+        _replace_path(tmp_docx, docx_file)
+        published_docx = True
+    except Exception:
+        recovery_failed = False
+        cleanup_failed = False
+
+        if published_docx and not had_existing_docx:
+            if not _remove_temp_file(docx_file):
+                recovery_failed = True
+        if published_json and not had_existing_json:
+            if not _remove_temp_file(json_file):
+                recovery_failed = True
+
+        if backed_up_docx and bak_docx is not None:
+            try:
+                _replace_path(bak_docx, docx_file)
+            except OSError:
+                recovery_failed = True
+        if backed_up_json and bak_json is not None:
+            try:
+                _replace_path(bak_json, json_file)
+            except OSError:
+                recovery_failed = True
+
+        if not _remove_temp_file(tmp_json):
+            cleanup_failed = True
+        if not _remove_temp_file(tmp_docx):
+            cleanup_failed = True
+        if not _cleanup_new_empty_dir(output_dir, dir_existed_before):
+            cleanup_failed = True
+
+        backups_retained = False
+        for bak_path, was_backed_up in ((bak_json, backed_up_json), (bak_docx, backed_up_docx)):
+            if was_backed_up and bak_path is not None:
+                try:
+                    if bak_path.exists():
+                        backups_retained = True
+                except OSError:
+                    backups_retained = True
+
+        if recovery_failed and cleanup_failed:
+            if backups_retained:
+                print(
+                    "❌ Publikasi output gagal; pemulihan dan pembersihan belum lengkap; cadangan pemulihan dipertahankan.",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    "❌ Publikasi output gagal; pemulihan dan pembersihan belum lengkap.",
+                    file=sys.stderr,
+                )
+        elif recovery_failed:
+            if backups_retained:
+                print(
+                    "❌ Publikasi output gagal; pemulihan belum lengkap dan cadangan pemulihan dipertahankan.",
+                    file=sys.stderr,
+                )
+            else:
+                print(
+                    "❌ Publikasi output gagal; pemulihan belum lengkap.",
+                    file=sys.stderr,
+                )
+        elif cleanup_failed:
+            print(
+                "❌ Publikasi output gagal; pembersihan sementara belum lengkap.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                "❌ Publikasi output gagal; perubahan dibatalkan.",
+                file=sys.stderr,
+            )
+        sys.exit(1)
+
+    backup_cleanup_failed = False
+    for bak_path in (bak_json, bak_docx):
+        if bak_path is not None and bak_path.exists():
+            try:
+                bak_path.unlink()
+            except OSError:
+                backup_cleanup_failed = True
+
+    if backup_cleanup_failed:
+        print(
+            "  ⚠️ Peringatan: cadangan sementara gagal dihapus setelah publikasi berhasil.",
+            file=sys.stderr,
+        )
+
+    print(f"  ✅ Data JSON: {json_file.name}", file=sys.stderr)
+    print(f"  ✅ Laporan DOCX: {docx_file.name}", file=sys.stderr)
+
+
+def _build_json_payload(
+    source_label: str,
+    chat_parser: ChatParser,
+    anonymized: bool,
+    results: list,
+) -> Dict[str, Any]:
+    return {
+        "file": source_label,
+        "format": chat_parser.format_detected,
+        "participants": sorted(chat_parser.participants),
+        "message_count": len(chat_parser.messages),
+        "date_range": {
+            "start": chat_parser.messages[0].timestamp.isoformat() if chat_parser.messages else None,
+            "end": chat_parser.messages[-1].timestamp.isoformat() if chat_parser.messages else None,
+        },
+        "anonymized": anonymized,
+        "analyses": [asdict(r) for r in results],
+    }
 
 
 def main():
@@ -21,7 +353,8 @@ def main():
 Mode privasi:
   --anonymize     Ganti nama dengan A, B, C sebelum analisis
   --no-cleanup    Simpan file anonim (untuk debugging)
-  --restore       Kembalikan nama asli di laporan
+  --restore       Kembalikan nama asli di laporan Markdown/DOCX
+  --include-map   Sertakan lampiran pemetaan anonimisasi di Markdown/DOCX
   --docx          Export ke format DOCX (butuh python-docx)
         """
     )
@@ -30,6 +363,11 @@ Mode privasi:
     parser.add_argument('--anonymize', action='store_true', help='Anonymize names before analysis')
     parser.add_argument('--no-cleanup', action='store_true', help='Keep anonymized file')
     parser.add_argument('--restore', action='store_true', help='Restore names in final report')
+    parser.add_argument(
+        '--include-map',
+        action='store_true',
+        help='Include anonymization mapping appendix in anonymized Markdown/DOCX report',
+    )
     parser.add_argument('--lang', choices=['id', 'en'], default='id')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--no-timeline', action='store_true')
@@ -38,136 +376,290 @@ Mode privasi:
 
     args = parser.parse_args()
 
-    input_files = []
+    input_files: List[Path] = []
     for filepath_str in args.files:
         filepath = Path(filepath_str)
-        if not filepath.exists():
-            print(f"❌ File tidak ditemukan: {filepath}", file=sys.stderr)
-            continue
+        if not filepath.exists() or not filepath.is_file():
+            if args.anonymize:
+                print("❌ File input tidak ditemukan atau tidak valid.", file=sys.stderr)
+            else:
+                print(f"❌ File tidak ditemukan: {filepath.name}", file=sys.stderr)
+            sys.exit(1)
         input_files.append(filepath)
 
     if not input_files:
         print("❌ Tidak ada file yang valid", file=sys.stderr)
         sys.exit(1)
 
-    output_dir = None
-    single_out = None
-    if args.output:
-        out_path = Path(args.output)
-        if out_path.is_dir() or out_path.suffix == '' or len(input_files) > 1:
-            output_dir = out_path
-            output_dir.mkdir(parents=True, exist_ok=True)
-        else:
-            single_out = out_path
-            single_out.parent.mkdir(parents=True, exist_ok=True)
+    output_dir, single_out, want_json, want_md, want_docx = _resolve_output_plan(
+        args, len(input_files)
+    )
 
-    warnings = []
+    warnings: List[str] = []
+    stdout_json_payloads: List[Dict[str, Any]] = []
+    processed_count = 0
 
-    for filepath in input_files:
-        print(f"📄 Memproses: {filepath.name}")
-
-        wrapper = None
-        analyze_file = filepath
-
+    for file_idx, filepath in enumerate(input_files, start=1):
         if args.anonymize:
-            wrapper = PrivacyWrapper(filepath)
-            analyze_file = wrapper.anonymize()
-            print(f"  ✅ File sudah dinormalisasi")
+            print(f"📄 Memproses input #{file_idx} ([ANONYMIZED_SOURCE])", file=sys.stderr)
         else:
-            print("  ⚠️  RUNNING WITHOUT ANONYMIZATION - NAMA ADA DI LAPORAN", file=sys.stderr)
-            warnings.append(f"{filepath.name}: tanpa anonimisasi")
-            confirm = input("   Lanjutkan? (y/N): ").strip().lower()
-            if confirm != 'y':
-                print("   Dilewati.")
-                if wrapper:
-                    wrapper.cleanup()
-                continue
+            print(f"📄 Memproses: {filepath.name}", file=sys.stderr)
 
-        chat_parser = ChatParser()
+        wrapper: Optional[PrivacyWrapper] = None
+        evidence_config: Optional[EvidenceConfig] = None
+        source_label = "[ANONYMIZED_SOURCE]" if args.anonymize else filepath.name
+
         try:
-            messages = chat_parser.parse_file(analyze_file)
-        except ValueError as e:
-            print(f"❌ Gagal parse: {e}", file=sys.stderr)
-            if wrapper:
-                wrapper.cleanup()
-            continue
+            if args.anonymize:
+                raw_text = filepath.read_text(encoding='utf-8', errors='ignore')
+                if not raw_text.strip():
+                    print("❌ Anonimisasi gagal: file input kosong.", file=sys.stderr)
+                    sys.exit(1)
 
-        print(f"  {len(messages)} pesan, {len(chat_parser.participants)} peserta")
+                wrapper = PrivacyWrapper(filepath)
+                try:
+                    analyze_file = wrapper.anonymize()
+                    safe_anon_map = wrapper.build_evidence_anonymization_map()
+                    evidence_config = EvidenceConfig(anonymization_map=safe_anon_map)
+                except ValueError:
+                    print(
+                        "❌ Anonimisasi gagal: format tidak didukung atau pemetaan peserta tidak aman.",
+                        file=sys.stderr,
+                    )
+                    sys.exit(1)
 
-        analyzer = ChatAnalyzer(
-            messages,
-            chat_parser.participants,
-            all_messages=chat_parser.all_messages,
-        )
-        results = analyzer.run_all()
-        enrich_results_with_research(results)
+                print("  ✅ File berhasil dianonimkan", file=sys.stderr)
+            else:
+                analyze_file = filepath
+                print("  ⚠️  RUNNING WITHOUT ANONYMIZATION - NAMA ADA DI LAPORAN", file=sys.stderr)
+                print("   Lanjutkan? (y/N): ", end="", file=sys.stderr, flush=True)
+                try:
+                    confirm = input().strip().lower()
+                except EOFError:
+                    confirm = ""
+                if confirm != 'y':
+                    print("   Dilewati.", file=sys.stderr)
+                    continue
+                warnings.append(f"{filepath.name}: tanpa anonimisasi")
 
-        if args.no_timeline:
-            results = [r for r in results if r.key != AnalysisKey.EMOTION_TIMELINE]
-        if args.no_stage:
-            results = [r for r in results if r.key != AnalysisKey.RELATIONSHIP_STAGE]
-
-        report_gen = ReportGenerator(results, chat_parser, args.lang)
-        markdown = report_gen.generate()
-
-        if wrapper:
-            ref_map = wrapper.get_reference_map()
-            if ref_map:
-                md_lines = markdown.split('\n')
-                md_lines.append("\n## 🗝️ Pemetaan Anonimisasi")
-                md_lines.append("\nNama pengirim telah diganti untuk melindungi privasi:")
-                for real, anon in ref_map.items():
-                    md_lines.append(f"- **{anon}** → **{real}**")
-                md_lines.append("\n*Anda dapat menghapus bagian ini sebelum membagikan laporan.*")
-                markdown = '\n'.join(md_lines)
-
-        if wrapper and args.restore:
-            markdown = wrapper.restore_report(markdown)
-            print("  ✅ Nama dikembalikan di laporan")
-
-        if output_dir:
-            base_name = filepath.stem
-            if len(input_files) > 1:
-                base_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{filepath.stem}_analysis"
+            chat_parser = ChatParser()
             try:
-                out_file = output_dir / f"{base_name}.md"
-                out_file.write_text(markdown, encoding='utf-8')
-                print(f"  ✅ Laporan: {out_file}")
-                if args.json:
-                    json_file = out_file.with_suffix('.json')
-                    json_data = {
-                        'file': str(filepath),
-                        'format': chat_parser.format_detected,
-                        'participants': list(chat_parser.participants),
-                        'message_count': len(chat_parser.messages),
-                        'anonymized': args.anonymize,
-                        'analyses': [r.name for r in results]
-                    }
-                    json_file.write_text(json.dumps(json_data, ensure_ascii=False, indent=2), encoding='utf-8')
-                    print(f"  ✅ Data JSON: {json_file}")
-                if args.docx:
-                    try:
+                messages = chat_parser.parse_file(
+                    analyze_file,
+                    source_label="[ANONYMIZED_SOURCE]" if args.anonymize else None,
+                )
+            except ValueError as e:
+                if args.anonymize:
+                    print("❌ Gagal memparse file hasil anonimisasi.", file=sys.stderr)
+                    sys.exit(1)
+                print(f"❌ Gagal parse: {e}", file=sys.stderr)
+                sys.exit(1)
+
+            if args.anonymize and not chat_parser.participants:
+                print("❌ Anonimisasi gagal: tidak ada pengirim valid setelah parsing.", file=sys.stderr)
+                sys.exit(1)
+
+            print(f"  {len(messages)} pesan, {len(chat_parser.participants)} peserta", file=sys.stderr)
+
+            analyzer = ChatAnalyzer(
+                messages,
+                chat_parser.participants,
+                all_messages=chat_parser.all_messages,
+                evidence_config=evidence_config,
+            )
+            results = analyzer.run_all()
+            enrich_results_with_research(results)
+
+            if args.no_timeline:
+                results = [r for r in results if r.key != AnalysisKey.EMOTION_TIMELINE]
+            if args.no_stage:
+                results = [r for r in results if r.key != AnalysisKey.RELATIONSHIP_STAGE]
+
+            markdown = ""
+            if want_md or want_docx:
+                report_gen = ReportGenerator(results, chat_parser, args.lang)
+                markdown = report_gen.generate()
+
+                if wrapper and args.include_map:
+                    ref_map = wrapper.get_reference_map()
+                    if ref_map:
+                        md_lines = markdown.split('\n')
+                        md_lines.append("\n## 🗝️ Pemetaan Anonimisasi")
+                        md_lines.append("\nNama pengirim telah diganti untuk melindungi privasi:")
+                        for real, anon in ref_map.items():
+                            md_lines.append(f"- **{anon}** → **{real}**")
+                        md_lines.append("\n*Anda dapat menghapus bagian ini sebelum membagikan laporan.*")
+                        markdown = '\n'.join(md_lines)
+
+                if wrapper and args.restore:
+                    restored = wrapper.restore_report(markdown)
+                    if restored != markdown:
+                        markdown = restored
+                        print("  ✅ Nama dikembalikan di laporan", file=sys.stderr)
+                    else:
+                        print(
+                            "  ℹ️ --restore selesai tanpa perubahan: template laporan tidak memuat token pseudonim tebal (**A**, **B**).",
+                            file=sys.stderr,
+                        )
+
+            json_data: Optional[Dict[str, Any]] = None
+            if want_json:
+                json_data = _build_json_payload(source_label, chat_parser, args.anonymize, results)
+
+            if output_dir is not None:
+                dir_existed_before = output_dir.exists()
+                output_dir.mkdir(parents=True, exist_ok=True)
+                if args.anonymize:
+                    base_name = f"chat_{file_idx:03d}"
+                elif len(input_files) > 1:
+                    base_name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{filepath.stem}_analysis"
+                else:
+                    base_name = filepath.stem
+
+                if want_docx and not want_md:
+                    docx_file = output_dir / f"{base_name}.docx"
+                    if want_json and json_data is not None:
+                        json_file = output_dir / f"{base_name}.json"
+                        _publish_json_and_docx_directory(
+                            output_dir,
+                            json_file,
+                            docx_file,
+                            json_data,
+                            markdown,
+                            dir_existed_before=dir_existed_before,
+                        )
+                    else:
+                        tmp_docx = _unique_temp_docx_path(output_dir)
+                        try:
+                            markdown_to_docx(markdown, tmp_docx)
+                            _replace_path(tmp_docx, docx_file)
+                            print(f"  ✅ Laporan DOCX: {docx_file.name}", file=sys.stderr)
+                        except ImportError:
+                            docx_ok = _remove_temp_file(tmp_docx)
+                            dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
+                            if docx_ok and dir_ok:
+                                print(
+                                    "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat.",
+                                    file=sys.stderr,
+                                )
+                            else:
+                                print(
+                                    "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat; pembersihan sementara belum lengkap.",
+                                    file=sys.stderr,
+                                )
+                            sys.exit(1)
+                        except Exception:
+                            docx_ok = _remove_temp_file(tmp_docx)
+                            dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
+                            if docx_ok and dir_ok:
+                                print("❌ Gagal membuat laporan DOCX.", file=sys.stderr)
+                            else:
+                                print(
+                                    "❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.",
+                                    file=sys.stderr,
+                                )
+                            sys.exit(1)
+                else:
+                    if want_md:
+                        out_file = output_dir / f"{base_name}.md"
+                        out_file.write_text(markdown, encoding='utf-8')
+                        print(f"  ✅ Laporan: {out_file}", file=sys.stderr)
+                    if want_json and json_data is not None:
+                        json_file = output_dir / f"{base_name}.json"
+                        json_file.write_text(
+                            json.dumps(json_data, ensure_ascii=False, indent=2),
+                            encoding='utf-8',
+                        )
+                        print(f"  ✅ Data JSON: {json_file}", file=sys.stderr)
+                    if want_docx:
                         docx_file = output_dir / f"{base_name}.docx"
-                        markdown_to_docx(markdown, docx_file)
-                        print(f"  ✅ Laporan DOCX: {docx_file}")
-                    except ImportError as e:
-                        print(f"  ❌ python-docx tidak tersedia: {e}", file=sys.stderr)
-                        print("     Laporan tetap tersimpan sebagai Markdown saja.")
-                        warnings.append(f"{filepath.name}: DOCX gagal (python-docx tidak tersedia)")
-            except Exception as e:
-                print(f"  ❌ Gagal menyimpan laporan: {e}", file=sys.stderr)
-                warnings.append(f"{filepath.name}: gagal menyimpan output")
-        elif single_out:
-            out_file = single_out
-            out_file.write_text(markdown, encoding='utf-8')
-            print(f"  ✅ Laporan: {out_file}")
-        else:
-            print(markdown)
+                        tmp_docx = _unique_temp_docx_path(output_dir)
+                        try:
+                            markdown_to_docx(markdown, tmp_docx)
+                            _replace_path(tmp_docx, docx_file)
+                            print(f"  ✅ Laporan DOCX: {docx_file}", file=sys.stderr)
+                        except ImportError:
+                            if not _remove_temp_file(tmp_docx):
+                                print(
+                                    "  ⚠️ Peringatan: file sementara DOCX gagal dihapus.",
+                                    file=sys.stderr,
+                                )
+                            print("❌ python-docx tidak tersedia.", file=sys.stderr)
+                            print("     Laporan tetap tersimpan sebagai Markdown saja.", file=sys.stderr)
+                            warnings.append(f"{source_label}: DOCX gagal (python-docx tidak tersedia)")
+                        except Exception:
+                            if not _remove_temp_file(tmp_docx):
+                                print(
+                                    "❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.",
+                                    file=sys.stderr,
+                                )
+                                sys.exit(1)
+                            raise
+            elif single_out is not None:
+                parent_existed_before = single_out.parent.exists()
+                single_out.parent.mkdir(parents=True, exist_ok=True)
+                if want_json and json_data is not None:
+                    single_out.write_text(
+                        json.dumps(json_data, ensure_ascii=False, indent=2),
+                        encoding='utf-8',
+                    )
+                    print(f"  ✅ Data JSON: {single_out}", file=sys.stderr)
+                elif want_docx:
+                    tmp_docx = _unique_temp_docx_path(single_out.parent)
+                    try:
+                        markdown_to_docx(markdown, tmp_docx)
+                        _replace_path(tmp_docx, single_out)
+                        print(f"  ✅ Laporan DOCX: {single_out.name}", file=sys.stderr)
+                    except ImportError:
+                        docx_ok = _remove_temp_file(tmp_docx)
+                        dir_ok = _cleanup_new_empty_dir(single_out.parent, parent_existed_before)
+                        if docx_ok and dir_ok:
+                            print(
+                                "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat.",
+                                file=sys.stderr,
+                            )
+                        else:
+                            print(
+                                "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat; pembersihan sementara belum lengkap.",
+                                file=sys.stderr,
+                            )
+                        sys.exit(1)
+                    except Exception:
+                        docx_ok = _remove_temp_file(tmp_docx)
+                        dir_ok = _cleanup_new_empty_dir(single_out.parent, parent_existed_before)
+                        if docx_ok and dir_ok:
+                            print("❌ Gagal membuat laporan DOCX.", file=sys.stderr)
+                        else:
+                            print(
+                                "❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.",
+                                file=sys.stderr,
+                            )
+                        sys.exit(1)
+                else:
+                    single_out.write_text(markdown, encoding='utf-8')
+                    print(f"  ✅ Laporan: {single_out}", file=sys.stderr)
+            else:
+                if want_json and json_data is not None:
+                    stdout_json_payloads.append(json_data)
+                else:
+                    print(markdown)
 
-        if wrapper and not args.no_cleanup:
-            wrapper.cleanup()
+            processed_count += 1
+        finally:
+            if wrapper and not args.no_cleanup:
+                wrapper.cleanup()
 
-        print()
+        print(file=sys.stderr)
+
+    if processed_count == 0:
+        print("❌ Tidak ada file input yang diproses.", file=sys.stderr)
+        sys.exit(1)
+
+    if want_json and output_dir is None and single_out is None:
+        out_payload: Any = (
+            stdout_json_payloads[0] if len(stdout_json_payloads) == 1 else stdout_json_payloads
+        )
+        print(json.dumps(out_payload, ensure_ascii=False, indent=2))
 
     if warnings:
         print("=== PERINGATAN ===", file=sys.stderr)
@@ -175,3 +667,7 @@ Mode privasi:
             print(f"  ⚠️ {w}", file=sys.stderr)
 
     print("\nSelesai. Gunakan laporan ini untuk refleksi pribadi, bukan diagnosis.", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

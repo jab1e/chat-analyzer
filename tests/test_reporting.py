@@ -205,3 +205,117 @@ class TestT001Corrections(unittest.TestCase):
         report = ReportGenerator([res], parser).generate()
         self.assertIn("## 1. Panjang Pesan", report)
         self.assertNotIn("| Rata-rata kata/pesan |", report)
+
+
+class TestT009SafeSourceHeader(unittest.TestCase):
+    """Regression tests for T-009 (BUG-006 / OQ-9.3): safe **File Sumber:** header metadata."""
+
+    def _run_parsed(self, path: Path, text: str, *, source_label=None):
+        path.write_text(text, encoding="utf-8")
+        parser = ChatParser()
+        msgs = parser.parse_file(path, source_label=source_label)
+        res = ChatAnalyzer(msgs, parser.participants, all_messages=parser.all_messages).run_all()
+        return ReportGenerator(res, parser).generate(), res
+
+    def test_all_four_formats_use_basename_only_and_never_leak_raw_line_or_timestamp(self):
+        cases = [
+            (
+                "ios_secret_chat.txt",
+                "[15/01/2024, 10:30:15] Alice: Kalimat rahasia pertama\n"
+                "[15/01/2024, 10:31:20] Bob: Balasan kedua\n",
+                "15/01/2024, 10:30:15",
+                "Kalimat rahasia pertama",
+            ),
+            (
+                "android_alt_chat.txt",
+                "15/01/2024, 10:30 - Alice: Kalimat rahasia pertama\n"
+                "15/01/2024, 10:31 - Bob: Balasan kedua\n",
+                "15/01/2024, 10:30",
+                "Kalimat rahasia pertama",
+            ),
+            (
+                "indo_dot_chat.txt",
+                "15/01/24 10.30 - Alice: Kalimat rahasia pertama\n"
+                "15/01/24 10.31 - Bob: Balasan kedua\n",
+                "15/01/24 10.30",
+                "Kalimat rahasia pertama",
+            ),
+            (
+                "generic_iso_chat.txt",
+                "2024-01-15T10:30:15+07:00 Alice: Kalimat rahasia pertama\n"
+                "2024-01-15T10:31:20+07:00 Bob: Balasan kedua\n",
+                "2024-01-15T10:30:15",
+                "Kalimat rahasia pertama",
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            for fname, text, leaked_ts, leaked_body in cases:
+                fpath = td_path / fname
+                report, _ = self._run_parsed(fpath, text)
+                self.assertIn(f"**File Sumber:** `{fname}`", report)
+                self.assertNotIn(str(td_path), report)
+                self.assertNotIn(leaked_body, report)
+                header_line = next(l for l in report.splitlines() if l.startswith("**File Sumber:**"))
+                self.assertNotIn(leaked_ts, header_line)
+                self.assertNotIn("Alice", header_line)
+
+    def test_programmatic_parser_without_file_uses_neutral_na(self):
+        parser = ChatParser()
+        t0 = datetime(2025, 1, 1, 10, 0)
+        from chat_analyzer.models import Message
+
+        msgs = [
+            Message(t0, "Alice", "Pesan rahasia programatik", "[01/01/2025, 10:00:00] Alice: Pesan rahasia programatik", False, 3, 26),
+            Message(t0, "Bob", "Ya", "[01/01/2025, 10:00:00] Bob: Ya", False, 1, 2),
+        ]
+        parser.messages = msgs
+        parser.participants = {"Alice", "Bob"}
+        parser.format_detected = "whatsapp"
+        res = ChatAnalyzer(msgs, parser.participants).run_all()
+        report = ReportGenerator(res, parser).generate()
+        self.assertIn("**File Sumber:** `N/A`", report)
+        self.assertNotIn("Pesan rahasia programatik", report)
+
+    def test_anonymized_source_label_overrides_header_and_message_id_stem(self):
+        with tempfile.TemporaryDirectory() as td:
+            secret_file = Path(td) / "WhatsApp Chat with RahasiaBudi.txt"
+            report, res = self._run_parsed(
+                secret_file,
+                "[15/01/2024, 10:30:15] A: Halo\n[15/01/2024, 10:31:20] B: Hai\n",
+                source_label="[ANONYMIZED_SOURCE]",
+            )
+            self.assertIn("**File Sumber:** `[ANONYMIZED_SOURCE]`", report)
+            self.assertNotIn("WhatsApp Chat with RahasiaBudi", report)
+            self.assertNotIn(str(td), report)
+            all_ids = [ref.message_id for r in res for ref in r.evidence_refs]
+            self.assertTrue(len(all_ids) > 0)
+            self.assertTrue(all(mid.startswith("anonymized:L") for mid in all_ids))
+            self.assertFalse(any("RahasiaBudi" in mid for mid in all_ids))
+
+    def test_whitespace_only_source_label_and_metadata_fallback_to_na(self):
+        with tempfile.TemporaryDirectory() as td:
+            fpath = Path(td) / "RahasiaBudi_chat.txt"
+            raw_line_marker = "Kalimat rahasia header tidak boleh bocor"
+            fpath.write_text(
+                f"[15/01/2024, 10:30:15] Alice: {raw_line_marker}\n"
+                "[15/01/2024, 10:31:20] Bob: Balasan\n",
+                encoding="utf-8",
+            )
+            parser = ChatParser()
+            msgs = parser.parse_file(fpath, source_label="   \t  ")
+            self.assertEqual(parser.source_file, "N/A")
+            self.assertIsNotNone(parser.parse_report)
+            self.assertEqual(parser.parse_report.source_file, "N/A")
+
+            res = ChatAnalyzer(msgs, parser.participants, all_messages=parser.all_messages).run_all()
+            all_ids = [ref.message_id for r in res for ref in r.evidence_refs]
+            self.assertTrue(all(mid.startswith("anonymized:L") for mid in all_ids))
+
+            parser.source_file = "   \n "
+            parser.parse_report.source_file = "   "
+            report = ReportGenerator(res, parser).generate()
+            self.assertIn("**File Sumber:** `N/A`", report)
+            self.assertNotIn(raw_line_marker, report)
+            self.assertNotIn("RahasiaBudi_chat.txt", report)
+            self.assertNotIn(str(td), report)

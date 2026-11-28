@@ -9,6 +9,34 @@ from ..models import LineDiagnostic, Message, MessageType, ParseReport
 
 _INVISIBLE_MARKS_RE = re.compile(r"[\ufeff\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _SPECIAL_SPACES_RE = re.compile(r"[\u202f\u00a0]")
+_URL_PREFIX_RE = re.compile(r"^(?:https?://|ftp://|mailto:)", re.IGNORECASE)
+_PHYSICAL_LINE_RE = re.compile(r"([^\r\n]*)(\r\n|\r|\n)?")
+
+
+def _normalize_line_with_index_map(raw_line: str) -> Tuple[str, List[int]]:
+    """Strip invisible marks and normalize special spaces while mapping clean indices to raw_line."""
+    clean_chars: List[str] = []
+    raw_indices: List[int] = []
+    for idx, ch in enumerate(raw_line):
+        if _INVISIBLE_MARKS_RE.match(ch):
+            continue
+        clean_chars.append(" " if _SPECIAL_SPACES_RE.match(ch) else ch)
+        raw_indices.append(idx)
+    return "".join(clean_chars), raw_indices
+
+
+def _split_physical_lines(content: str) -> List[Tuple[str, str]]:
+    """Split text strictly on physical ASCII line endings (CRLF, CR, LF), retaining each delimiter."""
+    lines: List[Tuple[str, str]] = []
+    pos = 0
+    length = len(content)
+    while pos < length:
+        match = _PHYSICAL_LINE_RE.match(content, pos)
+        assert match is not None
+        body, eol = match.group(1), match.group(2) or ""
+        lines.append((body, eol))
+        pos = match.end()
+    return lines
 
 # Hardened header-shape patterns (used for detection, inference, and parsing)
 _WHATSAPP_IOS_RE = re.compile(
@@ -263,6 +291,7 @@ class ChatParser:
         self.participants: set = set()
         self.format_detected: str = "unknown"
         self.parse_report: Optional[ParseReport] = None
+        self.source_file: Optional[str] = None
 
     def _reset_state(self) -> None:
         self.messages = []
@@ -270,8 +299,15 @@ class ChatParser:
         self.participants = set()
         self.format_detected = "unknown"
         self.parse_report = None
+        self.source_file = None
 
-    def parse_file(self, filepath: Path, date_format: Optional[str] = None) -> List[Message]:
+    def parse_file(
+        self,
+        filepath: Path,
+        date_format: Optional[str] = None,
+        *,
+        source_label: Optional[str] = None,
+    ) -> List[Message]:
         requested_fmt = self.date_format if date_format is None else date_format
         if requested_fmt not in self.VALID_DATE_FORMATS:
             raise ValueError(
@@ -279,18 +315,33 @@ class ChatParser:
             )
 
         self._reset_state()
+        filepath = Path(filepath)
+        if source_label is not None:
+            stripped_label = str(source_label).strip()
+            if stripped_label == "[ANONYMIZED_SOURCE]":
+                safe_source_file = "[ANONYMIZED_SOURCE]"
+            elif stripped_label:
+                safe_source_file = Path(stripped_label).name.strip() or "N/A"
+            else:
+                safe_source_file = "N/A"
+        else:
+            safe_source_file = filepath.name.strip() or "N/A"
+        self.source_file = safe_source_file
 
-        raw_text = filepath.read_text(encoding="utf-8", errors="ignore")
-        raw_lines = raw_text.splitlines()
+        with open(filepath, "r", encoding="utf-8", errors="ignore", newline="") as f:
+            raw_text = f.read()
+        raw_lines = [body for body, _ in _split_physical_lines(raw_text)]
         total_lines = len(raw_lines)
 
         candidates: List[Optional[Tuple[str, str, str, Optional[str], str]]] = []
         clean_lines: List[str] = []
+        raw_indices_list: List[List[int]] = []
         first_format = "unknown"
 
         for raw_line in raw_lines:
-            clean = _normalize_line(raw_line)
+            clean, raw_indices = _normalize_line_with_index_map(raw_line)
             clean_lines.append(clean)
+            raw_indices_list.append(raw_indices)
             if not clean.strip():
                 candidates.append(None)
                 continue
@@ -314,7 +365,7 @@ class ChatParser:
                 if c.strip()
             ]
             self.parse_report = ParseReport(
-                source_file=filepath.name,
+                source_file=safe_source_file,
                 format_detected="unknown",
                 date_format_requested=requested_fmt,
                 date_format_resolved="none",
@@ -333,7 +384,7 @@ class ChatParser:
         )
 
         report = ParseReport(
-            source_file=filepath.name,
+            source_file=safe_source_file,
             format_detected=self.format_detected,
             date_format_requested=requested_fmt,
             date_format_resolved=resolved_fmt,
@@ -342,7 +393,16 @@ class ChatParser:
             warnings=warnings,
         )
 
-        source_stem = filepath.stem
+        if source_label is not None:
+            stripped_label = str(source_label).strip()
+            if stripped_label == "[ANONYMIZED_SOURCE]":
+                source_stem = "anonymized"
+            elif stripped_label:
+                source_stem = Path(stripped_label).stem.strip() or "anonymized"
+            else:
+                source_stem = "anonymized"
+        else:
+            source_stem = filepath.stem
         current_msg: Optional[Message] = None
         pending_blank_lines = 0
         recovery_after_error = False
@@ -359,8 +419,8 @@ class ChatParser:
                 current_msg.char_count = 0
                 current_msg.is_question = False
 
-        for line_num, (raw_line, clean_line, cand) in enumerate(
-            zip(raw_lines, clean_lines, candidates), start=1
+        for line_num, (raw_line, clean_line, raw_indices, cand) in enumerate(
+            zip(raw_lines, clean_lines, raw_indices_list, candidates), start=1
         ):
             raw_clean_eol = raw_line.rstrip("\r\n")
             if not clean_line.strip():
@@ -391,7 +451,12 @@ class ChatParser:
                     continue
 
                 dt, tz_aware, tz_note, slash_both_valid = parsed_dt
-                classified = self._classify_payload(payload)
+                classified = self._classify_payload(
+                    payload,
+                    raw_line=raw_line,
+                    clean_line=clean_line,
+                    raw_indices=raw_indices,
+                )
                 if classified is None:
                     current_msg = None
                     recovery_after_error = True
@@ -450,7 +515,7 @@ class ChatParser:
             else:
                 if current_msg is not None:
                     sep = "\n" * (1 + pending_blank_lines)
-                    current_msg.content += sep + clean_line
+                    current_msg.content += sep + raw_clean_eol
                     current_msg.raw_line += sep + raw_clean_eol
                     current_msg.end_line_number = line_num
                     pending_blank_lines = 0
@@ -584,27 +649,59 @@ class ChatParser:
         return dt, False, "naive_local_assumed", both_valid
 
     def _classify_payload(
-        self, payload: str
+        self,
+        payload: str,
+        *,
+        raw_line: Optional[str] = None,
+        clean_line: Optional[str] = None,
+        raw_indices: Optional[List[int]] = None,
     ) -> Optional[Tuple[MessageType, str, str, Optional[str], Dict[str, Any]]]:
+        if _is_known_system_payload(payload.strip()):
+            return MessageType.SYSTEM, "__system__", payload.strip(), None, {}
+        if _URL_PREFIX_RE.match(payload.lstrip(" \t")):
+            return None
+
+        has_raw_mapping = (
+            raw_line is not None and clean_line is not None and raw_indices is not None
+        )
+        payload_start = (len(clean_line) - len(payload)) if has_raw_mapping else 0
+
         if ": " in payload:
-            sender, content = payload.split(": ", 1)
-            sender = sender.strip()
-            content = content.strip()
+            sep_rel = payload.index(": ")
+            sender = payload[:sep_rel].strip()
+            if has_raw_mapping:
+                sep_space_clean_idx = payload_start + sep_rel + 1
+                raw_body = raw_line[raw_indices[sep_space_clean_idx] + 1 :]
+            else:
+                raw_body = payload[sep_rel + 2 :]
+            content = raw_body.strip(" \t")
         elif payload.endswith(":") and len(payload) > 1:
             sender = payload[:-1].strip()
-            content = ""
+            if has_raw_mapping:
+                raw_body = raw_line[raw_indices[len(clean_line) - 1] + 1 :]
+            else:
+                raw_body = ""
+            content = raw_body.strip(" \t")
+        elif ":" in payload:
+            sep_rel = payload.index(":")
+            sender = payload[:sep_rel].strip()
+            if has_raw_mapping:
+                colon_clean_idx = payload_start + sep_rel
+                raw_body = raw_line[raw_indices[colon_clean_idx] + 1 :]
+            else:
+                raw_body = payload[sep_rel + 1 :]
+            content = raw_body.strip(" \t")
         else:
-            if _is_known_system_payload(payload.strip()):
-                return MessageType.SYSTEM, "__system__", payload.strip(), None, {}
             return None
 
         if not sender:
             return None
 
-        if content.lower() in _DELETED_PLACEHOLDERS:
+        normalized_content = _normalize_line(content).strip()
+        if normalized_content.lower() in _DELETED_PLACEHOLDERS:
             return MessageType.DELETED, sender, content, None, {}
 
-        media = _classify_media_content(content)
+        media = _classify_media_content(normalized_content)
         if media is not None:
             media_type, attachment_meta = media
             return MessageType.MEDIA, sender, content, media_type, attachment_meta

@@ -719,8 +719,9 @@ def test_cli_main_no_timeline_and_json_output(tmp_path: Path, monkeypatch: pytes
 def test_cli_privacy_no_timeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     chat_file = tmp_path / "privacy_chat.txt"
     _write_sample_whatsapp_chat(chat_file)
-    out_dir = tmp_path / "out_privacy"
 
+    # Scenario A: JSON-only directory output under anonymization
+    out_dir_json = tmp_path / "out_privacy_json"
     monkeypatch.setattr(
         sys,
         "argv",
@@ -731,20 +732,49 @@ def test_cli_privacy_no_timeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
             "--json",
             "--no-timeline",
             "-o",
-            str(out_dir),
+            str(out_dir_json),
         ],
     )
     privacy_cli.main()
 
-    json_file = out_dir / "privacy_chat.json"
-    md_file = out_dir / "privacy_chat.md"
+    json_file = out_dir_json / "chat_001.json"
     assert json_file.exists()
-    assert md_file.exists()
+    assert list(out_dir_json.glob("*.md")) == []
 
-    data = json.loads(json_file.read_text(encoding="utf-8"))
-    assert "Timeline Emosi" not in data["analyses"]
-    assert "## " in md_file.read_text(encoding="utf-8")
-    assert "Timeline Emosi" not in md_file.read_text(encoding="utf-8")
+    raw_json_text = json_file.read_text(encoding="utf-8")
+    data = json.loads(raw_json_text)
+    assert data["file"] == "[ANONYMIZED_SOURCE]"
+    assert data["anonymized"] is True
+    assert data["participants"] == ["A", "B"]
+    assert isinstance(data["analyses"], list) and len(data["analyses"]) == 8
+    assert all(isinstance(item, dict) and "key" in item and "findings" in item for item in data["analyses"])
+    assert AnalysisKey.EMOTION_TIMELINE not in [a["key"] for a in data["analyses"]]
+    assert "Alice" not in raw_json_text and "Bob" not in raw_json_text
+
+    # Scenario B: Markdown directory output under anonymization with --no-timeline
+    out_dir_md = tmp_path / "out_privacy_md"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "privacy_cli",
+            str(chat_file),
+            "--anonymize",
+            "--no-timeline",
+            "-o",
+            str(out_dir_md),
+        ],
+    )
+    privacy_cli.main()
+
+    md_file = out_dir_md / "chat_001.md"
+    assert md_file.exists()
+    assert list(out_dir_md.glob("*.json")) == []
+    md_text = md_file.read_text(encoding="utf-8")
+    assert "## " in md_text
+    assert "**File Sumber:** `[ANONYMIZED_SOURCE]`" in md_text
+    assert "Timeline Emosi" not in md_text
+    assert "Alice" not in md_text and "Bob" not in md_text
 
 
 # ---------------------------------------------------------------------------

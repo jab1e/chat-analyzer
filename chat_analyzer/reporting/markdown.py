@@ -2,6 +2,7 @@
 
 from datetime import datetime
 import math
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from ..models import AnalysisKey, AnalysisResult
@@ -61,7 +62,18 @@ class ReportGenerator:
         n_messages = len(self.parser.messages)
         format_str = self.parser.format_detected
         
-        lines.append(f"**File Sumber:** `{self.parser.messages[0].raw_line.split(']')[0][1:] if self.parser.messages else 'N/A'}`")
+        source_label = getattr(self.parser, 'source_file', None)
+        source_str = str(source_label).strip() if source_label is not None else ""
+        if not source_str and getattr(self.parser, 'parse_report', None) is not None:
+            fallback_label = getattr(self.parser.parse_report, 'source_file', None)
+            source_str = str(fallback_label).strip() if fallback_label is not None else ""
+        if source_str == "[ANONYMIZED_SOURCE]":
+            final_source = "[ANONYMIZED_SOURCE]"
+        elif source_str:
+            final_source = Path(source_str).name.strip() or "N/A"
+        else:
+            final_source = "N/A"
+        lines.append(f"**File Sumber:** `{final_source}`")
         lines.append(f"**Periode Analisis:** {period_str}")
         lines.append(f"**Cakupan Data:** {n_messages} pesan, {n_participants} peserta, format {format_str}")
         lines.append(f"**Tanggal Analisis:** {datetime.now().strftime('%d %b %Y %H:%M')}")
