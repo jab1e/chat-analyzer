@@ -30,9 +30,21 @@ from .models import (
     MessageType,
     StageDriverProvenance,
 )
+from .temporal_primitives import (
+    validate_wellformed_datetime as _canonical_validate_wellformed_datetime,
+    is_actually_aware as _canonical_is_actually_aware,
+    compute_compatible_delta as _canonical_compute_compatible_delta,
+)
 
 if TYPE_CHECKING:
     from .analysis.segmentation import SegmentationConfig, SegmentationResult
+
+
+# Canonical temporal utilities delegated to temporal_primitives module
+# Maintain backward-compatible private helper names using wrappers/aliases
+_validate_wellformed_datetime = _canonical_validate_wellformed_datetime
+_is_actually_aware = _canonical_is_actually_aware
+_compute_compatible_delta = _canonical_compute_compatible_delta
 
 
 # ---------------------------------------------------------------------------
@@ -354,27 +366,6 @@ _CLASSIFIER_NEG_WORDS: Tuple[str, ...] = (
     "goblok", "anjing", "bangsat", "fuck", "shit", "damn",
     "😭", "😢", "😡", "😤", "💔", "😞", "😔",
 )
-
-
-def _is_actually_aware(ts: datetime) -> bool:
-    """Derive actual timezone awareness directly from a datetime instance."""
-    return ts.tzinfo is not None and ts.utcoffset() is not None
-
-
-def _compute_compatible_delta(ts_prev: datetime, ts_curr: datetime) -> Optional[float]:
-    """Compute (ts_curr - ts_prev).total_seconds() iff awareness matches; else None."""
-    if _is_actually_aware(ts_prev) != _is_actually_aware(ts_curr):
-        return None
-    return (ts_curr - ts_prev).total_seconds()
-
-
-def _validate_wellformed_datetime(ts: Any) -> datetime:
-    """Validate ts is a datetime without partial tzinfo (tzinfo set but utcoffset is None)."""
-    if not isinstance(ts, datetime):
-        raise ValueError(f"Expected datetime instance, got {type(ts).__name__}")
-    if ts.tzinfo is not None and ts.utcoffset() is None:
-        raise ValueError("Malformed partial tzinfo: utcoffset() returned None")
-    return ts
 
 
 def _resolve_anchor_tz_metadata(anchor: Message) -> Tuple[bool, str]:

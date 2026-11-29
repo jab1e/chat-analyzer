@@ -147,6 +147,7 @@ class TestT009PrivacyCLI(unittest.TestCase):
         shutil.rmtree(self.tmp_dir, ignore_errors=True)
 
     def _run_privacy_cli(self, cli_args, stdin_input=None):
+        env = {"PYTHONIOENCODING": "utf-8", **subprocess.os.environ}
         return subprocess.run(
             [sys.executable, "-m", "chat_analyzer.cli.privacy_cli", *cli_args],
             cwd=str(REPO_ROOT),
@@ -155,6 +156,7 @@ class TestT009PrivacyCLI(unittest.TestCase):
             text=True,
             encoding="utf-8",
             errors="replace",
+            env=env,
         )
 
     def _assert_no_temp_anon_files(self):
@@ -1141,7 +1143,7 @@ class TestT009PrivacyCLI(unittest.TestCase):
         self.assertEqual(len(tmp_docx_left), 1)
         self.assertEqual(tmp_docx_left[0].read_bytes(), b"partial-legacy-docx")
 
-        self.assertIn("❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.", p_fail.stderr)
+        self.assertIn("\\u274c Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.", p_fail.stderr)
         self.assertIn("Laporan:", p_fail.stderr)
         self.assertIn("chat_001.md", p_fail.stderr)
         self.assertNotIn("Laporan DOCX", p_fail.stderr)

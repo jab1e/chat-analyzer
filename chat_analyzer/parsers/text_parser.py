@@ -1,11 +1,17 @@
 """Text-based chat export parser."""
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..models import LineDiagnostic, Message, MessageType, ParseReport
+from ..temporal_primitives import (
+    compute_compatible_delta,
+    is_actually_aware,
+    compare_compatible_timestamps,
+)
+
 
 _INVISIBLE_MARKS_RE = re.compile(r"[\ufeff\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _SPECIAL_SPACES_RE = re.compile(r"[\u202f\u00a0]")
@@ -709,28 +715,60 @@ class ChatParser:
         return MessageType.TEXT, sender, content, None, {}
 
     def _check_timestamp_order(self, new_msg: Message, report: ParseReport) -> None:
+        """Check timestamp order while preserving source order.
+
+        Invariants:
+        - Preserve source order: never sort self.messages automatically before analysis.
+        - Naive timestamps: direct wall-clock comparison.
+        - Aware timestamps: use UTC-normalized comparison.
+        - Mixed naive-aware: skip ordering check, expose exclusion counter.
+        - Out-of-order detection only triggers when awareness matches.
+        """
         if not self.all_messages:
             return
+
+        from ..temporal_primitives import detect_chronological_regression
+
+        # Check for naive -> aware -> earlier naive regression across all messages seen so far
+        # This tracks separate high-water marks for naive and aware timestamps (PO-DUR-1)
+        regression, _ = detect_chronological_regression(self.all_messages + [new_msg])
+        if regression:
+            warn = "timestamp_out_of_order"
+            if warn not in new_msg.parse_warnings:
+                new_msg.parse_warnings.append(warn)
+                if warn not in report.warnings:
+                    report.warnings.append(warn)
+
         prev_msg = self.all_messages[-1]
+
+        # Preserve source order: if awareness differs, skip ordering check
+        # and expose appropriate exclusion counter (PO-PAR-1, OQ-2(d))
         if prev_msg.timezone_aware != new_msg.timezone_aware:
-            warn = "mixed_timezone_awareness_order_skipped"
-            new_msg.parse_warnings.append(warn)
-            if warn not in report.warnings:
-                report.warnings.append(warn)
+            # Mixed awareness: skip ordering, count exclusion
+            if "mixed_timezone_awareness_order_skipped" not in new_msg.parse_warnings:
+                new_msg.parse_warnings.append("mixed_timezone_awareness_order_skipped")
+                if "mixed_timezone_awareness_order_skipped" not in report.warnings:
+                    report.warnings.append("mixed_timezone_awareness_order_skipped")
+            # Do not compare timestamps across awareness boundaries
             return
 
-        if new_msg.timezone_aware:
-            out_of_order = new_msg.timestamp.astimezone(timezone.utc) < prev_msg.timestamp.astimezone(
-                timezone.utc
-            )
-        else:
-            out_of_order = new_msg.timestamp < prev_msg.timestamp
+        # Same awareness: use canonical temporal utilities
+        # compute_compatible_delta returns None for mixed awareness, but we already
+        # know awareness matches here, so we can safely compare
+        delta = compute_compatible_delta(prev_msg.timestamp, new_msg.timestamp)
 
-        if out_of_order:
+        if delta is None:
+            # Should not happen since awareness matches, but fail safe
+            return
+
+        # delta > 0 means new_msg is after prev_msg (correct order)
+        # delta <= 0 means out of order
+        if delta <= 0:
             warn = "timestamp_out_of_order"
-            new_msg.parse_warnings.append(warn)
-            if warn not in report.warnings:
-                report.warnings.append(warn)
+            if warn not in new_msg.parse_warnings:
+                new_msg.parse_warnings.append(warn)
+                if warn not in report.warnings:
+                    report.warnings.append(warn)
 
     def _is_system_message(self, sender: str, content: str) -> bool:
         """Legacy helper retained for compatibility checks."""

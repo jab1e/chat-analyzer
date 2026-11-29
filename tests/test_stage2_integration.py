@@ -211,7 +211,9 @@ class TestStage2Integration(unittest.TestCase):
         self.assertIs(c2.segmentation_result, seg)
         self.assertEqual(c2.classify().evidence["initiation_ratio"], 2.0)
 
-        # Direct standalone call with all_messages=... validates TEXT projection and records scope
+        # Direct standalone call with all_messages=... validates TEXT projection and records scope.
+        # Per-participant PO-MIN-1 gate: Alice has 2 TEXT msgs, Bob has 0 TEXT msgs (only MEDIA).
+        # Classification is therefore fail-closed with insufficient_dyadic_evidence.
         t0 = datetime(2026, 1, 1, 8, 0)
         m0 = self._msg("Alice", t0, msg_type=MessageType.TEXT, msg_id="s0")
         m1 = self._msg("Bob", t0 + timedelta(hours=5), msg_type=MessageType.MEDIA, msg_id="s1")
@@ -220,8 +222,12 @@ class TestStage2Integration(unittest.TestCase):
         self.assertEqual(c3.segmentation_input_scope, "all_messages")
         ev3 = c3.classify().evidence
         self.assertEqual(ev3["segmentation_input_scope"], "all_messages")
-        self.assertEqual(ev3["gap_observed_openings_b"], 1)
+        # Bob has 0 TEXT msgs → per-participant gate fails → undefined stage + insufficient_dyadic_evidence
+        self.assertEqual(ev3["gap_observed_openings_b"], 0)
         self.assertEqual(ev3["gap_observed_openings_a"], 0)
+        self.assertEqual(ev3["classification_unavailable_reason"], "insufficient_dyadic_evidence")
+        # initiation_ratio still populates from total msg counts even when unavailable
+        self.assertEqual(ev3["initiation_ratio"], 0.0)
 
         # Mismatched TEXT projection in standalone RelationshipClassifier raises ValueError
         wrong_text = self._msg("Alice", t0 + timedelta(hours=5, minutes=5), content="different", msg_type=MessageType.TEXT, msg_id="s2")

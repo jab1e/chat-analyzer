@@ -332,14 +332,18 @@ def _build_json_payload(
     anonymized: bool,
     results: list,
 ) -> Dict[str, Any]:
+    from ..temporal_primitives import compute_chronological_bounds
+    start_dt, end_dt, _, _ = compute_chronological_bounds(
+        [m.timestamp for m in chat_parser.messages]
+    )
     return {
         "file": source_label,
         "format": chat_parser.format_detected,
         "participants": sorted(chat_parser.participants),
         "message_count": len(chat_parser.messages),
         "date_range": {
-            "start": chat_parser.messages[0].timestamp.isoformat() if chat_parser.messages else None,
-            "end": chat_parser.messages[-1].timestamp.isoformat() if chat_parser.messages else None,
+            "start": start_dt.isoformat() if start_dt else None,
+            "end": end_dt.isoformat() if end_dt else None,
         },
         "anonymized": anonymized,
         "analyses": [asdict(r) for r in results],

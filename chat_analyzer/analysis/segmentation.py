@@ -7,6 +7,10 @@ import math
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..models import Message, MessageType
+from ..temporal_primitives import (
+    is_actually_aware as _canonical_is_actually_aware,
+    compute_compatible_delta as _canonical_compute_compatible_delta,
+)
 
 _VALID_MESSAGE_TYPES = (
     MessageType.TEXT,
@@ -140,20 +144,10 @@ class SegmentationResult:
     transitions_received_by_sender: Tuple[Tuple[str, int], ...]
 
 
-def _is_actually_aware(ts: datetime) -> bool:
-    """Derive actual timezone awareness directly from a datetime object."""
-    return ts.tzinfo is not None and ts.utcoffset() is not None
-
-
-def _compute_compatible_delta(prev_ts: datetime, curr_ts: datetime) -> Optional[float]:
-    """Compute (curr_ts - prev_ts) in seconds when awareness matches, else None."""
-    prev_aware = _is_actually_aware(prev_ts)
-    curr_aware = _is_actually_aware(curr_ts)
-    if prev_aware != curr_aware:
-        return None
-    if curr_aware:
-        return (curr_ts.astimezone(timezone.utc) - prev_ts.astimezone(timezone.utc)).total_seconds()
-    return (curr_ts - prev_ts).total_seconds()
+# Canonical temporal utilities delegated to temporal_primitives module
+# Maintain backward-compatible private helper names using wrappers/aliases
+_is_actually_aware = _canonical_is_actually_aware
+_compute_compatible_delta = _canonical_compute_compatible_delta
 
 
 def _build_turn(

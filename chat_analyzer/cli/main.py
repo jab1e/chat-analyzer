@@ -178,14 +178,18 @@ Contoh penggunaan:
 
         elif output_format == 'json':
             out_file = out_path / f"{base_name}.json"
+            from ..temporal_primitives import compute_chronological_bounds
+            start_dt, end_dt, _, _ = compute_chronological_bounds(
+                [m.timestamp for m in chat_parser.messages]
+            )
             json_data = {
                 'file': str(filepath),
                 'format': chat_parser.format_detected,
                 'participants': list(chat_parser.participants),
                 'message_count': len(chat_parser.messages),
                 'date_range': {
-                    'start': chat_parser.messages[0].timestamp.isoformat() if chat_parser.messages else None,
-                    'end': chat_parser.messages[-1].timestamp.isoformat() if chat_parser.messages else None
+                    'start': start_dt.isoformat() if start_dt else None,
+                    'end': end_dt.isoformat() if end_dt else None
                 },
                 'analyses': [asdict(r) for r in results]
             }

@@ -52,9 +52,14 @@ class ReportGenerator:
         lines.append("")
         
         if self.parser.messages:
-            start_dt = self.parser.messages[0].timestamp
-            end_dt = self.parser.messages[-1].timestamp
-            period_str = f"{start_dt.strftime('%d %b %Y')} – {end_dt.strftime('%d %b %Y')}"
+            from ..temporal_primitives import compute_chronological_bounds
+            start_dt, end_dt, _, _ = compute_chronological_bounds(
+                [m.timestamp for m in self.parser.messages]
+            )
+            if start_dt is not None and end_dt is not None:
+                period_str = f"{start_dt.strftime('%d %b %Y')} – {end_dt.strftime('%d %b %Y')}"
+            else:
+                period_str = "N/A"
         else:
             period_str = "N/A"
         
@@ -142,12 +147,14 @@ class ReportGenerator:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
-                    avg_a = r.findings[a].get('avg_hours', 0)
-                    avg_b = r.findings[b].get('avg_hours', 0)
-                    if avg_a > 4 and avg_b < 1:
+                    avg_a = r.findings[a].get('avg_hours')
+                    avg_b = r.findings[b].get('avg_hours')
+                    if avg_a is not None and avg_b is not None and avg_a > 4 and avg_b < 1:
                         summary_points.append(f"Kecepatan respons: asimetris ({a} ~{avg_a:.1f} jam vs {b} ~{avg_b:.1f} jam)")
                     else:
-                        summary_points.append(f"Kecepatan respons: rata-rata {a} {avg_a:.1f} jam, {b} {avg_b:.1f} jam")
+                        avg_a_disp = avg_a if avg_a is not None else 0.0
+                        avg_b_disp = avg_b if avg_b is not None else 0.0
+                        summary_points.append(f"Kecepatan respons: rata-rata {a} {avg_a_disp:.1f} jam, {b} {avg_b_disp:.1f} jam")
             elif r_key == AnalysisKey.DOUBLE_TEXT:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
@@ -425,9 +432,9 @@ class ReportGenerator:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
-                    avg_a = r.findings[a].get('avg_hours', 0)
-                    avg_b = r.findings[b].get('avg_hours', 0)
-                    if avg_a > 4 and avg_b < 1:
+                    avg_a = r.findings[a].get('avg_hours')
+                    avg_b = r.findings[b].get('avg_hours')
+                    if avg_a is not None and avg_b is not None and avg_a > 4 and avg_b < 1:
                         lines.append(f"- {a} merespons jauh lebih lambat. Bisa karena sibuk, gaya attachment avoidant, atau prioritas berbeda.")
                     else:
                         lines.append("- Kecepatan respons dalam rentang wajar. Tidak ada asimetri ekstrem.")
@@ -529,10 +536,12 @@ class ReportGenerator:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:
                     a, b = sender_list
-                    avg_a = r.findings[a].get('avg_hours', 0)
-                    avg_b = r.findings[b].get('avg_hours', 0)
-                    lines.append(f"| Respons | Rata-rata {a} | {avg_a:.1f} jam |")
-                    lines.append(f"| Respons | Rata-rata {b} | {avg_b:.1f} jam |")
+                    avg_a = r.findings[a].get('avg_hours')
+                    avg_b = r.findings[b].get('avg_hours')
+                    avg_a_disp = avg_a if avg_a is not None else 0.0
+                    avg_b_disp = avg_b if avg_b is not None else 0.0
+                    lines.append(f"| Respons | Rata-rata {a} | {avg_a_disp:.1f} jam |")
+                    lines.append(f"| Respons | Rata-rata {b} | {avg_b_disp:.1f} jam |")
             elif r_key == AnalysisKey.MESSAGE_LENGTH:
                 sender_list = list(r.findings.keys())
                 if len(sender_list) == 2:

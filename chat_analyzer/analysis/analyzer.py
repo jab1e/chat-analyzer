@@ -2,12 +2,25 @@
 
 from collections import defaultdict
 import re
+import statistics
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..evidence import EvidenceConfig, EvidenceRetriever, sanitize_text_for_preview
 from ..models import AnalysisKey, AnalysisResult, Message, MessageType
 from .classifier import RelationshipClassifier, _resolve_segmentation
-from .segmentation import SegmentationConfig, SegmentationResult, _is_actually_aware
+from .segmentation import SegmentationConfig, SegmentationResult
+from ..temporal_primitives import (
+    is_actually_aware,
+    is_naive,
+    to_utc_instant,
+    compute_compatible_delta,
+    classify_pair_delta,
+    compare_compatible_timestamps,
+    compute_chronological_bounds,
+    distinct_utc_offsets,
+    wall_clock_month,
+    detect_mixed_timezone,
+)
 
 
 MIN_MONTHLY_MESSAGES: int = 5
@@ -202,6 +215,10 @@ class ChatAnalyzer:
         *,
         classification_completed: bool = False,
     ) -> AnalysisResult:
+        # Skip evidence retrieval for relationship stage when classification is not available
+        # (e.g., mixed timezone, not exactly two participants)
+        # Mixed-timezone dyad: classification is fail-closed by design, so no
+        # evidence retrieval is attempted (nothing can be scored).
         refs, summary = self.evidence_retriever.build_evidence_for_analysis(
             result.key,
             findings=result.findings,
@@ -237,13 +254,19 @@ class ChatAnalyzer:
             if msg.is_question:
                 s['questions'] += 1
             if s['first_message'] is None or (
-                _is_actually_aware(msg.timestamp) == _is_actually_aware(s['first_message'])
-                and msg.timestamp < s['first_message']
+                is_naive(msg.timestamp) == is_naive(s['first_message'])
+                and (
+                    (is_naive(msg.timestamp) and msg.timestamp < s['first_message'])
+                    or (is_actually_aware(msg.timestamp) and to_utc_instant(msg.timestamp) < to_utc_instant(s['first_message']))
+                )
             ):
                 s['first_message'] = msg.timestamp
             if s['last_message'] is None or (
-                _is_actually_aware(msg.timestamp) == _is_actually_aware(s['last_message'])
-                and msg.timestamp > s['last_message']
+                is_naive(msg.timestamp) == is_naive(s['last_message'])
+                and (
+                    (is_naive(msg.timestamp) and msg.timestamp > s['last_message'])
+                    or (is_actually_aware(msg.timestamp) and to_utc_instant(msg.timestamp) > to_utc_instant(s['last_message']))
+                )
             ):
                 s['last_message'] = msg.timestamp
 
@@ -251,10 +274,11 @@ class ChatAnalyzer:
             prev = self.messages[i-1]
             curr = self.messages[i]
             if prev.sender != curr.sender:
-                if _is_actually_aware(curr.timestamp) == _is_actually_aware(prev.timestamp):
-                    delta = (curr.timestamp - prev.timestamp).total_seconds() / 60
-                    if delta <= 1440:
-                        stats[curr.sender]['response_times'].append(delta)
+                if is_actually_aware(curr.timestamp) == is_actually_aware(prev.timestamp):
+                    delta = compute_compatible_delta(prev.timestamp, curr.timestamp)
+                    if delta is not None and 0 <= delta <= 86400:
+                        stats[curr.sender]['response_times'].append(delta / 60.0)
+                    # else: delta outside valid range or incompatible awareness
                 else:
                     stats[curr.sender]['skipped_mixed_tz_pairs'] += 1
                     skipped_mixed_tz_total += 1
@@ -366,13 +390,13 @@ class ChatAnalyzer:
             skipped = s.get('skipped_mixed_tz_pairs', 0)
             if times:
                 avg = sum(times) / len(times)
-                median = sorted(times)[len(times)//2]
+                median = statistics.median(times)
                 n = len(times)
                 if n > 1:
                     std = (sum((t - avg) ** 2 for t in times) / (n - 1)) ** 0.5
                     ci = round(1.96 * std / (n ** 0.5), 2)
                 else:
-                    ci = 0
+                    ci = None
                 findings[sender] = {
                     'count': len(times),
                     'avg_minutes': round(avg, 1),
@@ -382,27 +406,49 @@ class ChatAnalyzer:
                     'confidence_interval_minutes': ci,
                     'skipped_mixed_tz_pairs': skipped,
                     'total_skipped_mixed_tz_pairs': total_skipped,
+                    'response_time_available': True,
                 }
             else:
                 findings[sender] = {
                     'count': 0,
-                    'avg_minutes': 0,
-                    'median_minutes': 0,
-                    'avg_hours': 0,
+                    'avg_minutes': None,
+                    'median_minutes': None,
+                    'avg_hours': None,
                     'sample_size': 0,
-                    'confidence_interval_minutes': 0,
+                    'confidence_interval_minutes': None,
                     'skipped_mixed_tz_pairs': skipped,
                     'total_skipped_mixed_tz_pairs': total_skipped,
+                    'response_time_available': False,
                 }
 
         sender_list = list(findings.keys())
         if len(sender_list) == 2:
             a, b = sender_list
-            insight = f"Rata-rata respons: {a} {findings[a]['avg_minutes']:.0f} menit ({findings[a]['avg_hours']:.1f} jam, N={findings[a]['sample_size']}, CI=±{findings[a]['confidence_interval_minutes']:.1f}min), {b} {findings[b]['avg_minutes']:.0f} menit ({findings[b]['avg_hours']:.1f} jam, N={findings[b]['sample_size']}, CI=±{findings[b]['confidence_interval_minutes']:.1f}min)."
-            if findings[a]['avg_hours'] > 4 and findings[b]['avg_hours'] < 1:
-                insight += f" {a} merespons jauh lebih lambat (asimetri komunikasi)."
+            fa = findings[a]
+            fb = findings[b]
+            if fa['response_time_available'] and fb['response_time_available']:
+                ci_a = fa['confidence_interval_minutes']
+                ci_b = fb['confidence_interval_minutes']
+                ci_a_str = f"{ci_a:.1f}" if ci_a is not None else "n/a"
+                ci_b_str = f"{ci_b:.1f}" if ci_b is not None else "n/a"
+                insight = f"Rata-rata respons: {a} {fa['avg_minutes']:.0f} menit ({fa['avg_hours']:.1f} jam, N={fa['sample_size']}, CI=±{ci_a_str}min), {b} {fb['avg_minutes']:.0f} menit ({fb['avg_hours']:.1f} jam, N={fb['sample_size']}, CI=±{ci_b_str}min)."
+                if fa['avg_hours'] > 4 and fb['avg_hours'] < 1:
+                    insight += f" {a} merespons jauh lebih lambat (asimetri komunikasi)."
+            elif fa['response_time_available'] and not fb['response_time_available']:
+                ci_a_str = f"{fa['confidence_interval_minutes']:.1f}" if fa['confidence_interval_minutes'] is not None else "n/a"
+                avg_h_a = fa['avg_hours'] if fa['avg_hours'] is not None else 0.0
+                insight = f"Rata-rata respons: {a} {fa['avg_minutes']:.0f} menit ({avg_h_a:.1f} jam, N={fa['sample_size']}, CI=±{ci_a_str}min). {b} tidak memiliki sampel respons yang valid."
+            elif not fa['response_time_available'] and fb['response_time_available']:
+                ci_b_str = f"{fb['confidence_interval_minutes']:.1f}" if fb['confidence_interval_minutes'] is not None else "n/a"
+                avg_h_b = fb['avg_hours'] if fb['avg_hours'] is not None else 0.0
+                insight = f"Rata-rata respons: {b} {fb['avg_minutes']:.0f} menit ({avg_h_b:.1f} jam, N={fb['sample_size']}, CI=±{ci_b_str}min). {a} tidak memiliki sampel respons yang valid."
+            else:
+                insight = "Tidak ada sampel respons yang valid untuk kedua peserta."
         else:
-            insight = "Kecepatan respons: " + ", ".join(f"{k}: {v['avg_minutes']:.0f} menit (N={v['sample_size']})" for k, v in findings.items())
+            insight = "Kecepatan respons: " + ", ".join(
+                f"{k}: {v['avg_minutes']:.0f} menit (N={v['sample_size']})" if v['response_time_available'] else f"{k}: tidak tersedia (N=0)"
+                for k, v in findings.items()
+            )
 
         if total_skipped > 0:
             insight += (
@@ -479,31 +525,54 @@ class ChatAnalyzer:
             }
 
         answered = defaultdict(int)
+        excluded_negative = 0
+        excluded_mixed = 0
+        excluded_over_24h = 0
         for i in range(len(self.messages) - 1):
             msg = self.messages[i]
             if msg.is_question:
                 for j in range(i+1, min(i+10, len(self.messages))):
                     if self.messages[j].sender != msg.sender:
-                        delta = (self.messages[j].timestamp - msg.timestamp).total_seconds() / 3600
-                        if delta <= 24:
-                            answered[msg.sender] += 1
-                            total_answered += 1
+                        delta = compute_compatible_delta(msg.timestamp, self.messages[j].timestamp)
+                        if delta is None:
+                            excluded_mixed += 1
+                            break
+                        delta_hours = delta / 3600.0
+                        if delta_hours < 0:
+                            excluded_negative += 1
+                            break
+                        if delta_hours > 24:
+                            excluded_over_24h += 1
+                            break
+                        answered[msg.sender] += 1
+                        total_answered += 1
                         break
 
         for sender in findings:
             asked = findings[sender]['questions_asked']
             ans = answered.get(sender, 0)
             findings[sender]['estimated_answered'] = ans
-            findings[sender]['answer_rate'] = round(ans / asked * 100, 1) if asked > 0 else 0
+            findings[sender]['answer_rate'] = round(ans / asked * 100, 1) if asked > 0 else None
+            findings[sender]['answer_rate_available'] = asked > 0
+            findings[sender]['excluded_negative_delta'] = excluded_negative
+            findings[sender]['excluded_mixed_awareness'] = excluded_mixed
+            findings[sender]['excluded_over_24h'] = excluded_over_24h
 
         sender_list = list(findings.keys())
         if len(sender_list) == 2:
             a, b = sender_list
-            insight = f"{a} bertanya {findings[a]['questions_asked']} kali ({findings[a]['answer_rate']}% terjawab), {b} {findings[b]['questions_asked']} kali ({findings[b]['answer_rate']}% terjawab)."
-            if findings[a]['answer_rate'] < 50 and findings[a]['questions_asked'] > 5:
+            insight = f"{a} bertanya {findings[a]['questions_asked']} kali ({findings[a]['answer_rate'] if findings[a]['answer_rate'] is not None else '0'}% terjawab), {b} {findings[b]['questions_asked']} kali ({findings[b]['answer_rate'] if findings[b]['answer_rate'] is not None else '0'}% terjawab)."
+            if (findings[a]['answer_rate'] is not None and findings[a]['answer_rate'] < 50) and findings[a]['questions_asked'] > 5:
                 insight += f" Banyak pertanyaan {a} tidak dijawab."
         else:
             insight = "Pertanyaan: " + ", ".join(f"{k}: {v['questions_asked']} ({v['answer_rate']}% jawab)" for k, v in findings.items())
+
+        if excluded_negative + excluded_mixed + excluded_over_24h > 0:
+            insight += (
+                f" Catatan: {excluded_negative} pasangan dilewati (delta negatif), "
+                f"{excluded_mixed} pasangan dilewati (campuran zona waktu), "
+                f"{excluded_over_24h} pasangan dilewati (>24 jam)."
+            )
 
         return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.QUESTION_PATTERNS,
@@ -625,36 +694,46 @@ class ChatAnalyzer:
             sequences = []
             current_seq = []
 
+            def process_seq(seq):
+                nonlocal count
+                if len(seq) < 2:
+                    return
+                # Reject mixed-awareness runs (PO-DUR-1: duration unavailable on mixed naive/aware)
+                if any(is_actually_aware(seq[j].timestamp) != is_actually_aware(seq[j+1].timestamp)
+                       for j in range(len(seq)-1)):
+                    return
+                gaps = []
+                valid_gaps = True
+                for j in range(len(seq)-1):
+                    delta = compute_compatible_delta(seq[j].timestamp, seq[j+1].timestamp)
+                    if delta is None:
+                        valid_gaps = False
+                        break
+                    gap_minutes = delta / 60.0
+                    # Enforce 0 <= gap < 30 minutes; exclude negative gaps
+                    if gap_minutes < 0 or gap_minutes >= 30:
+                        valid_gaps = False
+                        break
+                    gaps.append(gap_minutes)
+                if not valid_gaps:
+                    return
+                count += 1
+                if len(sequences) < 5:
+                    sequences.append({
+                        'count': len(seq),
+                        'first': seq[0].timestamp.strftime('%d/%m %H:%M'),
+                        'last': seq[-1].timestamp.strftime('%d/%m %H:%M'),
+                        'preview': [self._format_legacy_preview(m.content, 50) for m in seq[:3]]
+                    })
+
             for msg in self.messages:
                 if msg.sender == sender:
                     current_seq.append(msg)
                 else:
-                    if len(current_seq) >= 2:
-                        gaps = [(current_seq[j+1].timestamp - current_seq[j].timestamp).total_seconds()/60
-                                for j in range(len(current_seq)-1)]
-                        if all(g < 30 for g in gaps):
-                            count += 1
-                            if len(sequences) < 5:
-                                sequences.append({
-                                    'count': len(current_seq),
-                                    'first': current_seq[0].timestamp.strftime('%d/%m %H:%M'),
-                                    'last': current_seq[-1].timestamp.strftime('%d/%m %H:%M'),
-                                    'preview': [self._format_legacy_preview(m.content, 50) for m in current_seq[:3]]
-                                })
+                    process_seq(current_seq)
                     current_seq = []
 
-            if len(current_seq) >= 2:
-                gaps = [(current_seq[j+1].timestamp - current_seq[j].timestamp).total_seconds()/60
-                        for j in range(len(current_seq)-1)]
-                if all(g < 30 for g in gaps):
-                    count += 1
-                    if len(sequences) < 5:
-                        sequences.append({
-                            'count': len(current_seq),
-                            'first': current_seq[0].timestamp.strftime('%d/%m %H:%M'),
-                            'last': current_seq[-1].timestamp.strftime('%d/%m %H:%M'),
-                            'preview': [self._format_legacy_preview(m.content, 50) for m in current_seq[:3]]
-                        })
+            process_seq(current_seq)
 
             findings[sender] = {
                 'double_text_count': count,
@@ -688,7 +767,7 @@ class ChatAnalyzer:
         has_naive = False
         has_aware = False
         for msg in text_messages:
-            if _is_actually_aware(msg.timestamp):
+            if is_actually_aware(msg.timestamp):
                 has_aware = True
             else:
                 has_naive = True
@@ -939,6 +1018,25 @@ class ChatAnalyzer:
                 f"(N={n_messages} pesan, {n_participants} peserta unik; membutuhkan tepat dua peserta unik).\n\n"
             )
             insight += "**⚠️ INI DESKRIPSI POLA KOMUNIKASI, BUKAN LABEL STATUS HUBUNGAN ATAU DIAGNOSA ATTACHMENT.**\n"
+
+        # Mixed naive/aware timestamps: classification is fail-closed by design (T-010).
+        # Skip evidence retrieval entirely — there is nothing scorable and the retriever
+        # cannot unpack a result for an undefined mixed-awareness stage.
+        if (
+            stage.stage == 'undefined'
+            and stage.evidence.get('classification_unavailable_reason') == 'mixed_timezone_timestamps'
+        ):
+            result = AnalysisResult(
+                key=AnalysisKey.RELATIONSHIP_STAGE,
+                name="Pola Komunikasi Relasional (Deskriptif, Heuristik)",
+                description="Identifikasi pola komunikasi relasional berdasarkan metrik teks. BUKAN klasifikasi status hubungan, BUKAN diagnosa gaya attachment. Semua label bersifat heuristik, belum tervalidasi, dan konteks budaya Indonesia.",
+                findings=findings,
+                insight=insight,
+                recommendation="Gunakan HANYA sebagai bahan refleksi & diskusi dengan pasangan. JANGAN gunakan sebagai label ('Kita situationship!'), justifikasi putus, diagnosis diri, atau bukti mediasi. Konfirmasi dengan kuesioner terstandar (ECR-R, RSQ) & konsultasi profesional jika perlu.",
+            )
+            result.evidence_refs = []
+            result.evidence_summary = None
+            return result
 
         return self._attach_evidence(
             AnalysisResult(
