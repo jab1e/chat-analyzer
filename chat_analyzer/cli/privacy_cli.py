@@ -6,7 +6,7 @@ from datetime import datetime
 import json
 from pathlib import Path
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import uuid
 
 from ..analysis import ChatAnalyzer
@@ -17,14 +17,21 @@ from ..privacy import PrivacyWrapper
 from ..reporting import DOCX_AVAILABLE, ReportGenerator, markdown_to_docx
 from ..research import enrich_results_with_research
 
+try:
+    from ..html_reporting import HTML_REPORT_AVAILABLE, generate_html_report
+except ImportError:
+    HTML_REPORT_AVAILABLE = False
+    generate_html_report = None
+
 
 def _resolve_output_plan(
     args: argparse.Namespace,
     input_count: int,
-) -> Tuple[Optional[Path], Optional[Path], bool, bool, bool]:
-    """Validate CLI flag combinations and return (output_dir, single_out, want_json, want_md, want_docx)."""
+) -> Tuple[Optional[Path], Optional[Path], bool, bool, bool, bool]:
+    """Validate CLI flag combinations and return (output_dir, single_out, want_json, want_md, want_docx, want_html)."""
     want_json = bool(args.json)
     want_docx = bool(args.docx)
+    want_html = bool(args.html)
     want_md = not want_json and not want_docx
 
     if args.include_map and not args.anonymize:
@@ -35,6 +42,15 @@ def _resolve_output_plan(
         sys.exit(1)
     if args.include_map and args.restore:
         print("❌ --include-map dan --restore tidak boleh digabung.", file=sys.stderr)
+        sys.exit(1)
+    if want_html and args.restore:
+        print("❌ --html dan --restore tidak boleh digabung.", file=sys.stderr)
+        sys.exit(1)
+    if want_html and args.include_map:
+        print("❌ --html dan --include-map tidak boleh digabung.", file=sys.stderr)
+        sys.exit(1)
+    if want_html and (not HTML_REPORT_AVAILABLE or generate_html_report is None):
+        print("❌ HTML laporan tidak tersedia; output HTML tidak dapat dibuat.", file=sys.stderr)
         sys.exit(1)
 
     output_dir: Optional[Path] = None
@@ -69,15 +85,24 @@ def _resolve_output_plan(
             if want_docx and not want_json and ext != ".docx":
                 print("❌ Ekstensi file output harus .docx saat menggunakan --docx.", file=sys.stderr)
                 sys.exit(1)
-            if want_md and ext not in (".md", ".markdown"):
-                print("❌ Ekstensi file output harus .md untuk laporan Markdown.", file=sys.stderr)
-                sys.exit(1)
+            if not want_json and not want_docx:
+                if want_html and ext == ".html":
+                    want_md = False
+                elif ext not in (".md", ".markdown"):
+                    if want_html:
+                        print("❌ Ekstensi file output harus .md atau .html.", file=sys.stderr)
+                    else:
+                        print("❌ Ekstensi file output harus .md untuk laporan Markdown.", file=sys.stderr)
+                    sys.exit(1)
         elif output_dir is not None and want_docx and not want_json:
             # Preserve legacy non-JSON directory compatibility: --docx emits both Markdown and DOCX.
             want_md = True
     else:
         if want_docx:
             print("❌ --docx memerlukan tujuan -o berupa direktori atau file .docx.", file=sys.stderr)
+            sys.exit(1)
+        if want_html:
+            print("❌ --html memerlukan tujuan -o berupa direktori atau file output.", file=sys.stderr)
             sys.exit(1)
 
     if args.include_map and not (want_md or want_docx):
@@ -94,7 +119,7 @@ def _resolve_output_plan(
         )
         sys.exit(1)
 
-    return output_dir, single_out, want_json, want_md, want_docx
+    return output_dir, single_out, want_json, want_md, want_docx, want_html
 
 
 def _unique_temp_sibling_path(directory: Path, prefix: str, suffix: str) -> Path:
@@ -150,169 +175,127 @@ def _cleanup_new_empty_dir(directory: Path, existed_before: bool) -> bool:
         return False
 
 
-def _publish_json_and_docx_directory(
-    output_dir: Path,
-    json_file: Path,
-    docx_file: Path,
-    json_data: Dict[str, Any],
-    markdown: str,
+def _stage_failure_message(kind: str, is_import_error: bool, cleanup_ok: bool) -> str:
+    """Return neutral Indonesian diagnostic for temp staging failures."""
+    if kind == "docx":
+        base = (
+            "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat"
+            if is_import_error
+            else "❌ Gagal mengonversi laporan ke DOCX"
+        )
+    elif kind == "json":
+        base = "❌ Gagal menulis file JSON sementara"
+    elif kind == "html":
+        base = "❌ Gagal menulis file HTML sementara"
+    elif kind == "md":
+        base = "❌ Gagal menulis file Markdown sementara"
+    else:
+        base = "❌ Gagal menulis output sementara"
+    return f"{base}." if cleanup_ok else f"{base}; pembersihan sementara belum lengkap."
+
+
+def _publish_output_bundle(
+    target_dir: Path,
+    specs: List[Tuple[str, str, Path, Callable[[Path], None], str, str]],
     *,
     dir_existed_before: bool,
 ) -> None:
-    """Publish JSON and DOCX using a rollback-aware best-effort two-file transaction.
+    """Publish 1..N files in target_dir using a rollback-aware best-effort temp+backup protocol.
 
-    Note: Publishing two separate files on POSIX/Windows is a best-effort rollback-aware
-    protocol rather than a single genuinely atomic multi-file filesystem operation.
+    Each item in specs is (prefix_base, suffix, target_path, write_fn, kind, success_prefix).
     """
-    tmp_json = _unique_temp_sibling_path(output_dir, "json_tmp", ".json")
-    try:
-        tmp_json.write_text(
-            json.dumps(json_data, ensure_ascii=False, indent=2),
-            encoding='utf-8',
-        )
-    except Exception:
-        cleanup_ok = _remove_temp_file(tmp_json)
-        dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
-        if cleanup_ok and dir_ok:
-            print("❌ Gagal menulis file JSON sementara.", file=sys.stderr)
-        else:
-            print(
-                "❌ Gagal menulis file JSON sementara; pembersihan sementara belum lengkap.",
-                file=sys.stderr,
-            )
-        sys.exit(1)
+    temp_paths: List[Path] = []
+    for prefix_base, suffix, _target, write_fn, kind, _label in specs:
+        tmp_path = _unique_temp_sibling_path(target_dir, f"{prefix_base}_tmp", suffix)
+        temp_paths.append(tmp_path)
+        try:
+            write_fn(tmp_path)
+        except ImportError:
+            temps_ok = all(_remove_temp_file(tp) for tp in temp_paths)
+            dir_ok = _cleanup_new_empty_dir(target_dir, dir_existed_before)
+            print(_stage_failure_message(kind, True, temps_ok and dir_ok), file=sys.stderr)
+            sys.exit(1)
+        except Exception:
+            temps_ok = all(_remove_temp_file(tp) for tp in temp_paths)
+            dir_ok = _cleanup_new_empty_dir(target_dir, dir_existed_before)
+            print(_stage_failure_message(kind, False, temps_ok and dir_ok), file=sys.stderr)
+            sys.exit(1)
 
-    tmp_docx = _unique_temp_docx_path(output_dir)
-    try:
-        markdown_to_docx(markdown, tmp_docx)
-    except ImportError:
-        docx_ok = _remove_temp_file(tmp_docx)
-        json_ok = _remove_temp_file(tmp_json)
-        dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
-        if docx_ok and json_ok and dir_ok:
-            print(
-                "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat.",
-                file=sys.stderr,
-            )
-        else:
-            print(
-                "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat; pembersihan sementara belum lengkap.",
-                file=sys.stderr,
-            )
-        sys.exit(1)
-    except Exception:
-        docx_ok = _remove_temp_file(tmp_docx)
-        json_ok = _remove_temp_file(tmp_json)
-        dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
-        if docx_ok and json_ok and dir_ok:
-            print("❌ Gagal mengonversi laporan ke DOCX.", file=sys.stderr)
-        else:
-            print(
-                "❌ Gagal mengonversi laporan ke DOCX; pembersihan sementara belum lengkap.",
-                file=sys.stderr,
-            )
-        sys.exit(1)
-
-    had_existing_json = json_file.exists()
-    had_existing_docx = docx_file.exists()
-    bak_json: Optional[Path] = None
-    bak_docx: Optional[Path] = None
-    backed_up_json = False
-    backed_up_docx = False
-    published_json = False
-    published_docx = False
+    had_existing = [target.exists() for _p, _s, target, _w, _k, _l in specs]
+    bak_paths: List[Optional[Path]] = [None] * len(specs)
+    backed_up = [False] * len(specs)
+    published = [False] * len(specs)
 
     try:
-        if had_existing_json:
-            bak_json = _unique_temp_sibling_path(output_dir, "json_bak", ".json")
-            _replace_path(json_file, bak_json)
-            backed_up_json = True
-        if had_existing_docx:
-            bak_docx = _unique_temp_sibling_path(output_dir, "docx_bak", ".docx")
-            _replace_path(docx_file, bak_docx)
-            backed_up_docx = True
+        for idx, (prefix_base, suffix, target, _w, _k, _l) in enumerate(specs):
+            if had_existing[idx]:
+                bak = _unique_temp_sibling_path(target_dir, f"{prefix_base}_bak", suffix)
+                bak_paths[idx] = bak
+                _replace_path(target, bak)
+                backed_up[idx] = True
 
-        _replace_path(tmp_json, json_file)
-        published_json = True
-        _replace_path(tmp_docx, docx_file)
-        published_docx = True
+        for idx, (_p, _s, target, _w, _k, _l) in enumerate(specs):
+            _replace_path(temp_paths[idx], target)
+            published[idx] = True
     except Exception:
         recovery_failed = False
         cleanup_failed = False
 
-        if published_docx and not had_existing_docx:
-            if not _remove_temp_file(docx_file):
-                recovery_failed = True
-        if published_json and not had_existing_json:
-            if not _remove_temp_file(json_file):
-                recovery_failed = True
+        for idx in range(len(specs) - 1, -1, -1):
+            target = specs[idx][2]
+            if published[idx] and not had_existing[idx]:
+                if not _remove_temp_file(target):
+                    recovery_failed = True
 
-        if backed_up_docx and bak_docx is not None:
-            try:
-                _replace_path(bak_docx, docx_file)
-            except OSError:
-                recovery_failed = True
-        if backed_up_json and bak_json is not None:
-            try:
-                _replace_path(bak_json, json_file)
-            except OSError:
-                recovery_failed = True
+        for idx in range(len(specs) - 1, -1, -1):
+            bak = bak_paths[idx]
+            target = specs[idx][2]
+            if backed_up[idx] and bak is not None:
+                try:
+                    _replace_path(bak, target)
+                except OSError:
+                    recovery_failed = True
 
-        if not _remove_temp_file(tmp_json):
-            cleanup_failed = True
-        if not _remove_temp_file(tmp_docx):
-            cleanup_failed = True
-        if not _cleanup_new_empty_dir(output_dir, dir_existed_before):
+        for tp in temp_paths:
+            if not _remove_temp_file(tp):
+                cleanup_failed = True
+        if not _cleanup_new_empty_dir(target_dir, dir_existed_before):
             cleanup_failed = True
 
         backups_retained = False
-        for bak_path, was_backed_up in ((bak_json, backed_up_json), (bak_docx, backed_up_docx)):
-            if was_backed_up and bak_path is not None:
+        for idx, was_backed_up in enumerate(backed_up):
+            bak = bak_paths[idx]
+            if was_backed_up and bak is not None:
                 try:
-                    if bak_path.exists():
+                    if bak.exists():
                         backups_retained = True
                 except OSError:
                     backups_retained = True
 
         if recovery_failed and cleanup_failed:
-            if backups_retained:
-                print(
-                    "❌ Publikasi output gagal; pemulihan dan pembersihan belum lengkap; cadangan pemulihan dipertahankan.",
-                    file=sys.stderr,
-                )
-            else:
-                print(
-                    "❌ Publikasi output gagal; pemulihan dan pembersihan belum lengkap.",
-                    file=sys.stderr,
-                )
+            msg = (
+                "❌ Publikasi output gagal; pemulihan dan pembersihan belum lengkap; cadangan pemulihan dipertahankan."
+                if backups_retained
+                else "❌ Publikasi output gagal; pemulihan dan pembersihan belum lengkap."
+            )
         elif recovery_failed:
-            if backups_retained:
-                print(
-                    "❌ Publikasi output gagal; pemulihan belum lengkap dan cadangan pemulihan dipertahankan.",
-                    file=sys.stderr,
-                )
-            else:
-                print(
-                    "❌ Publikasi output gagal; pemulihan belum lengkap.",
-                    file=sys.stderr,
-                )
+            msg = (
+                "❌ Publikasi output gagal; pemulihan belum lengkap dan cadangan pemulihan dipertahankan."
+                if backups_retained
+                else "❌ Publikasi output gagal; pemulihan belum lengkap."
+            )
         elif cleanup_failed:
-            print(
-                "❌ Publikasi output gagal; pembersihan sementara belum lengkap.",
-                file=sys.stderr,
-            )
+            msg = "❌ Publikasi output gagal; pembersihan sementara belum lengkap."
         else:
-            print(
-                "❌ Publikasi output gagal; perubahan dibatalkan.",
-                file=sys.stderr,
-            )
+            msg = "❌ Publikasi output gagal; perubahan dibatalkan."
+        print(msg, file=sys.stderr)
         sys.exit(1)
 
     backup_cleanup_failed = False
-    for bak_path in (bak_json, bak_docx):
-        if bak_path is not None and bak_path.exists():
+    for bak in bak_paths:
+        if bak is not None and bak.exists():
             try:
-                bak_path.unlink()
+                bak.unlink()
             except OSError:
                 backup_cleanup_failed = True
 
@@ -322,8 +305,32 @@ def _publish_json_and_docx_directory(
             file=sys.stderr,
         )
 
-    print(f"  ✅ Data JSON: {json_file.name}", file=sys.stderr)
-    print(f"  ✅ Laporan DOCX: {docx_file.name}", file=sys.stderr)
+    for _p, _s, target, _w, _k, success_prefix in specs:
+        print(f"  {success_prefix}: {target.name}", file=sys.stderr)
+
+
+def _publish_json_and_docx_directory(
+    output_dir: Path,
+    json_file: Path,
+    docx_file: Path,
+    json_data: Dict[str, Any],
+    markdown: str,
+    *,
+    dir_existed_before: bool,
+    html_file: Optional[Path] = None,
+    html_content: Optional[str] = None,
+) -> None:
+    """Publish JSON, DOCX, and optional HTML using a rollback-aware best-effort transaction."""
+    json_text = json.dumps(json_data, ensure_ascii=False, indent=2)
+    specs: List[Tuple[str, str, Path, Callable[[Path], None], str, str]] = [
+        ("json", ".json", json_file, lambda p: p.write_text(json_text, encoding="utf-8"), "json", "✅ Data JSON"),
+        ("docx", ".docx", docx_file, lambda p: markdown_to_docx(markdown, p), "docx", "✅ Laporan DOCX"),
+    ]
+    if html_file is not None and html_content is not None:
+        specs.append(
+            ("html", ".html", html_file, lambda p: p.write_text(html_content, encoding="utf-8"), "html", "✅ Laporan HTML")
+        )
+    _publish_output_bundle(output_dir, specs, dir_existed_before=dir_existed_before)
 
 
 def _build_json_payload(
@@ -376,6 +383,7 @@ Mode privasi:
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--no-timeline', action='store_true')
     parser.add_argument('--no-stage', action='store_true')
+    parser.add_argument('--html', action='store_true', help='Export HTML report (self-contained with SVG charts)')
     parser.add_argument('--docx', action='store_true', help='Export to DOCX format')
 
     args = parser.parse_args()
@@ -395,7 +403,7 @@ Mode privasi:
         print("❌ Tidak ada file yang valid", file=sys.stderr)
         sys.exit(1)
 
-    output_dir, single_out, want_json, want_md, want_docx = _resolve_output_plan(
+    output_dir, single_out, want_json, want_md, want_docx, want_html = _resolve_output_plan(
         args, len(input_files)
     )
 
@@ -510,6 +518,14 @@ Mode privasi:
             if want_json:
                 json_data = _build_json_payload(source_label, chat_parser, args.anonymize, results)
 
+            html_content: Optional[str] = None
+            if want_html:
+                try:
+                    html_content = generate_html_report(results, chat_parser, args.lang)
+                except Exception:
+                    print("❌ Gagal membuat konten laporan HTML.", file=sys.stderr)
+                    sys.exit(1)
+
             if output_dir is not None:
                 dir_existed_before = output_dir.exists()
                 output_dir.mkdir(parents=True, exist_ok=True)
@@ -520,95 +536,117 @@ Mode privasi:
                 else:
                     base_name = filepath.stem
 
-                if want_docx and not want_md:
+                if want_docx and want_md:
+                    # Legacy non-JSON directory compatibility: publish MD (and optional HTML) first, then DOCX.
+                    legacy_specs: List[Tuple[str, str, Path, Callable[[Path], None], str, str]] = [
+                        (
+                            "md",
+                            ".md",
+                            output_dir / f"{base_name}.md",
+                            lambda p, txt=markdown: p.write_text(txt, encoding="utf-8"),
+                            "md",
+                            "✅ Laporan",
+                        )
+                    ]
+                    if want_html and html_content is not None:
+                        legacy_specs.append(
+                            (
+                                "html",
+                                ".html",
+                                output_dir / f"{base_name}.html",
+                                lambda p, txt=html_content: p.write_text(txt, encoding="utf-8"),
+                                "html",
+                                "✅ Laporan HTML",
+                            )
+                        )
+                    _publish_output_bundle(output_dir, legacy_specs, dir_existed_before=dir_existed_before)
+
                     docx_file = output_dir / f"{base_name}.docx"
-                    if want_json and json_data is not None:
-                        json_file = output_dir / f"{base_name}.json"
-                        _publish_json_and_docx_directory(
-                            output_dir,
-                            json_file,
-                            docx_file,
-                            json_data,
-                            markdown,
-                            dir_existed_before=dir_existed_before,
-                        )
-                    else:
-                        tmp_docx = _unique_temp_docx_path(output_dir)
-                        try:
-                            markdown_to_docx(markdown, tmp_docx)
-                            _replace_path(tmp_docx, docx_file)
-                            print(f"  ✅ Laporan DOCX: {docx_file.name}", file=sys.stderr)
-                        except ImportError:
-                            docx_ok = _remove_temp_file(tmp_docx)
-                            dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
-                            if docx_ok and dir_ok:
-                                print(
-                                    "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat.",
-                                    file=sys.stderr,
-                                )
-                            else:
-                                print(
-                                    "❌ python-docx tidak tersedia; output DOCX tidak dapat dibuat; pembersihan sementara belum lengkap.",
-                                    file=sys.stderr,
-                                )
+                    tmp_docx = _unique_temp_docx_path(output_dir)
+                    try:
+                        markdown_to_docx(markdown, tmp_docx)
+                        _replace_path(tmp_docx, docx_file)
+                        print(f"  ✅ Laporan DOCX: {docx_file.name}", file=sys.stderr)
+                    except ImportError:
+                        if not _remove_temp_file(tmp_docx):
+                            print(
+                                "  ⚠️ Peringatan: file sementara DOCX gagal dihapus.",
+                                file=sys.stderr,
+                            )
+                        print("❌ python-docx tidak tersedia.", file=sys.stderr)
+                        print("     Laporan tetap tersimpan sebagai Markdown saja.", file=sys.stderr)
+                        warnings.append(f"{source_label}: DOCX gagal (python-docx tidak tersedia)")
+                    except Exception:
+                        if not _remove_temp_file(tmp_docx):
+                            print(
+                                "❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.",
+                                file=sys.stderr,
+                            )
                             sys.exit(1)
-                        except Exception:
-                            docx_ok = _remove_temp_file(tmp_docx)
-                            dir_ok = _cleanup_new_empty_dir(output_dir, dir_existed_before)
-                            if docx_ok and dir_ok:
-                                print("❌ Gagal membuat laporan DOCX.", file=sys.stderr)
-                            else:
-                                print(
-                                    "❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.",
-                                    file=sys.stderr,
-                                )
-                            sys.exit(1)
+                        raise
+                elif want_json and want_docx and json_data is not None:
+                    _publish_json_and_docx_directory(
+                        output_dir,
+                        output_dir / f"{base_name}.json",
+                        output_dir / f"{base_name}.docx",
+                        json_data,
+                        markdown,
+                        dir_existed_before=dir_existed_before,
+                        html_file=(output_dir / f"{base_name}.html") if want_html else None,
+                        html_content=html_content,
+                    )
                 else:
+                    dir_specs: List[Tuple[str, str, Path, Callable[[Path], None], str, str]] = []
                     if want_md:
-                        out_file = output_dir / f"{base_name}.md"
-                        out_file.write_text(markdown, encoding='utf-8')
-                        print(f"  ✅ Laporan: {out_file}", file=sys.stderr)
-                    if want_json and json_data is not None:
-                        json_file = output_dir / f"{base_name}.json"
-                        json_file.write_text(
-                            json.dumps(json_data, ensure_ascii=False, indent=2),
-                            encoding='utf-8',
+                        dir_specs.append(
+                            (
+                                "md",
+                                ".md",
+                                output_dir / f"{base_name}.md",
+                                lambda p, txt=markdown: p.write_text(txt, encoding="utf-8"),
+                                "md",
+                                "✅ Laporan",
+                            )
                         )
-                        print(f"  ✅ Data JSON: {json_file}", file=sys.stderr)
+                    if want_json and json_data is not None:
+                        json_text = json.dumps(json_data, ensure_ascii=False, indent=2)
+                        dir_specs.append(
+                            (
+                                "json",
+                                ".json",
+                                output_dir / f"{base_name}.json",
+                                lambda p, txt=json_text: p.write_text(txt, encoding="utf-8"),
+                                "json",
+                                "✅ Data JSON",
+                            )
+                        )
                     if want_docx:
-                        docx_file = output_dir / f"{base_name}.docx"
-                        tmp_docx = _unique_temp_docx_path(output_dir)
-                        try:
-                            markdown_to_docx(markdown, tmp_docx)
-                            _replace_path(tmp_docx, docx_file)
-                            print(f"  ✅ Laporan DOCX: {docx_file}", file=sys.stderr)
-                        except ImportError:
-                            if not _remove_temp_file(tmp_docx):
-                                print(
-                                    "  ⚠️ Peringatan: file sementara DOCX gagal dihapus.",
-                                    file=sys.stderr,
-                                )
-                            print("❌ python-docx tidak tersedia.", file=sys.stderr)
-                            print("     Laporan tetap tersimpan sebagai Markdown saja.", file=sys.stderr)
-                            warnings.append(f"{source_label}: DOCX gagal (python-docx tidak tersedia)")
-                        except Exception:
-                            if not _remove_temp_file(tmp_docx):
-                                print(
-                                    "❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.",
-                                    file=sys.stderr,
-                                )
-                                sys.exit(1)
-                            raise
+                        dir_specs.append(
+                            (
+                                "docx",
+                                ".docx",
+                                output_dir / f"{base_name}.docx",
+                                lambda p, md_txt=markdown: markdown_to_docx(md_txt, p),
+                                "docx",
+                                "✅ Laporan DOCX",
+                            )
+                        )
+                    if want_html and html_content is not None:
+                        dir_specs.append(
+                            (
+                                "html",
+                                ".html",
+                                output_dir / f"{base_name}.html",
+                                lambda p, txt=html_content: p.write_text(txt, encoding="utf-8"),
+                                "html",
+                                "✅ Laporan HTML",
+                            )
+                        )
+                    _publish_output_bundle(output_dir, dir_specs, dir_existed_before=dir_existed_before)
             elif single_out is not None:
                 parent_existed_before = single_out.parent.exists()
                 single_out.parent.mkdir(parents=True, exist_ok=True)
-                if want_json and json_data is not None:
-                    single_out.write_text(
-                        json.dumps(json_data, ensure_ascii=False, indent=2),
-                        encoding='utf-8',
-                    )
-                    print(f"  ✅ Data JSON: {single_out}", file=sys.stderr)
-                elif want_docx:
+                if want_docx and not want_html:
                     tmp_docx = _unique_temp_docx_path(single_out.parent)
                     try:
                         markdown_to_docx(markdown, tmp_docx)
@@ -640,8 +678,62 @@ Mode privasi:
                             )
                         sys.exit(1)
                 else:
-                    single_out.write_text(markdown, encoding='utf-8')
-                    print(f"  ✅ Laporan: {single_out}", file=sys.stderr)
+                    single_specs: List[Tuple[str, str, Path, Callable[[Path], None], str, str]] = []
+                    if want_json and json_data is not None:
+                        json_text = json.dumps(json_data, ensure_ascii=False, indent=2)
+                        single_specs.append(
+                            (
+                                "json",
+                                ".json",
+                                single_out,
+                                lambda p, txt=json_text: p.write_text(txt, encoding="utf-8"),
+                                "json",
+                                "✅ Data JSON",
+                            )
+                        )
+                    elif want_docx:
+                        single_specs.append(
+                            (
+                                "docx",
+                                ".docx",
+                                single_out,
+                                lambda p, md_txt=markdown: markdown_to_docx(md_txt, p),
+                                "docx",
+                                "✅ Laporan DOCX",
+                            )
+                        )
+                    elif want_md:
+                        single_specs.append(
+                            (
+                                "md",
+                                ".md",
+                                single_out,
+                                lambda p, txt=markdown: p.write_text(txt, encoding="utf-8"),
+                                "md",
+                                "✅ Laporan",
+                            )
+                        )
+                    if want_html and html_content is not None:
+                        html_target = (
+                            single_out
+                            if (not want_json and not want_docx and not want_md)
+                            else single_out.with_suffix(".html")
+                        )
+                        single_specs.append(
+                            (
+                                "html",
+                                ".html",
+                                html_target,
+                                lambda p, txt=html_content: p.write_text(txt, encoding="utf-8"),
+                                "html",
+                                "✅ Laporan HTML",
+                            )
+                        )
+                    _publish_output_bundle(
+                        single_out.parent,
+                        single_specs,
+                        dir_existed_before=parent_existed_before,
+                    )
             else:
                 if want_json and json_data is not None:
                     stdout_json_payloads.append(json_data)

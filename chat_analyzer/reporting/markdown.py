@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 
 from ..models import AnalysisKey, AnalysisResult
 from ..parsers import ChatParser
+from ..research import DeepResearcher
 
 
 def _fmt_gap(gap_minutes: Optional[float]) -> Optional[str]:

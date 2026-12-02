@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+# Read-only by default: this workflow never publishes, deploys, or releases.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.8', '3.9', '3.10', '3.11', '3.12', '3.13']
+
+    steps:
+      # Pinned to a full commit SHA; v4.2.2 is the official release tag.
+      - name: Check out the repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      # Pinned to a full commit SHA; v5.6.0 is the official release tag.
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4022c16d67043d9 # v5.6.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install the package and the tools CI runs
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install pytest flake8 black build
+
+      - name: Run the test suite
+        run: python -m pytest tests/ -v --tb=short
+
+      # Correctness gate only: pyflakes F-codes that indicate real defects
+      # (F63 undefined-variable/comparison, F7 syntax, F82 undefined name).
+      # Style/complexity debt (E501, W293, F401, F841, E402, …) is tracked
+      # separately in CI_STABILIZATION_REPORT.md and intentionally not gating.
+      - name: Lint correctness gate (flake8)
+        run: flake8 chat_analyzer/ tests/ --select=E9,F63,F7,F82 --count --statistics
+
+      # Black is advisory only: the codebase predates a black baseline and a
+      # 30-file reformat is out of scope for this stabilization pass.
+      - name: Format check (black, advisory)
+        run: black --check --line-length 120 chat_analyzer/ tests/ || echo "::warning::black would reformat files; see CI_STABILIZATION_REPORT.md"
+
+      - name: Build the wheel and the source distribution
+        run: python -m build --wheel --sdist

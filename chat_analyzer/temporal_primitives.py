@@ -10,7 +10,7 @@ behavior for mixed awareness and malformed partial tzinfo.
 from __future__ import annotations
 
 from datetime import datetime, timezone, timedelta
-from typing import Any, Optional, Tuple, Union
+from typing import Any, List, Optional, Tuple, Union
 
 
 def validate_wellformed_datetime(ts: Any) -> datetime:
