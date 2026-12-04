@@ -90,6 +90,34 @@ def test_public_web_new_social_research_variables():
     assert res.returncode == 0, res.stderr
 
 
+def test_public_web_date_range_filtering():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { inspectParticipants, parseWhatsAppText } = window.ChatAnalyzerWeb;
+    const chat = [
+      '01/03/25 09.00 - Budi: Awal Maret',
+      '15/03/25 10.00 - Ani: Pertengahan Maret',
+      '16/03/25 10.05 - Budi: Masih Maret',
+      '01/04/25 11.00 - Ani: Awal April'
+    ].join('\\n');
+    const info = inspectParticipants(chat);
+    if (info.minDate !== '2025-03-01' || info.maxDate !== '2025-04-01') {
+      throw new Error('Unexpected min/maxDate: ' + JSON.stringify(info));
+    }
+    const parsed = parseWhatsAppText(chat, false, { startDate: '2025-03-10', endDate: '2025-03-20' });
+    if (parsed.messages.length !== 2 || parsed.filterStats.filteredByDateCount !== 2) {
+      throw new Error('Unexpected date filter result: ' + JSON.stringify({ len: parsed.messages.length, stats: parsed.filterStats }));
+    }
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
 def test_public_web_js_syntax_if_node_available():
     node = shutil.which("node")
     if not node:

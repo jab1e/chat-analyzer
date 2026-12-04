@@ -85,6 +85,25 @@
         Saring otomatis blok copy-paste yang tanggalnya melompat mundur
       </label>
     </div>
+    <div id="dateRangeBox" class="hidden" style="margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);">
+      <div style="font-weight:700;font-size:0.95rem;margin-bottom:4px;">Rentang Tanggal Chat (Opsional)</div>
+      <div id="dateRangeHint" style="font-size:0.84rem;color:var(--ink2);margin-bottom:10px;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+        <label style="flex:1;min-width:150px;font-size:0.84rem;color:var(--ink2);">
+          Dari Tanggal
+          <input type="date" id="startDateInput" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink);background:#fff;" />
+        </label>
+        <label style="flex:1;min-width:150px;font-size:0.84rem;color:var(--ink2);">
+          Sampai Tanggal
+          <input type="date" id="endDateInput" style="display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink);background:#fff;" />
+        </label>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+        <button type="button" class="btn-ghost" id="btnDateAll" style="padding:5px 11px;font-size:0.82rem;">Semua Tanggal</button>
+        <button type="button" class="btn-ghost" id="btnDate30d" style="padding:5px 11px;font-size:0.82rem;">30 Hari Terakhir</button>
+        <button type="button" class="btn-ghost" id="btnDate3m" style="padding:5px 11px;font-size:0.82rem;">3 Bulan Terakhir</button>
+      </div>
+    </div>
     <div style="margin-top:14px;">
       <label style="display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;">
         <input type="checkbox" id="anonymizeToggle" checked style="width:20px;height:20px;accent-color:var(--accent);" />
@@ -184,9 +203,42 @@
   document.getElementById('btnBackTo1').onclick = () => goToStep(1);
   document.getElementById('btnEditVars').onclick = () => goToStep(1);
   let loadedRawText = '';
+  let detectedMinDate = '';
+  let detectedMaxDate = '';
   const dyadVerifyBox = document.getElementById('dyadVerifyBox');
   const dyadNotice = document.getElementById('dyadNotice');
   const senderList = document.getElementById('senderList');
+  const dateRangeBox = document.getElementById('dateRangeBox');
+  const dateRangeHint = document.getElementById('dateRangeHint');
+  const startDateInput = document.getElementById('startDateInput');
+  const endDateInput = document.getElementById('endDateInput');
+
+  function shiftDateStr(ymd, deltaDays) {
+    if (!ymd) return '';
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+    return dt.toISOString().slice(0, 10);
+  }
+  function clampDate(ymd) {
+    if (!ymd) return '';
+    if (detectedMinDate && ymd < detectedMinDate) return detectedMinDate;
+    if (detectedMaxDate && ymd > detectedMaxDate) return detectedMaxDate;
+    return ymd;
+  }
+  document.getElementById('btnDateAll').onclick = () => {
+    startDateInput.value = detectedMinDate;
+    endDateInput.value = detectedMaxDate;
+  };
+  document.getElementById('btnDate30d').onclick = () => {
+    if (!detectedMaxDate) return;
+    startDateInput.value = clampDate(shiftDateStr(detectedMaxDate, -29));
+    endDateInput.value = detectedMaxDate;
+  };
+  document.getElementById('btnDate3m').onclick = () => {
+    if (!detectedMaxDate) return;
+    startDateInput.value = clampDate(shiftDateStr(detectedMaxDate, -89));
+    endDateInput.value = detectedMaxDate;
+  };
 
   fileEl.onchange = () => {
     err2.classList.add('hidden');
@@ -201,8 +253,22 @@
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({ filename: f.name, content: loadedRawText })
         }).then(r => r.json()).then(info => {
-          if (!info.participants || !info.participants.length) { dyadVerifyBox.classList.add('hidden'); return; }
+          if (!info.participants || !info.participants.length) { dyadVerifyBox.classList.add('hidden'); dateRangeBox.classList.add('hidden'); return; }
           dyadVerifyBox.classList.remove('hidden');
+          detectedMinDate = info.min_date || '';
+          detectedMaxDate = info.max_date || '';
+          if (detectedMinDate && detectedMaxDate) {
+            dateRangeBox.classList.remove('hidden');
+            startDateInput.min = detectedMinDate;
+            startDateInput.max = detectedMaxDate;
+            endDateInput.min = detectedMinDate;
+            endDateInput.max = detectedMaxDate;
+            startDateInput.value = detectedMinDate;
+            endDateInput.value = detectedMaxDate;
+            dateRangeHint.textContent = `Chat tersedia dari ${detectedMinDate} sampai ${detectedMaxDate}. Pilih rentang tanggal yang ingin dianalisis.`;
+          } else {
+            dateRangeBox.classList.add('hidden');
+          }
           const extra = Math.max(0, info.participants.length - 2);
           dyadNotice.textContent = (extra > 0 || info.backdated_count > 0)
             ? `Terdeteksi ${info.participants.length} nama pengirim${info.backdated_count ? ` dan ${info.backdated_count} baris bertanggal mundur (kemungkinan copy-paste)` : ''}. Hanya 2 peserta tercentang yang dihitung.`
@@ -227,6 +293,13 @@
     if (!file || !loadedRawText) { err2.textContent = 'Unggah file .txt terlebih dahulu.'; err2.classList.remove('hidden'); return; }
     const chosenSenders = Array.from(document.querySelectorAll('.sender-cb:checked')).map(cb => cb.value);
     if (chosenSenders.length !== 2) { err2.textContent = 'Pilih tepat 2 peserta utama.'; err2.classList.remove('hidden'); return; }
+    const startDateVal = startDateInput.value || '';
+    const endDateVal = endDateInput.value || '';
+    if (startDateVal && endDateVal && startDateVal > endDateVal) {
+      err2.textContent = 'Tanggal mulai tidak boleh melewati tanggal selesai.';
+      err2.classList.remove('hidden');
+      return;
+    }
     btnProcess.disabled = true; btnProcess.textContent = 'Memproses...';
     fetch('/api/analyze', {
       method: 'POST',
@@ -237,7 +310,9 @@
         selected_variables: selected,
         anonymize: document.getElementById('anonymizeToggle').checked,
         allowed_participants: chosenSenders,
-        drop_backdated_blocks: document.getElementById('dropBackdatedToggle').checked
+        drop_backdated_blocks: document.getElementById('dropBackdatedToggle').checked,
+        start_date: startDateVal || null,
+        end_date: endDateVal || null
       })
     }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal'); return d; })
     .then(data => {

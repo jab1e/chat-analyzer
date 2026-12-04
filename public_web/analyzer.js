@@ -244,12 +244,22 @@
     return normalized;
   }
 
+  function toLocalYmd(dt) {
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  }
+
   function inspectParticipants(rawText) {
     const records = extractRawRecords(rawText);
     const counts = new Map();
     let backdatedCount = 0;
+    let minTs = null;
+    let maxTs = null;
     for (const r of records) {
       if (r.isBackdated) backdatedCount++;
+      if (!r.isBackdated) {
+        if (minTs === null || r.ts < minTs) minTs = r.ts;
+        if (maxTs === null || r.ts > maxTs) maxTs = r.ts;
+      }
       counts.set(r.sender, (counts.get(r.sender) || 0) + 1);
     }
     const sorted = Array.from(counts.entries())
@@ -258,7 +268,9 @@
     return {
       participants: sorted,
       backdatedCount,
-      totalRecords: records.length
+      totalRecords: records.length,
+      minDate: minTs ? toLocalYmd(minTs) : null,
+      maxDate: maxTs ? toLocalYmd(maxTs) : null
     };
   }
 
@@ -268,6 +280,8 @@
     const allowedSet = Array.isArray(opts.allowedParticipants) && opts.allowedParticipants.length
       ? new Set(opts.allowedParticipants)
       : null;
+    const startMs = opts.startDate ? new Date(`${opts.startDate}T00:00:00`).getTime() : null;
+    const endMs = opts.endDate ? new Date(`${opts.endDate}T23:59:59.999`).getTime() : null;
 
     const records = extractRawRecords(rawText);
     const senderMap = new Map();
@@ -275,6 +289,7 @@
     const messages = [];
     let filteredBackdatedCount = 0;
     let filteredOtherSendersCount = 0;
+    let filteredByDateCount = 0;
 
     for (const r of records) {
       if (dropBackdatedBlocks && r.isBackdated) {
@@ -283,6 +298,11 @@
       }
       if (allowedSet && !allowedSet.has(r.sender)) {
         filteredOtherSendersCount++;
+        continue;
+      }
+      const tsMs = r.ts.getTime();
+      if ((startMs !== null && tsMs < startMs) || (endMs !== null && tsMs > endMs)) {
+        filteredByDateCount++;
         continue;
       }
 
@@ -315,6 +335,7 @@
       filterStats: {
         filteredBackdatedCount,
         filteredOtherSendersCount,
+        filteredByDateCount,
         totalFiltered: filteredBackdatedCount + filteredOtherSendersCount
       }
     };

@@ -2,7 +2,7 @@
 
 from collections import Counter, OrderedDict
 from dataclasses import asdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -44,16 +44,23 @@ def filter_dyad_messages(
     *,
     allowed_participants: Optional[List[str]] = None,
     drop_backdated_blocks: bool = True,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
 ) -> Tuple[List[Any], Dict[str, int]]:
-    """Exclude backdated copy-paste blocks and non-selected third-party senders."""
+    """Exclude backdated copy-paste blocks, non-selected senders, and out-of-range dates."""
     ordered = sorted(messages, key=lambda m: getattr(m, "line_number", 0))
     running_max_ts = None
     one_day = timedelta(hours=24)
     allowed_set = set(allowed_participants) if allowed_participants else None
+    start_d = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else None
+    end_d = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else None
+    if start_d and end_d and start_d > end_d:
+        raise ValueError("Tanggal mulai tidak boleh melewati tanggal selesai.")
 
     kept: List[Any] = []
     filtered_backdated = 0
     filtered_other_senders = 0
+    filtered_by_date = 0
 
     for idx, msg in enumerate(ordered):
         ts = msg.timestamp
@@ -71,13 +78,18 @@ def filter_dyad_messages(
             continue
         if not is_backdated and (running_max_ts is None or (ts.tzinfo == running_max_ts.tzinfo and ts > running_max_ts)):
             running_max_ts = ts
+        msg_date = ts.date()
+        if (start_d is not None and msg_date < start_d) or (end_d is not None and msg_date > end_d):
+            filtered_by_date += 1
+            continue
         kept.append(msg)
 
     kept.sort(key=lambda m: m.timestamp)
     return kept, {
         "filtered_backdated": filtered_backdated,
         "filtered_other_senders": filtered_other_senders,
-        "total_filtered": filtered_backdated + filtered_other_senders,
+        "filtered_by_date": filtered_by_date,
+        "total_filtered": filtered_backdated + filtered_other_senders + filtered_by_date,
     }
 
 
@@ -96,6 +108,8 @@ def inspect_chat_participants(*, filename: str, content: str) -> Dict[str, Any]:
     running_max_ts = None
     one_day = timedelta(hours=24)
     backdated_count = 0
+    min_d = None
+    max_d = None
     for idx, msg in enumerate(ordered):
         ts = msg.timestamp
         is_backdated = (
@@ -106,13 +120,21 @@ def inspect_chat_participants(*, filename: str, content: str) -> Dict[str, Any]:
         )
         if is_backdated:
             backdated_count += 1
-        elif running_max_ts is None or (ts.tzinfo == running_max_ts.tzinfo and ts > running_max_ts):
-            running_max_ts = ts
+        else:
+            if running_max_ts is None or (ts.tzinfo == running_max_ts.tzinfo and ts > running_max_ts):
+                running_max_ts = ts
+            d = ts.date()
+            if min_d is None or d < min_d:
+                min_d = d
+            if max_d is None or d > max_d:
+                max_d = d
 
     sorted_senders = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
     return {
         "total_messages": len(messages),
         "backdated_count": backdated_count,
+        "min_date": min_d.strftime("%Y-%m-%d") if min_d else None,
+        "max_date": max_d.strftime("%Y-%m-%d") if max_d else None,
         "participants": [
             {"name": name, "count": cnt, "is_top_two": idx < 2}
             for idx, (name, cnt) in enumerate(sorted_senders)
@@ -128,6 +150,8 @@ def run_analysis_pipeline(
     anonymize: bool = True,
     allowed_participants: Optional[List[str]] = None,
     drop_backdated_blocks: bool = True,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Parse chat text, filter to verified dyad, run selected variables, and prepare HTML + DOCX."""
     if not content or not content.strip():
@@ -140,7 +164,7 @@ def run_analysis_pipeline(
         tmp_path.write_text(content, encoding="utf-8")
 
         parser = ChatParser()
-        if anonymize and not allowed_participants and not drop_backdated_blocks:
+        if anonymize and not allowed_participants and not drop_backdated_blocks and not start_date and not end_date:
             wrapper = PrivacyWrapper(tmp_path)
             anon_path = wrapper.anonymize()
             messages = parser.parse_file(anon_path)
@@ -152,7 +176,11 @@ def run_analysis_pipeline(
                 raw_messages,
                 allowed_participants=allowed_participants,
                 drop_backdated_blocks=drop_backdated_blocks,
+                start_date=start_date,
+                end_date=end_date,
             )
+            if not messages:
+                raise ValueError("Tidak ada pesan yang tersisa setelah disaring (periksa rentang tanggal atau peserta).")
             if anonymize:
                 sender_map: Dict[str, str] = {}
                 letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -325,6 +353,8 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
                 anonymize=bool(payload.get("anonymize", True)),
                 allowed_participants=payload.get("allowed_participants"),
                 drop_backdated_blocks=bool(payload.get("drop_backdated_blocks", True)),
+                start_date=payload.get("start_date") or None,
+                end_date=payload.get("end_date") or None,
             )
             self._send_json(200, result)
         except ValueError as exc:

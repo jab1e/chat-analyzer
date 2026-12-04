@@ -197,6 +197,22 @@
         Saring otomatis blok copy-paste yang tanggalnya melompat mundur
       </label>
     </div>
+    <div id="dateRangeBox" class="hidden" style="margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);">
+      <div style="font-weight:700;font-size:0.95rem;margin-bottom:6px;">Rentang Tanggal yang Mau Dianalisis</div>
+      <div class="preset-bar" style="margin-bottom:10px;">
+        <button type="button" class="btn-ghost" id="btnDateAll" style="min-height:36px;padding:6px 10px;font-size:0.8rem;">Semua Tanggal</button>
+        <button type="button" class="btn-ghost" id="btnDate30d" style="min-height:36px;padding:6px 10px;font-size:0.8rem;">30 Hari Terakhir</button>
+        <button type="button" class="btn-ghost" id="btnDate3m" style="min-height:36px;padding:6px 10px;font-size:0.8rem;">3 Bulan Terakhir</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+        <label style="font-size:0.84rem;color:var(--ink2);">Dari Tanggal
+          <input type="date" id="startDateInput" style="display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:0.9rem;min-height:42px;" />
+        </label>
+        <label style="font-size:0.84rem;color:var(--ink2);">Sampai Tanggal
+          <input type="date" id="endDateInput" style="display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:0.9rem;min-height:42px;" />
+        </label>
+      </div>
+    </div>
     <div class="toggle-row">
       <label><input type="checkbox" id="anonymizeToggle" checked /> Samarkan nama peserta menjadi A dan B</label>
     </div>
@@ -228,8 +244,8 @@
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261205e"></script>
-<script src="./exporters.js?v=20261205e"></script>
+<script src="./analyzer.js?v=20261205f"></script>
+<script src="./exporters.js?v=20261205f"></script>
 <script>
 (function () {
   function escHtml(val) {
@@ -268,6 +284,28 @@
   const dyadVerifyBox = document.getElementById("dyadVerifyBox");
   const dyadNotice = document.getElementById("dyadNotice");
   const senderList = document.getElementById("senderList");
+  const dateRangeBox = document.getElementById("dateRangeBox");
+  const startDateInput = document.getElementById("startDateInput");
+  const endDateInput = document.getElementById("endDateInput");
+  let fileMinDate = "";
+  let fileMaxDate = "";
+
+  function shiftDateStr(ymd, daysDelta) {
+    const dt = new Date(`${ymd}T12:00:00`);
+    dt.setDate(dt.getDate() + daysDelta);
+    const shifted = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    return fileMinDate && shifted < fileMinDate ? fileMinDate : shifted;
+  }
+  document.getElementById("btnDateAll").onclick = () => {
+    if (fileMinDate) startDateInput.value = fileMinDate;
+    if (fileMaxDate) endDateInput.value = fileMaxDate;
+  };
+  document.getElementById("btnDate30d").onclick = () => {
+    if (fileMaxDate) { startDateInput.value = shiftDateStr(fileMaxDate, -30); endDateInput.value = fileMaxDate; }
+  };
+  document.getElementById("btnDate3m").onclick = () => {
+    if (fileMaxDate) { startDateInput.value = shiftDateStr(fileMaxDate, -90); endDateInput.value = fileMaxDate; }
+  };
 
   function goToStep(n) {
     [step1, step2, step3].forEach((el, idx) => el.classList.toggle("hidden", idx + 1 !== n));
@@ -372,6 +410,19 @@
             return;
           }
           dyadVerifyBox.classList.remove("hidden");
+          if (info.minDate && info.maxDate) {
+            fileMinDate = info.minDate;
+            fileMaxDate = info.maxDate;
+            startDateInput.min = info.minDate;
+            startDateInput.max = info.maxDate;
+            endDateInput.min = info.minDate;
+            endDateInput.max = info.maxDate;
+            startDateInput.value = info.minDate;
+            endDateInput.value = info.maxDate;
+            dateRangeBox.classList.remove("hidden");
+          } else {
+            dateRangeBox.classList.add("hidden");
+          }
           const extraSenders = Math.max(0, info.participants.length - 2);
           if (extraSenders > 0 || info.backdatedCount > 0) {
             dyadNotice.textContent = `Terdeteksi ${info.participants.length} nama pengirim` +
@@ -411,6 +462,12 @@
       return;
     }
 
+    if (startDateInput.value && endDateInput.value && startDateInput.value > endDateInput.value) {
+      err2.textContent = "Tanggal mulai tidak boleh lebih besar dari tanggal selesai.";
+      err2.classList.remove("hidden");
+      return;
+    }
+
     btnProcess.disabled = true;
     btnProcess.textContent = "Sedang merangkai analisis...";
     setTimeout(() => {
@@ -419,7 +476,9 @@
         const dropBackdatedBlocks = document.getElementById("dropBackdatedToggle").checked;
         const parsed = parseWhatsAppText(loadedRawText, anonymize, {
           allowedParticipants: chosenSenders,
-          dropBackdatedBlocks
+          dropBackdatedBlocks,
+          startDate: startDateInput.value || null,
+          endDate: endDateInput.value || null
         });
         if (!parsed.messages.length) {
           err2.textContent = "Tidak ada pesan tersisa setelah penyaringan. Periksa pilihan peserta atau format file.";
