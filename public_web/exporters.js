@@ -265,7 +265,7 @@
 <div class="wrap">
   <header class="hero">
     <div class="eyebrow">Jurnal Refleksi Komunikasi</div>
-    <h1>Pola Konflik &amp; Keakraban Percakapan</h1>
+    <h1>Potret Pola Hangat &amp; Dinamika Chat Kalian</h1>
     <div class="meta">
       <span><strong>Sumber:</strong> ${esc(summary.filename)}</span>
       <span><strong>Periode:</strong> ${esc(summary.period)}</span>
@@ -273,7 +273,7 @@
       ${summary.total_filtered ? `<span><strong>Disaring:</strong> ${esc(summary.total_filtered)} pesan pihak ke-3 / copy-paste</span>` : ""}
     </div>
   </header>
-  <div class="disclaimer"><strong>Catatan:</strong> Ringkasan ini bersifat cermin refleksi berbasis pola teks, bukan diagnosis psikologis. Teks chat tidak memuat nada suara atau ekspresi wajah.</div>
+  <div class="disclaimer"><strong>Catatan Kecil:</strong> Angka-angka di sini cuma cermin ringan buat bahan ngobrol bareng pasangan, bukan diagnosis psikologis ya. Teks chat nggak merekam nada suara atau ekspresi wajah.</div>
   ${emotionSvg}
   ${lsmBars}
   <main>${cards}</main>
