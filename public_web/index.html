@@ -216,18 +216,20 @@
       </div>
       <div id="summaryStrip" class="summary-grid"></div>
       <div class="download-bar no-print">
+        <button type="button" class="btn-primary" id="btnDlPng">Unduh Kartu Shareable (.png)</button>
         <button type="button" class="btn-secondary" id="btnDlHtml">Unduh Laporan HTML</button>
         <button type="button" class="btn-secondary" id="btnDlDocx">Unduh Dokumen Word (.docx)</button>
         <button type="button" class="btn-ghost" onclick="window.print()">Cetak / PDF</button>
         <button type="button" class="btn-ghost" id="btnEditVars">Ubah Variabel</button>
       </div>
     </div>
+    <div id="socialCard" class="panel hidden"></div>
     <div id="previewCards"></div>
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261205b"></script>
-<script src="./exporters.js?v=20261205b"></script>
+<script src="./analyzer.js?v=20261205c"></script>
+<script src="./exporters.js?v=20261205c"></script>
 <script>
 (function () {
   function escHtml(val) {
@@ -238,8 +240,8 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
-  const { VARIABLE_CATALOG, inspectParticipants, parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
-  const { generateStandaloneHtml, generateDocxBlob, buildEmotionSvg, buildLsmBars, buildBalanceMeter, buildResponsivenessMeter, bindChartTooltips } = window.ChatExporters;
+  const { VARIABLE_CATALOG, inspectParticipants, parseWhatsAppText, analyzeSelected, buildSocialSummary } = window.ChatAnalyzerWeb;
+  const { generateStandaloneHtml, generateDocxBlob, generateShareCardPngBlob, buildEmotionSvg, buildLsmBars, buildBalanceMeter, buildResponsivenessMeter, bindChartTooltips } = window.ChatExporters;
 
   const step1 = document.getElementById("step1Panel");
   const step2 = document.getElementById("step2Panel");
@@ -259,8 +261,10 @@
   let showCitations = false;
   let lastSummary = null;
   let lastResults = null;
+  let lastSocial = null;
   let loadedRawText = "";
   let loadedFileName = "";
+  const socialCard = document.getElementById("socialCard");
   const dyadVerifyBox = document.getElementById("dyadVerifyBox");
   const dyadNotice = document.getElementById("dyadNotice");
   const senderList = document.getElementById("senderList");
@@ -425,6 +429,30 @@
       total_filtered: parsed.filterStats.totalFiltered
     };
     lastResults = results;
+    lastSocial = buildSocialSummary(lastSummary, results);
+
+    socialCard.classList.remove("hidden");
+    socialCard.innerHTML = `
+      <div style="font-size:0.78rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Julukan Gaya Obrolan</div>
+      <h3 style="margin:0 0 6px;font-size:1.35rem;">${escHtml(lastSocial.archetype)}</h3>
+      <p style="margin:0 0 14px;color:var(--ink2);font-size:0.94rem;">${escHtml(lastSocial.subtitle)}</p>
+      <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;">
+        <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Pertanyaan Seru buat Dibahas Bareng</div>
+        <ul style="margin:0;padding-left:18px;font-size:0.9rem;color:var(--ink2);">
+          ${lastSocial.prompts.map((q) => `<li style="margin-bottom:6px;">${escHtml(q)}</li>`).join("")}
+        </ul>
+        <button type="button" class="btn-ghost no-print" id="btnCopyPrompts" style="margin-top:10px;">Salin Pertanyaan</button>
+      </div>
+    `;
+    const btnCopy = document.getElementById("btnCopyPrompts");
+    if (btnCopy) {
+      btnCopy.onclick = () => {
+        const text = `${lastSocial.archetype}\n\n` + lastSocial.prompts.map((q, idx) => `${idx + 1}. ${q}`).join("\n");
+        if (navigator.clipboard) navigator.clipboard.writeText(text);
+        btnCopy.textContent = "Tersalin!";
+        setTimeout(() => { btnCopy.textContent = "Salin Pertanyaan"; }, 1800);
+      };
+    }
 
     summaryStrip.innerHTML = `
       <div class="stat-tile"><span>Periode</span><strong>${escHtml(lastSummary.period)}</strong></div>
@@ -482,6 +510,11 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  document.getElementById("btnDlPng").onclick = async () => {
+    if (!lastSocial || !lastSummary) return;
+    const blob = await generateShareCardPngBlob(lastSocial);
+    if (blob) triggerDownload(blob, `${lastSummary.stem}_kartu_share.png`);
+  };
   document.getElementById("btnDlHtml").onclick = () => {
     if (!lastSummary || !lastResults) return;
     const html = generateStandaloneHtml(lastSummary, lastResults);

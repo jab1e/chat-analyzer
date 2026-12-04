@@ -396,16 +396,66 @@
       const totalEps = episodes.length;
       const repairRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRepair).length / totalEps * 100).toFixed(1) : null;
       const reboundRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRebound).length / totalEps * 100).toFixed(1) : null;
+
+      // Time-of-day mood windows & repair initiator & tense topic words
+      const repairBySender = {};
+      for (const p of participants) repairBySender[p] = 0;
+      const windows = {
+        "Pagi (05-11)": { warm: 0, tense: 0 },
+        "Siang (11-15)": { warm: 0, tense: 0 },
+        "Sore (15-18)": { warm: 0, tense: 0 },
+        "Malam (18-23)": { warm: 0, tense: 0 },
+        "Larut Malam (23-05)": { warm: 0, tense: 0 }
+      };
+      const stopWords = new Set(["yang","dan","di","ke","dari","ini","itu","aku","kamu","kita","gue","lu","ya","ga","gak","nggak","yg","nya","aja","kok","sih","deh","nih","dong","tapi","kalau","kalo","udah","lagi","sama","buat","untuk","juga","ada","bisa","mau","tau","tahu","apa","kenapa","the","and","you","for","that","with","not","have","are"]);
+      const tenseWordCounts = new Map();
+      for (let idx = 0; idx < textMsgs.length; idx++) {
+        const m = textMsgs[idx];
+        const hr = m.timestamp.getHours();
+        const win = hr >= 5 && hr < 11 ? "Pagi (05-11)" : hr >= 11 && hr < 15 ? "Siang (11-15)" : hr >= 15 && hr < 18 ? "Sore (15-18)" : hr >= 18 && hr < 23 ? "Malam (18-23)" : "Larut Malam (23-05)";
+        if (sentiments[idx] === 1) windows[win].warm++;
+        if (sentiments[idx] === -1) {
+          windows[win].tense++;
+          const toks = m.content.toLowerCase().match(/[a-z]{4,}/g) || [];
+          for (const t of toks) {
+            if (!stopWords.has(t)) tenseWordCounts.set(t, (tenseWordCounts.get(t) || 0) + 1);
+          }
+        }
+        if (sentiments[idx] >= 0 && REPAIR_RE.test(m.content)) {
+          repairBySender[m.sender] = (repairBySender[m.sender] || 0) + 1;
+        }
+      }
+      const peakWarmEntry = Object.entries(windows).sort((a, b) => b[1].warm - a[1].warm)[0];
+      const peakTenseEntry = Object.entries(windows).sort((a, b) => b[1].tense - a[1].tense)[0];
+      const peakWarmWindow = peakWarmEntry && peakWarmEntry[1].warm > 0 ? peakWarmEntry[0] : null;
+      const peakTenseWindow = peakTenseEntry && peakTenseEntry[1].tense > 0 ? peakTenseEntry[0] : null;
+      const topTenseWords = Array.from(tenseWordCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w]) => w);
+      const sortedRep = Object.entries(repairBySender).sort((a, b) => b[1] - a[1]);
+      const topApologizer = sortedRep.length >= 2 && sortedRep[0][1] > sortedRep[1][1] ? sortedRep[0][0] : null;
+
       const tone = (neg === 0 || ratio >= 5) ? "good" : ratio >= 2 ? "warm" : "caution";
+      let extraStory = "";
+      if (peakWarmWindow && peakTenseWindow) {
+        extraStory += ` Obrolan kalian paling sering adem di waktu ${peakWarmWindow}, sementara momen tegang paling sering muncul di jam ${peakTenseWindow}.`;
+      } else if (peakWarmWindow) {
+        extraStory += ` Suasana paling hangat sering muncul di waktu ${peakWarmWindow}.`;
+      }
+      if (topApologizer) {
+        extraStory += ` Soal nurunin gengsi buat minta maaf duluan, ${topApologizer} tercatat lebih sering memulai duluan (${repairBySender[topApologizer]}x).`;
+      }
+      if (topTenseWords.length >= 2) {
+        extraStory += ` Kata yang sering ikut muncul pas lagi kesel antara lain: ${topTenseWords.join(", ")}.`;
+      }
+
       const insightText = neg === 0 && pos > 0
-        ? `Suasana obrolan kalian adem banget. Tercatat ada ${pos} pesan bernada hangat tanpa penanda ketegangan yang muncul. Kalian kelihatan nyaman menikmati obrolan ringan sehari-hari tanpa banyak gesekan.`
+        ? `Suasana obrolan kalian adem banget. Tercatat ada ${pos} pesan bernada hangat tanpa penanda ketegangan yang muncul. Kalian kelihatan nyaman menikmati obrolan ringan sehari-hari tanpa banyak gesekan.${extraStory}`
         : `Di obrolan kalian, setiap 1 momen tegang diimbangi sekitar ${ratio} momen hangat (${pos} positif vs ${neg} negatif). ` +
           (totalEps > 0
             ? `Dari ${totalEps} momen pas suasana lagi agak panas, ${repairRate}% di antaranya langsung disusul upaya buat baikan, entah itu ada yang nurunin gengsi duluan buat minta maaf atau mencairkan suasana. Ini tanda bagus kalau kalian nggak betah lama-lama diem-dieman.`
-            : `Serunya, nggak ada rangkaian konflik panjang yang kebaca di sini. Kalau pun ada kesel sesekali, biasanya cepet lewat.`);
+            : `Serunya, nggak ada rangkaian konflik panjang yang kebaca di sini. Kalau pun ada kesel sesekali, biasanya cepet lewat.`) + extraStory;
       byKey.conflict_repair_ratio = wrap(
         "conflict_repair_ratio",
-        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate },
+        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
         `${ratio} : 1`,
         "Rasio Hangat vs Tegang",
         tone,
@@ -730,10 +780,69 @@
     return selectedKeys.filter((k) => byKey[k]).map((k) => byKey[k]);
   }
 
+  function buildSocialSummary(summary, results) {
+    const byKey = Object.fromEntries(results.map((r) => [r.key, r]));
+    const conflict = byKey.conflict_repair_ratio && byKey.conflict_repair_ratio.findings;
+    const lsm = byKey.linguistic_style_matching && byKey.linguistic_style_matching.findings;
+    const resp = byKey.responsiveness_closeness && byKey.responsiveness_closeness.findings;
+    const rt = byKey.response_time;
+
+    let archetype = "Duo Cerita Sehari-hari";
+    let subtitle = "Punya ritme obrolan khas yang terus tumbuh bareng waktu.";
+    if (conflict && conflict.positive_negative_ratio >= 5 && lsm && lsm.overall_lsm >= 0.85) {
+      archetype = "Duo Sefrekuensi & Adem";
+      subtitle = "Gaya ngetiknya nyambung banget dan tabungan momen hangatnya jauh lebih banyak daripada tegangnya.";
+    } else if (conflict && conflict.repair_attempt_rate_pct !== null && conflict.repair_attempt_rate_pct >= 70) {
+      archetype = "Jago Cooling Down & Baikan";
+      subtitle = "Boleh sesekali beda pendapat, tapi selalu ada yang cepet nurunin gengsi buat baikan.";
+    } else if (resp && resp.overall_responsiveness_pct >= 75) {
+      archetype = "Selalu Hadir Pas Dibutuhin";
+      subtitle = "Paling peka nangkep cerita dan keluhan kecil pasangan tanpa cuma lewat basa-basi.";
+    } else if (lsm && lsm.overall_lsm >= 0.8) {
+      archetype = "Satu Frekuensi Tanpa Sadar";
+      subtitle = "Ritme kata-kata kecil kalian mirip banget, tanda dua orang yang beneran nyimak.";
+    }
+
+    const highlights = [];
+    if (conflict) highlights.push({ label: "Rasio Hangat vs Tegang", value: `${conflict.positive_negative_ratio} : 1` });
+    if (lsm && lsm.available) highlights.push({ label: "Sefrekuensi (LSM)", value: `${Math.round(lsm.overall_lsm * 100)}%` });
+    if (resp) highlights.push({ label: "Responsif ke Cerita", value: `${resp.overall_responsiveness_pct}%` });
+    if (rt) highlights.push({ label: rt.headline_label, value: rt.headline_metric });
+    if (highlights.length < 2) {
+      highlights.push({ label: "Total Pesan", value: String(summary.total_messages || 0) });
+      highlights.push({ label: "Periode", value: summary.period || "-" });
+    }
+
+    const prompts = [];
+    if (conflict && conflict.peak_tense_window) {
+      prompts.push(`Menurut data chat, momen tegang paling sering muncul di jam ${conflict.peak_tense_window}. Bener nggak sih biasanya pas lagi capek di jam segitu?`);
+    }
+    if (conflict && conflict.repair_by_sender) {
+      const topRep = Object.entries(conflict.repair_by_sender).sort((a, b) => b[1] - a[1])[0];
+      if (topRep && topRep[1] > 0) {
+        prompts.push("Kalau lagi beda pendapat, biasanya siapa yang paling cepet nurunin gengsi buat ngajak baikan duluan?");
+      }
+    }
+    if (lsm && lsm.available) {
+      prompts.push(`Skor sefrekuensi gaya bahasa kalian ${Math.round(lsm.overall_lsm * 100)}%. Kata atau kebiasaan ngetik apa yang paling sering ketularan dari pasanganmu?`);
+    }
+    prompts.push("Dari semua fase chat kalian, bulan atau momen mana yang paling bikin kangen kalau diinget lagi?");
+
+    return {
+      archetype,
+      subtitle,
+      period: summary.period || "",
+      totalMessages: summary.total_messages || 0,
+      highlights: highlights.slice(0, 4),
+      prompts: prompts.slice(0, 4)
+    };
+  }
+
   global.ChatAnalyzerWeb = {
     VARIABLE_CATALOG,
     inspectParticipants,
     parseWhatsAppText,
-    analyzeSelected
+    analyzeSelected,
+    buildSocialSummary
   };
 })(window);

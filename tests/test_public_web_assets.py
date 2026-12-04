@@ -28,6 +28,8 @@ def test_public_web_assets_exist_and_zero_cdn():
     assert "catmullRomToBezierPath" in exporters_js
     assert "buildBalanceMeter" in exporters_js
     assert "bindChartTooltips" in exporters_js
+    assert "buildSocialSummary" in analyzer_js
+    assert "generateShareCardPngBlob" in exporters_js
     assert "generateStandaloneHtml" in exporters_js
     assert "generateDocxBlob" in exporters_js
 

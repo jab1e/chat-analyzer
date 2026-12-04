@@ -391,9 +391,98 @@
     ]);
   }
 
+  function generateShareCardPngBlob(socialSummary) {
+    return new Promise((resolve) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1080;
+      canvas.height = 1350;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#FAF9F6";
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      // Outer subtle border
+      ctx.strokeStyle = "rgba(28,25,23,0.12)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(48, 48, 984, 1254);
+
+      // Eyebrow
+      ctx.fillStyle = "#B45309";
+      ctx.font = "700 24px system-ui, -apple-system, sans-serif";
+      ctx.fillText("POTRET DINAMIKA CHAT", 96, 130);
+
+      // Archetype title (wrapped)
+      ctx.fillStyle = "#1C1917";
+      ctx.font = "800 58px system-ui, -apple-system, sans-serif";
+      const words = String(socialSummary.archetype || "").split(" ");
+      let line = "";
+      let y = 215;
+      for (const w of words) {
+        const test = line ? `${line} ${w}` : w;
+        if (ctx.measureText(test).width > 880) {
+          ctx.fillText(line, 96, y);
+          line = w;
+          y += 72;
+        } else {
+          line = test;
+        }
+      }
+      if (line) { ctx.fillText(line, 96, y); y += 54; }
+
+      // Subtitle
+      ctx.fillStyle = "#57534E";
+      ctx.font = "400 30px system-ui, -apple-system, sans-serif";
+      const subWords = String(socialSummary.subtitle || "").split(" ");
+      line = "";
+      y += 14;
+      for (const w of subWords) {
+        const test = line ? `${line} ${w}` : w;
+        if (ctx.measureText(test).width > 880) {
+          ctx.fillText(line, 96, y);
+          line = w;
+          y += 42;
+        } else {
+          line = test;
+        }
+      }
+      if (line) { ctx.fillText(line, 96, y); y += 64; }
+
+      // Highlight boxes (2x2)
+      const items = socialSummary.highlights || [];
+      items.slice(0, 4).forEach((item, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const bx = 96 + col * 452;
+        const by = y + row * 220;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(bx, by, 424, 190);
+        ctx.strokeStyle = "rgba(28,25,23,0.1)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, 424, 190);
+
+        ctx.fillStyle = "#78716C";
+        ctx.font = "600 24px system-ui, -apple-system, sans-serif";
+        ctx.fillText(String(item.label || "").slice(0, 26), bx + 28, by + 56);
+
+        ctx.fillStyle = "#B45309";
+        ctx.font = "800 54px system-ui, -apple-system, sans-serif";
+        ctx.fillText(String(item.value || ""), bx + 28, by + 132);
+      });
+
+      // Privacy-safe footer
+      ctx.fillStyle = "#78716C";
+      ctx.font = "500 24px system-ui, -apple-system, sans-serif";
+      ctx.fillText(`Periode: ${socialSummary.period}  ·  ${socialSummary.totalMessages} pesan dianalisis`, 96, 1210);
+      ctx.fillText("100% lokal tanpa nama & isi chat · jab1e.github.io/chat-analyzer", 96, 1254);
+
+      canvas.toBlob((blob) => resolve(blob), "image/png");
+    });
+  }
+
   global.ChatExporters = {
     generateStandaloneHtml,
     generateDocxBlob,
+    generateShareCardPngBlob,
     buildEmotionSvg,
     buildLsmBars,
     buildBalanceMeter,
