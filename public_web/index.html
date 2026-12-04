@@ -211,8 +211,8 @@
   </section>
 </div>
 
-<script src="./analyzer.js"></script>
-<script src="./exporters.js"></script>
+<script src="./analyzer.js?v=20261204"></script>
+<script src="./exporters.js?v=20261204"></script>
 <script>
 (function () {
   const { VARIABLE_CATALOG, inspectParticipants, parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
@@ -337,6 +337,8 @@
         const info = inspectParticipants(loadedRawText);
         if (!info.participants.length) {
           dyadVerifyBox.classList.add("hidden");
+          err2.textContent = "Format header chat WhatsApp tidak terbaca di file ini. Pastikan file berformat export .txt WhatsApp.";
+          err2.classList.remove("hidden");
           return;
         }
         dyadVerifyBox.classList.remove("hidden");

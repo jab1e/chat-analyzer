@@ -158,11 +158,13 @@
   ];
 
   function extractRawRecords(rawText) {
-    const cleaned = String(rawText || "").replace(/[\u200b-\u200f\ufeff]/g, "");
+    const cleaned = String(rawText || "")
+      .replace(/[\u200b-\u200f\ufeff\u202a-\u202e\u2066-\u2069]/g, "")
+      .replace(/[\u00a0\u202f\u2000-\u200a\u205f\u3000]/g, " ");
     const lines = cleaned.split(/\r?\n/);
 
-    const headerBracket = /^\[(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),\s+(\d{1,2})[:.](\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?\]\s+([^:]+):\s*(.*)$/i;
-    const headerDash = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:\s*(AM|PM))?\s+-\s+([^:]+):\s*(.*)$/i;
+    const headerBracket = /^\[(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*(AM|PM))?\]\s+([^:]+):\s*(.*)$/i;
+    const headerDash = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*(AM|PM))?\s+-\s+([^:]+):\s*(.*)$/i;
 
     const rawRecords = [];
     let firstGt12 = false;
@@ -175,14 +177,13 @@
         const p2 = parseInt(m[2], 10);
         if (p1 > 12) firstGt12 = true;
         if (p2 > 12) secondGt12 = true;
-        const hasSec = m.length === 10;
         const yearRaw = parseInt(m[3], 10);
         const year = yearRaw < 100 ? 2000 + yearRaw : yearRaw;
         let hour = parseInt(m[4], 10);
         const minute = parseInt(m[5], 10);
-        const ampm = (hasSec ? m[7] : m[6]) || "";
-        const sender = (hasSec ? m[8] : m[7]).trim();
-        const content = hasSec ? m[9] : m[8];
+        const ampm = m[7] || "";
+        const sender = m[8].trim();
+        const content = m[9];
         if (ampm.toUpperCase() === "PM" && hour < 12) hour += 12;
         if (ampm.toUpperCase() === "AM" && hour === 12) hour = 0;
 

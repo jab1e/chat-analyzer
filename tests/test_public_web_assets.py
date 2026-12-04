@@ -14,8 +14,8 @@ def test_public_web_assets_exist_and_zero_cdn():
     exporters_js = (PUBLIC_DIR / "exporters.js").read_text(encoding="utf-8")
 
     assert "<!DOCTYPE html>" in index_html
-    assert '<script src="./analyzer.js"></script>' in index_html
-    assert '<script src="./exporters.js"></script>' in index_html
+    assert "./analyzer.js" in index_html
+    assert "./exporters.js" in index_html
     assert '<script src="http' not in index_html
     assert '<link href="http' not in index_html
 
