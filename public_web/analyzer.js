@@ -130,6 +130,8 @@
   const POS_EMOJI_RE = /(?:\u2764\ufe0f?|😊|😍|🥰|😘)/g;
   const NEG_EMOJI_RE = /(?:😭|😢|😡|😤|💔|😞|😔)/g;
   const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont"]);
+  const EXTERNAL_STRESSOR_RE = /(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error)(?!\w)/i;
+  const RELATIONAL_YOU_RE = /(?<!\w)(?:kamu|kau|lu|lo|kmu|you|kita|kalian)(?!\w)/i;
   const REPAIR_RE = /(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)/i;
   const DISCLOSURE_RE = /(?<!\w)(?:aku\s+(?:merasa|rasa|lagi|sedih|senang|capek|takut|khawatir|kangen|bingung|stress)|hari\s+ini\s+aku|cerita\s+dong|jujur\s+aku|i\s+feel|i'?m\s+(?:sad|happy|tired|worried|stressed)|miss\s+you|kangen\s+kamu)(?!\w)/i;
   const LOW_EFFORT_RE = /^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$/i;
@@ -347,12 +349,22 @@
     }
 
     if (selectedKeys.includes("conflict_repair_ratio")) {
-      let pos = 0, neg = 0, neu = 0;
+      let pos = 0, neg = 0, neu = 0, externalStress = 0;
       const sentiments = [];
       for (const m of textMsgs) {
         const s = countLexicalSentiment(m.content);
         if (s.pos > s.neg) { pos++; sentiments.push(1); }
-        else if (s.neg > s.pos) { neg++; sentiments.push(-1); }
+        else if (s.neg > s.pos) {
+          const isExternalCurhat = EXTERNAL_STRESSOR_RE.test(m.content) && !RELATIONAL_YOU_RE.test(m.content);
+          if (isExternalCurhat) {
+            externalStress++;
+            neu++;
+            sentiments.push(0);
+          } else {
+            neg++;
+            sentiments.push(-1);
+          }
+        }
         else { neu++; sentiments.push(0); }
       }
       const ratio = neg > 0 ? +(pos / neg).toFixed(2) : (pos > 0 ? pos : 0);
@@ -446,6 +458,9 @@
       if (topTenseWords.length >= 2) {
         extraStory += ` Kata yang sering ikut muncul pas lagi kesel antara lain: ${topTenseWords.join(", ")}.`;
       }
+      if (externalStress > 0) {
+        extraStory += ` Selain itu, ada ${externalStress} pesan bernada lelah yang kelihatannya lagi curhat soal kerjaan, macet, atau kesibukan luar, jadi nggak ikut dihitung sebagai ketegangan di antara kalian.`;
+      }
 
       const insightText = neg === 0 && pos > 0
         ? `Suasana obrolan kalian adem banget. Tercatat ada ${pos} pesan bernada hangat tanpa penanda ketegangan yang muncul. Kalian kelihatan nyaman menikmati obrolan ringan sehari-hari tanpa banyak gesekan.${extraStory}`
@@ -455,7 +470,7 @@
             : `Serunya, nggak ada rangkaian konflik panjang yang kebaca di sini. Kalau pun ada kesel sesekali, biasanya cepet lewat.`) + extraStory;
       byKey.conflict_repair_ratio = wrap(
         "conflict_repair_ratio",
-        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
+        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, external_stress_messages: externalStress, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
         `${ratio} : 1`,
         "Rasio Hangat vs Tegang",
         tone,

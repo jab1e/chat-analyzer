@@ -228,8 +228,8 @@
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261205c"></script>
-<script src="./exporters.js?v=20261205c"></script>
+<script src="./analyzer.js?v=20261205d"></script>
+<script src="./exporters.js?v=20261205d"></script>
 <script>
 (function () {
   function escHtml(val) {
@@ -357,41 +357,46 @@
     if (fileEl.files && fileEl.files[0]) {
       const f = fileEl.files[0];
       loadedFileName = f.name;
-      fileStatus.textContent = `File siap: ${f.name} (${Math.round(f.size / 1024)} KB)`;
+      fileStatus.textContent = `Sedang membaca chat: ${f.name} (${Math.round(f.size / 1024)} KB)...`;
+      dyadVerifyBox.classList.add("hidden");
       const reader = new FileReader();
       reader.onload = () => {
         loadedRawText = reader.result || "";
-        const info = inspectParticipants(loadedRawText);
-        if (!info.participants.length) {
-          dyadVerifyBox.classList.add("hidden");
-          err2.textContent = "Format header chat WhatsApp tidak terbaca di file ini. Pastikan file berformat export .txt WhatsApp.";
-          err2.classList.remove("hidden");
-          return;
-        }
-        dyadVerifyBox.classList.remove("hidden");
-        const extraSenders = Math.max(0, info.participants.length - 2);
-        if (extraSenders > 0 || info.backdatedCount > 0) {
-          dyadNotice.textContent = `Terdeteksi ${info.participants.length} nama pengirim` +
-            (info.backdatedCount > 0 ? ` dan ${info.backdatedCount} baris bertanggal mundur (kemungkinan copy-paste chat lain)` : "") +
-            `. Hanya 2 peserta tercentang di bawah yang akan dihitung.`;
-          dyadNotice.style.color = "var(--accent)";
-        } else {
-          dyadNotice.textContent = "Terdeteksi tepat 2 peserta. Pastikan keduanya memang kalian berdua.";
-          dyadNotice.style.color = "var(--ink2)";
-        }
-        senderList.innerHTML = "";
-        info.participants.forEach((p) => {
-          const lbl = document.createElement("label");
-          lbl.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:0.9rem;";
-          lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${escHtml(p.name)}" ${p.isTopTwo ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--accent);" /> <strong>${escHtml(p.name)}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${escHtml(p.count)} pesan</span>`;
-          senderList.appendChild(lbl);
-        });
+        setTimeout(() => {
+          fileStatus.textContent = `File siap: ${f.name} (${Math.round(f.size / 1024)} KB)`;
+          const info = inspectParticipants(loadedRawText);
+          if (!info.participants.length) {
+            dyadVerifyBox.classList.add("hidden");
+            err2.textContent = "Format header chat WhatsApp tidak terbaca di file ini. Pastikan file berformat export .txt WhatsApp.";
+            err2.classList.remove("hidden");
+            return;
+          }
+          dyadVerifyBox.classList.remove("hidden");
+          const extraSenders = Math.max(0, info.participants.length - 2);
+          if (extraSenders > 0 || info.backdatedCount > 0) {
+            dyadNotice.textContent = `Terdeteksi ${info.participants.length} nama pengirim` +
+              (info.backdatedCount > 0 ? ` dan ${info.backdatedCount} baris bertanggal mundur (kemungkinan copy-paste chat lain)` : "") +
+              `. Hanya 2 peserta tercentang di bawah yang akan dihitung.`;
+            dyadNotice.style.color = "var(--accent)";
+          } else {
+            dyadNotice.textContent = "Terdeteksi tepat 2 peserta. Pastikan keduanya memang kalian berdua.";
+            dyadNotice.style.color = "var(--ink2)";
+          }
+          senderList.innerHTML = "";
+          info.participants.forEach((p) => {
+            const lbl = document.createElement("label");
+            lbl.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:0.9rem;";
+            lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${escHtml(p.name)}" ${p.isTopTwo ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--accent);" /> <strong>${escHtml(p.name)}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${escHtml(p.count)} pesan</span>`;
+            senderList.appendChild(lbl);
+          });
+        }, 20);
       };
       reader.readAsText(f, "utf-8");
     }
   };
 
-  document.getElementById("btnProcess").onclick = () => {
+  const btnProcess = document.getElementById("btnProcess");
+  btnProcess.onclick = () => {
     err2.classList.add("hidden");
     const selected = Array.from(document.querySelectorAll(".var-cb:checked")).map((cb) => cb.value);
     if (!loadedRawText) {
@@ -406,97 +411,121 @@
       return;
     }
 
-    const anonymize = document.getElementById("anonymizeToggle").checked;
-    const dropBackdatedBlocks = document.getElementById("dropBackdatedToggle").checked;
-    const parsed = parseWhatsAppText(loadedRawText, anonymize, {
-      allowedParticipants: chosenSenders,
-      dropBackdatedBlocks
-    });
-    if (!parsed.messages.length) {
-      err2.textContent = "Tidak ada pesan tersisa setelah penyaringan. Periksa pilihan peserta atau format file.";
-      err2.classList.remove("hidden");
-      return;
-    }
-    const results = analyzeSelected(parsed, selected);
-    const start = parsed.messages[0].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
-    const end = parsed.messages[parsed.messages.length - 1].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
-    lastSummary = {
-      filename: anonymize ? "[Nama Disamarkan]" : loadedFileName,
-      stem: loadedFileName.replace(/\.txt$/i, "") || "chat_analysis",
-      period: `${start} – ${end}`,
-      total_messages: parsed.messages.length,
-      participants: parsed.participants,
-      total_filtered: parsed.filterStats.totalFiltered
-    };
-    lastResults = results;
-    lastSocial = buildSocialSummary(lastSummary, results);
+    btnProcess.disabled = true;
+    btnProcess.textContent = "Sedang merangkai analisis...";
+    setTimeout(() => {
+      try {
+        const anonymize = document.getElementById("anonymizeToggle").checked;
+        const dropBackdatedBlocks = document.getElementById("dropBackdatedToggle").checked;
+        const parsed = parseWhatsAppText(loadedRawText, anonymize, {
+          allowedParticipants: chosenSenders,
+          dropBackdatedBlocks
+        });
+        if (!parsed.messages.length) {
+          err2.textContent = "Tidak ada pesan tersisa setelah penyaringan. Periksa pilihan peserta atau format file.";
+          err2.classList.remove("hidden");
+          return;
+        }
+        const results = analyzeSelected(parsed, selected);
+        const start = parsed.messages[0].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+        const end = parsed.messages[parsed.messages.length - 1].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+        lastSummary = {
+          filename: anonymize ? "[Nama Disamarkan]" : loadedFileName,
+          stem: loadedFileName.replace(/\.txt$/i, "") || "chat_analysis",
+          period: `${start} – ${end}`,
+          total_messages: parsed.messages.length,
+          participants: parsed.participants,
+          total_filtered: parsed.filterStats.totalFiltered
+        };
+        lastResults = results;
+        lastSocial = buildSocialSummary(lastSummary, results);
 
-    socialCard.classList.remove("hidden");
-    socialCard.innerHTML = `
-      <div style="font-size:0.78rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Julukan Gaya Obrolan</div>
-      <h3 style="margin:0 0 6px;font-size:1.35rem;">${escHtml(lastSocial.archetype)}</h3>
-      <p style="margin:0 0 14px;color:var(--ink2);font-size:0.94rem;">${escHtml(lastSocial.subtitle)}</p>
-      <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;">
-        <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Pertanyaan Seru buat Dibahas Bareng</div>
-        <ul style="margin:0;padding-left:18px;font-size:0.9rem;color:var(--ink2);">
-          ${lastSocial.prompts.map((q) => `<li style="margin-bottom:6px;">${escHtml(q)}</li>`).join("")}
-        </ul>
-        <button type="button" class="btn-ghost no-print" id="btnCopyPrompts" style="margin-top:10px;">Salin Pertanyaan</button>
-      </div>
-    `;
-    const btnCopy = document.getElementById("btnCopyPrompts");
-    if (btnCopy) {
-      btnCopy.onclick = () => {
-        const text = `${lastSocial.archetype}\n\n` + lastSocial.prompts.map((q, idx) => `${idx + 1}. ${q}`).join("\n");
-        if (navigator.clipboard) navigator.clipboard.writeText(text);
-        btnCopy.textContent = "Tersalin!";
-        setTimeout(() => { btnCopy.textContent = "Salin Pertanyaan"; }, 1800);
-      };
-    }
+        socialCard.classList.remove("hidden");
+        socialCard.innerHTML = `
+          <div style="font-size:0.78rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Julukan Gaya Obrolan</div>
+          <h3 style="margin:0 0 6px;font-size:1.35rem;">${escHtml(lastSocial.archetype)}</h3>
+          <p style="margin:0 0 14px;color:var(--ink2);font-size:0.94rem;">${escHtml(lastSocial.subtitle)}</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start;">
+            <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;">
+              <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Pertanyaan Seru buat Dibahas Bareng</div>
+              <ul style="margin:0;padding-left:18px;font-size:0.9rem;color:var(--ink2);">
+                ${lastSocial.prompts.map((q) => `<li style="margin-bottom:6px;">${escHtml(q)}</li>`).join("")}
+              </ul>
+              <button type="button" class="btn-ghost no-print" id="btnCopyPrompts" style="margin-top:10px;">Salin Pertanyaan</button>
+            </div>
+            <div style="text-align:center;">
+              <img id="shareCardPreview" alt="Preview Kartu Shareable" style="width:100%;max-width:260px;border-radius:12px;border:1px solid var(--line);display:none;margin:0 auto 10px;" />
+              <div id="shareCardLoading" style="font-size:0.82rem;color:var(--muted);">Menyiapkan preview kartu...</div>
+            </div>
+          </div>
+        `;
+        generateShareCardPngBlob(lastSocial).then((blob) => {
+          const img = document.getElementById("shareCardPreview");
+          const msg = document.getElementById("shareCardLoading");
+          if (blob && img) {
+            img.src = URL.createObjectURL(blob);
+            img.style.display = "block";
+            if (msg) msg.style.display = "none";
+          }
+        });
+        const btnCopy = document.getElementById("btnCopyPrompts");
+        if (btnCopy) {
+          btnCopy.onclick = () => {
+            const text = `${lastSocial.archetype}\n\n` + lastSocial.prompts.map((q, idx) => `${idx + 1}. ${q}`).join("\n");
+            if (navigator.clipboard) navigator.clipboard.writeText(text);
+            btnCopy.textContent = "Tersalin!";
+            setTimeout(() => { btnCopy.textContent = "Salin Pertanyaan"; }, 1800);
+          };
+        }
 
-    summaryStrip.innerHTML = `
-      <div class="stat-tile"><span>Periode</span><strong>${escHtml(lastSummary.period)}</strong></div>
-      <div class="stat-tile"><span>Total Pesan</span><strong>${escHtml(lastSummary.total_messages)}</strong></div>
-      <div class="stat-tile"><span>Peserta</span><strong>${escHtml(lastSummary.participants.join(", "))}</strong></div>
-      <div class="stat-tile"><span>Variabel</span><strong>${escHtml(results.length)}</strong></div>
-      ${lastSummary.total_filtered ? `<div class="stat-tile"><span>Disaring (Pihak Ke-3/Copy)</span><strong>${escHtml(lastSummary.total_filtered)}</strong></div>` : ""}
-    `;
-    previewCards.innerHTML = "";
-    results.forEach((r) => {
-      const card = document.createElement("article");
-      card.className = "result-card";
-      let chartHtml = "";
-      if (r.key === "emotion_timeline") chartHtml = `<div class="chart-wrap">${buildEmotionSvg(r)}</div>`;
-      if (r.key === "linguistic_style_matching") chartHtml = `<div class="chart-wrap">${buildLsmBars(r)}</div>`;
-      if (r.key === "conflict_repair_ratio") chartHtml = `<div class="chart-wrap">${buildBalanceMeter(r)}</div>`;
-      if (r.key === "responsiveness_closeness") chartHtml = `<div class="chart-wrap">${buildResponsivenessMeter(r)}</div>`;
-      const warnHtml = r.low_sample_warning ? `<div style="font-size:0.82rem;color:#92400E;background:#FEF3C7;padding:8px 10px;border-radius:8px;margin-bottom:10px;">${escHtml(r.low_sample_warning)}</div>` : "";
-      const limHtml = (r.limitations && r.limitations.length) ? `<ul style="margin:6px 0 0 18px;padding:0;">${r.limitations.map((l) => `<li>${escHtml(l)}</li>`).join("")}</ul>` : "";
-      card.innerHTML = `
-        <div class="result-top">
-          <div>
-            <h3>${escHtml(r.name)}</h3>
-            <p class="result-sub">${escHtml(r.description)}</p>
-          </div>
-          <div class="metric-box ${r.tone === "good" ? "good" : ""}">
-            <strong>${escHtml(r.headline_metric || "")}</strong>
-            <span>${escHtml(r.headline_label || "")}</span>
-          </div>
-        </div>
-        ${warnHtml}
-        <p class="result-insight">${escHtml(r.insight)}</p>
-        ${chartHtml}
-        <div class="result-tip"><strong>Bahan Refleksi:</strong> ${escHtml(r.recommendation)}</div>
-        <details class="cite-details">
-          <summary>Dasar Ilmiah &amp; Batasan</summary>
-          <p style="margin:6px 0 0;">${escHtml(r.citation)} · DOI: ${escHtml(r.doi)}</p>
-          ${limHtml}
-        </details>
-      `;
-      previewCards.appendChild(card);
-    });
-    bindChartTooltips(previewCards);
-    goToStep(3);
+        summaryStrip.innerHTML = `
+          <div class="stat-tile"><span>Periode</span><strong>${escHtml(lastSummary.period)}</strong></div>
+          <div class="stat-tile"><span>Total Pesan</span><strong>${escHtml(lastSummary.total_messages)}</strong></div>
+          <div class="stat-tile"><span>Peserta</span><strong>${escHtml(lastSummary.participants.join(", "))}</strong></div>
+          <div class="stat-tile"><span>Variabel</span><strong>${escHtml(results.length)}</strong></div>
+          ${lastSummary.total_filtered ? `<div class="stat-tile"><span>Disaring (Pihak Ke-3/Copy)</span><strong>${escHtml(lastSummary.total_filtered)}</strong></div>` : ""}
+        `;
+        previewCards.innerHTML = "";
+        results.forEach((r) => {
+          const card = document.createElement("article");
+          card.className = "result-card";
+          let chartHtml = "";
+          if (r.key === "emotion_timeline") chartHtml = `<div class="chart-wrap">${buildEmotionSvg(r)}</div>`;
+          if (r.key === "linguistic_style_matching") chartHtml = `<div class="chart-wrap">${buildLsmBars(r)}</div>`;
+          if (r.key === "conflict_repair_ratio") chartHtml = `<div class="chart-wrap">${buildBalanceMeter(r)}</div>`;
+          if (r.key === "responsiveness_closeness") chartHtml = `<div class="chart-wrap">${buildResponsivenessMeter(r)}</div>`;
+          const warnHtml = r.low_sample_warning ? `<div style="font-size:0.82rem;color:#92400E;background:#FEF3C7;padding:8px 10px;border-radius:8px;margin-bottom:10px;">${escHtml(r.low_sample_warning)}</div>` : "";
+          const limHtml = (r.limitations && r.limitations.length) ? `<ul style="margin:6px 0 0 18px;padding:0;">${r.limitations.map((l) => `<li>${escHtml(l)}</li>`).join("")}</ul>` : "";
+          card.innerHTML = `
+            <div class="result-top">
+              <div>
+                <h3>${escHtml(r.name)}</h3>
+                <p class="result-sub">${escHtml(r.description)}</p>
+              </div>
+              <div class="metric-box ${r.tone === "good" ? "good" : ""}">
+                <strong>${escHtml(r.headline_metric || "")}</strong>
+                <span>${escHtml(r.headline_label || "")}</span>
+              </div>
+            </div>
+            ${warnHtml}
+            <p class="result-insight">${escHtml(r.insight)}</p>
+            ${chartHtml}
+            <div class="result-tip"><strong>Bahan Refleksi:</strong> ${escHtml(r.recommendation)}</div>
+            <details class="cite-details">
+              <summary>Dasar Ilmiah &amp; Batasan</summary>
+              <p style="margin:6px 0 0;">${escHtml(r.citation)} · DOI: ${escHtml(r.doi)}</p>
+              ${limHtml}
+            </details>
+          `;
+          previewCards.appendChild(card);
+        });
+        bindChartTooltips(previewCards);
+        goToStep(3);
+      } finally {
+        btnProcess.disabled = false;
+        btnProcess.textContent = "Proses Analisis";
+      }
+    }, 20);
   };
 
   function triggerDownload(blob, filename) {

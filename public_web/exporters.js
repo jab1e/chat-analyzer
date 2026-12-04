@@ -391,6 +391,16 @@
     ]);
   }
 
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
   function generateShareCardPngBlob(socialSummary) {
     return new Promise((resolve) => {
       const canvas = document.createElement("canvas");
@@ -401,28 +411,35 @@
       ctx.fillStyle = "#FAF9F6";
       ctx.fillRect(0, 0, 1080, 1350);
 
-      // Outer subtle border
-      ctx.strokeStyle = "rgba(28,25,23,0.12)";
+      // Rounded editorial card frame + warm top accent strip
+      drawRoundedRect(ctx, 48, 48, 984, 1254, 32);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(28,25,23,0.1)";
       ctx.lineWidth = 3;
-      ctx.strokeRect(48, 48, 984, 1254);
+      ctx.stroke();
+
+      ctx.fillStyle = "#B45309";
+      drawRoundedRect(ctx, 96, 104, 84, 8, 4);
+      ctx.fill();
 
       // Eyebrow
       ctx.fillStyle = "#B45309";
-      ctx.font = "700 24px system-ui, -apple-system, sans-serif";
-      ctx.fillText("POTRET DINAMIKA CHAT", 96, 130);
+      ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+      ctx.fillText("POTRET DINAMIKA CHAT", 96, 156);
 
-      // Archetype title (wrapped)
+      // Archetype title in warm editorial serif
       ctx.fillStyle = "#1C1917";
-      ctx.font = "800 58px system-ui, -apple-system, sans-serif";
+      ctx.font = "700 62px Georgia, 'Times New Roman', serif";
       const words = String(socialSummary.archetype || "").split(" ");
       let line = "";
-      let y = 215;
+      let y = 242;
       for (const w of words) {
         const test = line ? `${line} ${w}` : w;
         if (ctx.measureText(test).width > 880) {
           ctx.fillText(line, 96, y);
           line = w;
-          y += 72;
+          y += 76;
         } else {
           line = test;
         }
@@ -434,46 +451,56 @@
       ctx.font = "400 30px system-ui, -apple-system, sans-serif";
       const subWords = String(socialSummary.subtitle || "").split(" ");
       line = "";
-      y += 14;
+      y += 16;
       for (const w of subWords) {
         const test = line ? `${line} ${w}` : w;
         if (ctx.measureText(test).width > 880) {
           ctx.fillText(line, 96, y);
           line = w;
-          y += 42;
+          y += 44;
         } else {
           line = test;
         }
       }
-      if (line) { ctx.fillText(line, 96, y); y += 64; }
+      if (line) { ctx.fillText(line, 96, y); y += 72; }
 
-      // Highlight boxes (2x2)
+      // Highlight boxes (2x2 rounded cards)
       const items = socialSummary.highlights || [];
       items.slice(0, 4).forEach((item, idx) => {
         const col = idx % 2;
         const row = Math.floor(idx / 2);
         const bx = 96 + col * 452;
-        const by = y + row * 220;
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(bx, by, 424, 190);
-        ctx.strokeStyle = "rgba(28,25,23,0.1)";
+        const by = y + row * 224;
+        drawRoundedRect(ctx, bx, by, 424, 196, 20);
+        ctx.fillStyle = "#FAF9F6";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(28,25,23,0.09)";
         ctx.lineWidth = 2;
-        ctx.strokeRect(bx, by, 424, 190);
+        ctx.stroke();
 
         ctx.fillStyle = "#78716C";
         ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-        ctx.fillText(String(item.label || "").slice(0, 26), bx + 28, by + 56);
+        ctx.fillText(String(item.label || "").slice(0, 26), bx + 28, by + 58);
 
         ctx.fillStyle = "#B45309";
         ctx.font = "800 54px system-ui, -apple-system, sans-serif";
-        ctx.fillText(String(item.value || ""), bx + 28, by + 132);
+        ctx.fillText(String(item.value || ""), bx + 28, by + 136);
       });
 
       // Privacy-safe footer
+      ctx.strokeStyle = "rgba(28,25,23,0.08)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(96, 1154);
+      ctx.lineTo(984, 1154);
+      ctx.stroke();
+
+      ctx.fillStyle = "#57534E";
+      ctx.font = "600 24px system-ui, -apple-system, sans-serif";
+      ctx.fillText(`Periode: ${socialSummary.period}  ·  ${socialSummary.totalMessages} pesan dianalisis`, 96, 1206);
       ctx.fillStyle = "#78716C";
-      ctx.font = "500 24px system-ui, -apple-system, sans-serif";
-      ctx.fillText(`Periode: ${socialSummary.period}  ·  ${socialSummary.totalMessages} pesan dianalisis`, 96, 1210);
-      ctx.fillText("100% lokal tanpa nama & isi chat · jab1e.github.io/chat-analyzer", 96, 1254);
+      ctx.font = "400 22px system-ui, -apple-system, sans-serif";
+      ctx.fillText("100% lokal tanpa nama & isi chat · jab1e.github.io/chat-analyzer", 96, 1248);
 
       canvas.toBlob((blob) => resolve(blob), "image/png");
     });
