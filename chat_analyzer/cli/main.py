@@ -12,7 +12,8 @@ import uuid
 from ..analysis import ChatAnalyzer
 from ..models import AnalysisKey
 from ..parsers import ChatParser
-from ..reporting import DOCX_AVAILABLE, ReportGenerator, markdown_to_docx
+from ..reporting import DOCX_AVAILABLE, HtmlReportGenerator, ReportGenerator, markdown_to_docx
+from ..web import run_web_server
 from ..research import (
     DeepResearcher,
     RESEARCH_STACK_AVAILABLE,
@@ -124,6 +125,9 @@ Contoh penggunaan:
     parser.add_argument('-o', '--output', help='File output atau direktori. Default: <nama_file>_analysis.docx di direktori kerja')
     parser.add_argument('--docx', action='store_true', help='Export laporan ke format DOCX (Word) -- ini adalah DEFAULT')
     parser.add_argument('--md', action='store_true', help='Export laporan ke format Markdown (ganti default DOCX)')
+    parser.add_argument('--web', action='store_true', help='Buka Web UI lokal untuk memilih variabel & menganalisis chat')
+    parser.add_argument('--port', type=int, default=8765, help='Port Web UI lokal (default: 8765)')
+    parser.add_argument('--vars', help='Daftar variabel dipisah koma (mis. conflict_repair_ratio,linguistic_style_matching)')
     parser.add_argument('--lang', choices=['id', 'en'], default='id', help='Bahasa laporan (default: id)')
     parser.add_argument('--json', action='store_true', help='Output JSON sebagai format laporan (alternatif DOCX/Markdown)')
     parser.add_argument('--html', action='store_true', default=False, help='Output laporan HTML (opt-in, tidak otomatis)')
@@ -135,6 +139,10 @@ Contoh penggunaan:
                         help='Tampilkan daftar semua sumber penelitian yang tersedia')
 
     args = parser.parse_args()
+
+    if args.web:
+        run_web_server(port=args.port)
+        sys.exit(0)
 
     if args.list_research:
         if RESEARCH_STACK_AVAILABLE:
@@ -188,7 +196,11 @@ Contoh penggunaan:
             chat_parser.participants,
             all_messages=chat_parser.all_messages,
         )
-        results = analyzer.run_all()
+        if args.vars:
+            selected_keys = [v.strip() for v in args.vars.split(',') if v.strip()]
+            results = analyzer.run_selected(selected_keys)
+        else:
+            results = analyzer.run_all()
         enrich_results_with_research(results)
 
         if args.no_timeline:

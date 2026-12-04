@@ -1050,6 +1050,367 @@ class ChatAnalyzer:
             classification_completed=True,
         )
 
+    def analyze_linguistic_style_matching(self) -> AnalysisResult:
+        """Hitung Linguistic Style Matching (LSM) berbasis kata fungsi (Gonzales et al., 2010; Ireland & Henderson, 2014)."""
+        function_categories: Dict[str, Tuple[str, ...]] = {
+            "personal_pronouns": (
+                "aku", "saya", "gue", "gw", "kamu", "kau", "lu", "lo",
+                "kita", "kami", "mereka", "dia", "i", "me", "my", "you", "your", "we", "our", "they",
+            ),
+            "impersonal_pronouns": (
+                "ini", "itu", "yang", "apa", "siapa", "it", "that", "this", "what", "which",
+            ),
+            "prepositions": (
+                "di", "ke", "dari", "untuk", "buat", "pada", "sama", "dengan", "tentang",
+                "in", "on", "at", "to", "for", "from", "with", "about",
+            ),
+            "conjunctions": (
+                "dan", "atau", "tapi", "tetapi", "karena", "soalnya", "kalau", "kalo",
+                "jadi", "terus", "trus", "and", "or", "but", "because", "so", "if",
+            ),
+            "negations": (
+                "tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan",
+                "belum", "blm", "no", "not", "never", "dont", "don't",
+            ),
+            "quantifiers_adverbs": (
+                "banget", "bgt", "sangat", "sekali", "semua", "banyak", "sedikit",
+                "cuma", "hanya", "lagi", "masih", "sudah", "udah", "very", "really", "too", "all", "some", "just",
+            ),
+        }
+
+        def _compute_lsm_for_msgs(msgs: Sequence[Message]) -> Optional[Dict[str, object]]:
+            by_sender_tokens: Dict[str, List[str]] = defaultdict(list)
+            for m in msgs:
+                if m.message_type != MessageType.TEXT:
+                    continue
+                tokens = re.findall(r"[a-zA-Z0-9']+", m.content.lower())
+                if tokens:
+                    by_sender_tokens[m.sender].extend(tokens)
+            senders = sorted(by_sender_tokens.keys())
+            if len(senders) != 2:
+                return None
+            a, b = senders
+            words_a = max(len(by_sender_tokens[a]), 1)
+            words_b = max(len(by_sender_tokens[b]), 1)
+            cat_scores: Dict[str, float] = {}
+            for cat, vocab in function_categories.items():
+                vocab_set = frozenset(vocab)
+                p_a = sum(1 for t in by_sender_tokens[a] if t in vocab_set) / words_a
+                p_b = sum(1 for t in by_sender_tokens[b] if t in vocab_set) / words_b
+                lsm_c = 1.0 - abs(p_a - p_b) / (p_a + p_b + 0.0001)
+                cat_scores[cat] = round(max(0.0, min(1.0, lsm_c)), 3)
+            overall = round(sum(cat_scores.values()) / len(cat_scores), 3)
+            return {
+                "overall_lsm": overall,
+                "category_scores": cat_scores,
+                "word_counts": {a: len(by_sender_tokens[a]), b: len(by_sender_tokens[b])},
+            }
+
+        overall_data = _compute_lsm_for_msgs(self.messages)
+        if overall_data is None:
+            return AnalysisResult(
+                key=AnalysisKey.LINGUISTIC_STYLE_MATCHING,
+                name="Linguistic Style Matching (Sinkronisasi Gaya Bahasa)",
+                description="Mengukur keselarasan penggunaan kata fungsi antar dua peserta (Gonzales et al., 2010; Ireland & Henderson, 2014).",
+                findings={"available": False, "reason": "requires_exactly_two_active_participants", "participants": self.participants},
+                insight="LSM membutuhkan tepat 2 peserta aktif dengan pesan teks yang cukup untuk dibandingkan.",
+                recommendation="Pastikan file chat berisi percakapan dua orang (dyad) dengan pesan teks yang memadai.",
+            )
+
+        by_month: Dict[str, List[Message]] = defaultdict(list)
+        for m in self.messages:
+            if m.message_type == MessageType.TEXT:
+                by_month[m.timestamp.strftime("%Y-%m")].append(m)
+        monthly_lsm: List[Dict[str, object]] = []
+        for month in sorted(by_month.keys()):
+            if len(by_month[month]) >= MIN_MONTHLY_MESSAGES * 2:
+                m_lsm = _compute_lsm_for_msgs(by_month[month])
+                if m_lsm is not None:
+                    monthly_lsm.append({"month": month, "lsm": m_lsm["overall_lsm"], "messages": len(by_month[month])})
+
+        score = float(overall_data["overall_lsm"])
+        if score >= 0.85:
+            level = "Tinggi (sinkronisasi gaya bahasa kuat)"
+        elif score >= 0.70:
+            level = "Sedang–Cukup Selaras"
+        else:
+            level = "Rendah–Berbeda Gaya"
+
+        findings = {
+            "available": True,
+            "overall_lsm": score,
+            "interpretation_level": level,
+            "category_scores": overall_data["category_scores"],
+            "word_counts": overall_data["word_counts"],
+            "monthly_trend": monthly_lsm,
+            "limitations": [
+                "Kamus kata fungsi mencakup Bahasa Indonesia & Inggris umum, namun singkatan/slang sangat lokal mungkin belum tercakup.",
+                "LSM tinggi mencerminkan keterlibatan sosial (engagement), bukan otomatis persetujuan isi saat konflik.",
+            ],
+        }
+        insight = (
+            f"Skor Linguistic Style Matching (LSM) keseluruhan: **{score:.3f}** ({level}). "
+            f"Kategori paling selaras: **{max(overall_data['category_scores'].items(), key=lambda x: x[1])[0]}**."
+        )
+        recommendation = (
+            "Perhatikan tren LSM antar bulan: penurunan tajam dapat menandakan jarak emosional atau perubahan topik, "
+            "sedangkan LSM tinggi saat berdiskusi menunjukkan kedua pihak saling memperhatikan gaya bicara satu sama lain."
+        )
+        return AnalysisResult(
+            key=AnalysisKey.LINGUISTIC_STYLE_MATCHING,
+            name="Linguistic Style Matching (Sinkronisasi Gaya Bahasa)",
+            description="Mengukur keselarasan penggunaan kata fungsi antar dua peserta (Gonzales et al., 2010; Ireland & Henderson, 2014).",
+            findings=findings,
+            insight=insight,
+            recommendation=recommendation,
+        )
+
+    def analyze_conflict_repair_ratio(self) -> AnalysisResult:
+        """Hitung rasio afek positif:negatif, episode konflik, repair attempts, dan rebound (Gottman & Levenson, 2004; Meunier & Bumberry, 2017)."""
+        repair_re = re.compile(
+            r"(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|"
+            r"sayang|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)",
+            re.IGNORECASE,
+        )
+
+        text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]
+        pos_msgs = 0
+        neg_msgs = 0
+        neutral_msgs = 0
+        per_sender: Dict[str, Dict[str, int]] = defaultdict(lambda: {"positive": 0, "negative": 0, "neutral": 0, "repair_attempts": 0})
+        sentiments: List[int] = []  # +1 pos, -1 neg, 0 neutral
+
+        for m in text_msgs:
+            p, n = _extract_lexical_signals(m.content)
+            if p > n:
+                pos_msgs += 1
+                per_sender[m.sender]["positive"] += 1
+                sentiments.append(1)
+            elif n > p:
+                neg_msgs += 1
+                per_sender[m.sender]["negative"] += 1
+                sentiments.append(-1)
+            else:
+                neutral_msgs += 1
+                per_sender[m.sender]["neutral"] += 1
+                sentiments.append(0)
+            if repair_re.search(m.content):
+                per_sender[m.sender]["repair_attempts"] += 1
+
+        ratio = round(pos_msgs / neg_msgs, 2) if neg_msgs > 0 else (float(pos_msgs) if pos_msgs > 0 else 0.0)
+
+        # Detect conflict episodes: clusters of negative messages within 3 hours
+        conflict_episodes: List[Dict[str, object]] = []
+        sample_evidence: List[Dict[str, object]] = []
+        i = 0
+        while i < len(text_msgs):
+            if sentiments[i] == -1:
+                ep_indices = [i]
+                j = i + 1
+                while j < len(text_msgs):
+                    gap_hrs = (text_msgs[j].timestamp - text_msgs[ep_indices[-1]].timestamp).total_seconds() / 3600.0
+                    if gap_hrs <= 3.0 and (sentiments[j] == -1 or (j - ep_indices[-1] <= 3)):
+                        if sentiments[j] == -1:
+                            ep_indices.append(j)
+                        j += 1
+                    else:
+                        break
+                if len(ep_indices) >= 2:
+                    start_idx = ep_indices[0]
+                    end_idx = ep_indices[-1]
+                    window_end = min(end_idx + 5, len(text_msgs) - 1)
+                    has_repair = any(repair_re.search(text_msgs[k].content) for k in range(start_idx, window_end + 1))
+                    rebound_pos = any(sentiments[k] == 1 for k in range(end_idx + 1, min(end_idx + 8, len(text_msgs))))
+                    conflict_episodes.append({
+                        "start": text_msgs[start_idx].timestamp.isoformat(),
+                        "end": text_msgs[end_idx].timestamp.isoformat(),
+                        "negative_count": len(ep_indices),
+                        "has_repair_attempt": has_repair,
+                        "has_post_conflict_rebound": rebound_pos,
+                    })
+                    if len(sample_evidence) < 5:
+                        sample_evidence.append({
+                            "timestamp": text_msgs[start_idx].timestamp.strftime("%Y-%m-%d %H:%M"),
+                            "sender": text_msgs[start_idx].sender,
+                            "snippet": self._format_legacy_preview(text_msgs[start_idx].content, 90),
+                            "repair_detected": has_repair,
+                        })
+                    i = end_idx + 1
+                    continue
+            i += 1
+
+        total_eps = len(conflict_episodes)
+        repaired_eps = sum(1 for ep in conflict_episodes if ep["has_repair_attempt"])
+        rebound_eps = sum(1 for ep in conflict_episodes if ep["has_post_conflict_rebound"])
+        repair_rate = round(repaired_eps / total_eps * 100, 1) if total_eps > 0 else 100.0
+        rebound_rate = round(rebound_eps / total_eps * 100, 1) if total_eps > 0 else 100.0
+
+        if neg_msgs == 0 and pos_msgs > 0:
+            ratio_status = "Sangat Positif (tidak ada penanda afek negatif leksikal)"
+        elif ratio >= 5.0:
+            ratio_status = "Di atas acuan 5:1 (hangat / stabil secara deskriptif)"
+        elif ratio >= 2.0:
+            ratio_status = "Moderat (2:1 – 4.9:1; cukup positif namun ada gesekan)"
+        elif ratio >= 0.8:
+            ratio_status = "Rentan (0.8:1 – 1.9:1; afek negatif cukup sering muncul)"
+        else:
+            ratio_status = "Di bawah 0.8:1 (tekanan afek negatif lebih tinggi dari positif)"
+
+        findings = {
+            "total_text_messages": len(text_msgs),
+            "positive_messages": pos_msgs,
+            "negative_messages": neg_msgs,
+            "neutral_messages": neutral_msgs,
+            "positive_negative_ratio": ratio,
+            "gottman_reference_stable": 5.0,
+            "gottman_reference_distressed": 0.8,
+            "ratio_status": ratio_status,
+            "conflict_episodes_count": total_eps,
+            "repair_attempt_rate_pct": repair_rate,
+            "post_conflict_rebound_rate_pct": rebound_rate,
+            "per_sender": dict(per_sender),
+            "conflict_episodes": conflict_episodes[:20],
+            "sample_evidence": sample_evidence,
+            "limitations": [
+                "Deteksi afek & repair menggunakan kamus leksikal teks (tidak menangkap nada suara, ekspresi wajah, atau sarkasme).",
+                "Acuan 5:1 Gottman berasal dari studi observasi tatap muka pasangan menikah, digunakan di sini hanya sebagai pembanding deskriptif.",
+            ],
+        }
+        insight = (
+            f"Rasio afek positif terhadap negatif: **{ratio}:1** ({pos_msgs} positif vs {neg_msgs} negatif) — {ratio_status}. "
+            f"Terdeteksi **{total_eps}** episode ketegangan/konflik, dengan tingkat upaya perbaikan (repair) **{repair_rate}%** dan rebound positif **{rebound_rate}%**."
+        )
+        recommendation = (
+            "Jika rasio di bawah 5:1 atau rebound rendah, coba perjelas sinyal perbaikan saat berselisih "
+            "(mis. mengakui perasaan pasangan atau memberi jeda tenang sebelum melanjutkan topik)."
+        )
+        return AnalysisResult(
+            key=AnalysisKey.CONFLICT_REPAIR_RATIO,
+            name="Rasio Afek Positif–Negatif & Perbaikan Konflik",
+            description="Mengukur keseimbangan afek positif vs negatif, episode konflik, repair attempts, dan rebound pascakonflik (Gottman & Levenson, 2004; Meunier & Bumberry, 2017).",
+            findings=findings,
+            insight=insight,
+            recommendation=recommendation,
+        )
+
+    def analyze_responsiveness_closeness(self) -> AnalysisResult:
+        """Hitung keterbukaan diri (bids), turning-toward responsiveness, dan dinamika Peak-End konflik (Sels et al., 2018; Reis & Shaver, 1988)."""
+        disclosure_re = re.compile(
+            r"(?<!\w)(?:aku\s+(?:merasa|rasa|lagi|sedih|senang|capek|takut|khawatir|kangen|bingung|stress)|"
+            r"hari\s+ini\s+aku|cerita\s+dong|jujur\s+aku|i\s+feel|i'?m\s+(?:sad|happy|tired|worried|stressed)|"
+            r"miss\s+you|kangen\s+kamu)(?!\w)",
+            re.IGNORECASE,
+        )
+        low_effort_re = re.compile(r"^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$", re.IGNORECASE)
+
+        text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]
+        bids_by_sender: Dict[str, int] = defaultdict(int)
+        turned_toward_by_partner: Dict[str, int] = defaultdict(int)
+        sample_evidence: List[Dict[str, object]] = []
+
+        for idx, msg in enumerate(text_msgs):
+            if disclosure_re.search(msg.content) or msg.is_question:
+                bids_by_sender[msg.sender] += 1
+                # Look ahead for partner's response within 6 hours
+                responded = False
+                for nxt in text_msgs[idx + 1: idx + 8]:
+                    if nxt.sender != msg.sender:
+                        delta_hrs = (nxt.timestamp - msg.timestamp).total_seconds() / 3600.0
+                        if delta_hrs <= 6.0 and not low_effort_re.match(nxt.content.strip()):
+                            responded = True
+                        break
+                if responded:
+                    turned_toward_by_partner[msg.sender] += 1
+                elif len(sample_evidence) < 4 and disclosure_re.search(msg.content):
+                    sample_evidence.append({
+                        "timestamp": msg.timestamp.strftime("%Y-%m-%d %H:%M"),
+                        "sender": msg.sender,
+                        "snippet": self._format_legacy_preview(msg.content, 90),
+                        "note": "Bid keterbukaan/emosi tanpa respons substantif segera",
+                    })
+
+        total_bids = sum(bids_by_sender.values())
+        total_turned = sum(turned_toward_by_partner.values())
+        overall_responsiveness = round(total_turned / total_bids * 100, 1) if total_bids > 0 else 0.0
+
+        per_sender_resp = {}
+        for s in self.participants:
+            b = bids_by_sender.get(s, 0)
+            t = turned_toward_by_partner.get(s, 0)
+            per_sender_resp[s] = {
+                "bids_sent": b,
+                "bids_responded": t,
+                "responsiveness_pct": round(t / b * 100, 1) if b > 0 else 0.0,
+            }
+
+        # Peak-End conflict score across negative clusters
+        sentiments = []
+        for m in text_msgs:
+            p, n = _extract_lexical_signals(m.content)
+            sentiments.append(p - n)
+        neg_indices = [i for i, sc in enumerate(sentiments) if sc < 0]
+        peak_neg = min((sentiments[i] for i in neg_indices), default=0)
+        end_window = sentiments[neg_indices[-1]: min(neg_indices[-1] + 3, len(sentiments))] if neg_indices else []
+        end_avg = round(sum(end_window) / len(end_window), 2) if end_window else 0.0
+
+        findings = {
+            "total_bids": total_bids,
+            "total_turned_toward": total_turned,
+            "overall_responsiveness_pct": overall_responsiveness,
+            "per_sender": per_sender_resp,
+            "conflict_peak_net_sentiment": peak_neg,
+            "conflict_end_net_sentiment": end_avg,
+            "sample_evidence": sample_evidence,
+            "limitations": [
+                "Deteksi emotional bids & turning-toward menggunakan pola leksikal dan jendela balasan 6 jam.",
+                "Balasan singkat seperti 'ok' atau 'sip' dianggap respons minimal, padahal konteks bisa tetap suportif (mis. langsung menelepon).",
+            ],
+        }
+        insight = (
+            f"Tingkat responsivitas terhadap emotional bids / pertanyaan (**turning toward**): **{overall_responsiveness}%** "
+            f"({total_turned} dari {total_bids} bids mendapat respons substantif). "
+            f"Skor puncak negatif: **{peak_neg}**, rata-rata penutup: **{end_avg}**."
+        )
+        recommendation = (
+            "Responsivitas saat pasangan berbagi cerita atau emosi (turning toward) adalah fondasi keakraban. "
+            "Jika masih sering berakhir di nada negatif, usahakan menutup diskusi tegang dengan kalimat penenang."
+        )
+        return AnalysisResult(
+            key=AnalysisKey.RESPONSIVENESS_CLOSENESS,
+            name="Responsivitas Emosional & Keakraban (Bids & Peak-End)",
+            description="Mengukur emotional bids, turning-toward responsiveness, dan dinamika puncak-akhir saat konflik (Sels et al., 2018; Reis & Shaver, 1988).",
+            findings=findings,
+            insight=insight,
+            recommendation=recommendation,
+        )
+
+    def run_selected(self, selected_keys: Optional[Sequence[str]] = None) -> List[AnalysisResult]:
+        """Jalankan hanya variabel analisis yang dipilih pengguna (default: semua variabel standar)."""
+        if selected_keys is None:
+            return self.run_all()
+
+        dispatch = {
+            AnalysisKey.RELATIONSHIP_STAGE: self.analyze_relationship_stage,
+            AnalysisKey.INITIATION_BALANCE: self.analyze_balance,
+            AnalysisKey.RESPONSE_TIME: self.analyze_response_time,
+            AnalysisKey.MESSAGE_LENGTH: self.analyze_message_length,
+            AnalysisKey.QUESTION_PATTERNS: self.analyze_questions,
+            AnalysisKey.REPETITION_PATTERNS: self.analyze_repetition,
+            AnalysisKey.VALIDATION_SEEKING: self.analyze_validation_seeking,
+            AnalysisKey.DOUBLE_TEXT: self.analyze_after_read,
+            AnalysisKey.EMOTION_TIMELINE: self.analyze_emotion_timeline,
+            AnalysisKey.LINGUISTIC_STYLE_MATCHING: self.analyze_linguistic_style_matching,
+            AnalysisKey.CONFLICT_REPAIR_RATIO: self.analyze_conflict_repair_ratio,
+            AnalysisKey.RESPONSIVENESS_CLOSENESS: self.analyze_responsiveness_closeness,
+        }
+        results: List[AnalysisResult] = []
+        seen = set()
+        for k in selected_keys:
+            if k in dispatch and k not in seen:
+                seen.add(k)
+                results.append(dispatch[k]())
+        return results
+
     def run_all(self) -> List[AnalysisResult]:
         return [
             self.analyze_relationship_stage(),

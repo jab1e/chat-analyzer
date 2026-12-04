@@ -1,6 +1,22 @@
 # Chat Communication Pattern Analyzer
 
-Tool analisis pola komunikasi lokal (local-first) dari export WhatsApp (.txt) dan format generik untuk refleksi pribadi dan analisis percakapan.
+Tool analisis pola komunikasi lokal (local-first) dari export WhatsApp (.txt) dan format generik untuk refleksi pribadi, pola konflik, dan keakraban hubungan berbasis sumber ilmiah.
+
+## Untuk Pengguna Umum (Tanpa Coding)
+
+Buka langsung versi web publik di browser (HP atau laptop, tanpa install Python, 100% diproses lokal di browser Anda):
+- **GitHub Pages:** `https://jab1e.github.io/chat-analyzer/`
+- Fitur: Pilih variabel ilmiah terlebih dahulu → Unggah `.txt` WhatsApp → Preview hasil & grafik → Unduh **HTML Interaktif (`.html`)** atau **Dokumen Word (`.docx`)**.
+
+## Penggunaan Lokal (Python Web UI & CLI)
+
+```bash
+# Buka Web UI lokal di browser:
+python -m chat_analyzer --web
+
+# Export HTML interaktif atau DOCX langsung dari CLI:
+python -m chat_analyzer chat_analyzer/sample_chat.txt --html --vars conflict_repair_ratio,linguistic_style_matching
+```
 
 ## Struktur Package (Consolidated)
 

@@ -1,0 +1,80 @@
+"""Tests for conflict, closeness, and selective variable execution."""
+
+from datetime import datetime, timedelta
+
+from chat_analyzer.analysis import ChatAnalyzer
+from chat_analyzer.models import AnalysisKey, Message, MessageType
+
+
+def _mk_msg(idx: int, sender: str, content: str, ts: datetime) -> Message:
+    return Message(
+        timestamp=ts,
+        sender=sender,
+        content=content,
+        raw_line=f"{ts:%d/%m/%y %H.%M} - {sender}: {content}",
+        is_question="?" in content,
+        word_count=len(content.split()),
+        char_count=len(content),
+        message_id=f"m{idx}",
+        message_type=MessageType.TEXT,
+        line_number=idx + 1,
+        end_line_number=idx + 1,
+    )
+
+
+def test_lsm_and_selective_execution():
+    base = datetime(2025, 4, 1, 9, 0)
+    msgs = [
+        _mk_msg(0, "A", "Aku lagi di rumah dan lagi makan siang", base),
+        _mk_msg(1, "B", "Aku juga lagi di rumah dan baru makan", base + timedelta(minutes=2)),
+        _mk_msg(2, "A", "Kamu nanti mau ke mana?", base + timedelta(minutes=4)),
+        _mk_msg(3, "B", "Aku mau ke toko untuk beli buku", base + timedelta(minutes=6)),
+    ]
+    analyzer = ChatAnalyzer(msgs, {"A", "B"})
+    selected = analyzer.run_selected([AnalysisKey.LINGUISTIC_STYLE_MATCHING])
+    assert len(selected) == 1
+    res = selected[0]
+    assert res.key == AnalysisKey.LINGUISTIC_STYLE_MATCHING
+    assert res.findings["available"] is True
+    assert 0.0 <= res.findings["overall_lsm"] <= 1.0
+
+
+def test_lsm_single_participant_graceful():
+    base = datetime(2025, 4, 1, 9, 0)
+    msgs = [_mk_msg(0, "A", "Halo aku di sini", base)]
+    analyzer = ChatAnalyzer(msgs, {"A"})
+    res = analyzer.analyze_linguistic_style_matching()
+    assert res.findings["available"] is False
+
+
+def test_conflict_repair_ratio_detects_episode_and_repair():
+    base = datetime(2025, 4, 2, 19, 0)
+    msgs = [
+        _mk_msg(0, "A", "Aku capek dan kecewa banget sama kamu", base),
+        _mk_msg(1, "B", "Aku juga marah dan stress hari ini", base + timedelta(minutes=5)),
+        _mk_msg(2, "A", "Maaf ya sayang, aku salah tadi kebawa emosi", base + timedelta(minutes=10)),
+        _mk_msg(3, "B", "Makasih udah bilang, aku senang kita baikan ❤️", base + timedelta(minutes=15)),
+    ]
+    analyzer = ChatAnalyzer(msgs, {"A", "B"})
+    res = analyzer.analyze_conflict_repair_ratio()
+    assert res.key == AnalysisKey.CONFLICT_REPAIR_RATIO
+    assert res.findings["conflict_episodes_count"] >= 1
+    assert res.findings["repair_attempt_rate_pct"] == 100.0
+    assert res.findings["positive_messages"] >= 1
+    assert res.findings["negative_messages"] >= 2
+
+
+def test_responsiveness_closeness_turns_toward():
+    base = datetime(2025, 4, 3, 20, 0)
+    msgs = [
+        _mk_msg(0, "A", "Jujur aku lagi sedih banget hari ini", base),
+        _mk_msg(1, "B", "Aku dengerin kok, cerita sini sama aku", base + timedelta(minutes=3)),
+        _mk_msg(2, "A", "Aku khawatir soal kerjaan besok?", base + timedelta(minutes=6)),
+        _mk_msg(3, "B", "ok", base + timedelta(minutes=10)),
+    ]
+    analyzer = ChatAnalyzer(msgs, {"A", "B"})
+    res = analyzer.analyze_responsiveness_closeness()
+    assert res.key == AnalysisKey.RESPONSIVENESS_CLOSENESS
+    assert res.findings["total_bids"] == 2
+    assert res.findings["total_turned_toward"] == 1
+    assert res.findings["overall_responsiveness_pct"] == 50.0

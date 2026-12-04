@@ -175,6 +175,17 @@ class ReportGenerator:
                         summary_points.append(f"Keseimbangan leksikal bersih (timeline): {trend}")
                     elif trend_dir is None and ('negatif' in trend.lower() or 'positif' in trend.lower()):
                         summary_points.append(f"Keseimbangan leksikal bersih (timeline): {trend}")
+            elif r_key == AnalysisKey.CONFLICT_REPAIR_RATIO:
+                ratio = r.findings.get('positive_negative_ratio', 0)
+                eps = r.findings.get('conflict_episodes_count', 0)
+                rep = r.findings.get('repair_attempt_rate_pct', 0)
+                summary_points.append(f"Rasio Afek Positif:Negatif **{ratio}:1** ({eps} episode ketegangan, repair {rep}%)")
+            elif r_key == AnalysisKey.LINGUISTIC_STYLE_MATCHING and r.findings.get('available'):
+                lsm = r.findings.get('overall_lsm', 0)
+                summary_points.append(f"Linguistic Style Matching (LSM): **{lsm:.3f}** ({r.findings.get('interpretation_level', '')})")
+            elif r_key == AnalysisKey.RESPONSIVENESS_CLOSENESS:
+                resp = r.findings.get('overall_responsiveness_pct', 0)
+                summary_points.append(f"Responsivitas Emotional Bids (Turning Toward): **{resp}%**")
         
         if summary_points:
             for pt in summary_points:

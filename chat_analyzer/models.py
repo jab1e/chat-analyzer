@@ -93,6 +93,160 @@ class AnalysisKey:
     VALIDATION_SEEKING = "validation_seeking"
     DOUBLE_TEXT = "double_text"
     EMOTION_TIMELINE = "emotion_timeline"
+    LINGUISTIC_STYLE_MATCHING = "linguistic_style_matching"
+    CONFLICT_REPAIR_RATIO = "conflict_repair_ratio"
+    RESPONSIVENESS_CLOSENESS = "responsiveness_closeness"
+
+
+@dataclass(frozen=True)
+class VariableDefinition:
+    """Metadata describing a selectable scientific analysis variable."""
+
+    key: str
+    name: str
+    category: str
+    description: str
+    scientific_basis: str
+    citation: str
+    doi: str
+    default_enabled: bool = True
+    focus_conflict_closeness: bool = False
+
+
+VARIABLE_CATALOG: Tuple[VariableDefinition, ...] = (
+    VariableDefinition(
+        key=AnalysisKey.CONFLICT_REPAIR_RATIO,
+        name="Rasio Afek Positif–Negatif & Perbaikan Konflik",
+        category="Konflik & Perbaikan",
+        description="Mengukur keseimbangan ekspresi positif vs negatif (benchmark Gottman 5:1 vs 0.8:1), episode konflik, upaya perbaikan (repair attempts), dan pemulihan pascakonflik.",
+        scientific_basis="Teori keseimbangan afek dan mekanisme repair/rebound dalam interaksi pasangan.",
+        citation="Gottman & Levenson (2004/1999); Meunier & Bumberry (2017); Gottman & Tabares (2017)",
+        doi="10.1111/j.1545-5300.1999.00143.x",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.LINGUISTIC_STYLE_MATCHING,
+        name="Linguistic Style Matching (Sinkronisasi Gaya Bahasa)",
+        category="Keakraban & Sinkronisasi",
+        description="Mengukur seberapa selaras penggunaan kata fungsi (kata ganti, preposisi, konjungsi, negasi) antar pasangan sebagai indikator keterlibatan & keakraban psikologis.",
+        scientific_basis="Synchrony kata fungsi mencerminkan atensi bersama dan kedekatan relasional.",
+        citation="Gonzales, Hancock, & Pennebaker (2010) dalam Ireland & Henderson (2014); Gonzales & Hancock (2011)",
+        doi="10.1111/ncmr.12025",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.RESPONSIVENESS_CLOSENESS,
+        name="Responsivitas Emosional & Keakraban (Bids & Peak-End)",
+        category="Keakraban & Sinkronisasi",
+        description="Mengukur keterbukaan diri (self-disclosure/bids), responsivitas pasangan ('turning toward'), serta selisih puncak vs akhir emosi saat konflik.",
+        scientific_basis="Model proses keintiman interpersonal & dinamika Peak-End pascakonflik.",
+        citation="Sels, Ceulemans, & Kuppens (2018); Reis & Shaver (1988)",
+        doi="10.1002/ejsp.2547",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.EMOTION_TIMELINE,
+        name="Timeline Emosi & Pergeseran Afek Bulanan",
+        category="Konflik & Perbaikan",
+        description="Melacak tren ekspresi emosi positif dan negatif per bulan untuk melihat periode hangat vs periode tegang.",
+        scientific_basis="Pelacakan longitudinal afek dalam komunikasi termediasi teks.",
+        citation="Christensen & Malae (2026); Hampel & Dailey (2010)",
+        doi="10.1177/0093650210362678",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.VALIDATION_SEEKING,
+        name="Pencarian Validasi & Kepastian Emosional",
+        category="Konflik & Perbaikan",
+        description="Mendeteksi frekuensi permintaan kepastian/validasi emosional dan ketidakpastian relasional.",
+        scientific_basis="Korelasi kecemasan attachment dan kebutuhan kepastian dalam komunikasi teks.",
+        citation="Freedman et al. (2020); Riggs (2010)",
+        doi="10.3390/ijerph17031116",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.INITIATION_BALANCE,
+        name="Keseimbangan Inisiasi Percakapan",
+        category="Pola Komunikasi Dasar",
+        description="Menghitung siapa yang lebih sering memulai percakapan setelah jeda hening antar sesi.",
+        scientific_basis="Asimetri inisiasi mencerminkan dinamika ketertarikan & gaya attachment.",
+        citation="Zhang & Zheng (2021)",
+        doi="10.1080/0092623x.2020.1869125",
+        default_enabled=True,
+        focus_conflict_closeness=False,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.RESPONSE_TIME,
+        name="Waktu Respons & Variabilitas Balasan",
+        category="Pola Komunikasi Dasar",
+        description="Menghitung rata-rata, median, dan variabilitas waktu balas antar pasangan.",
+        scientific_basis="Ekspektasi latensi respons dan pelanggaran ekspektasi relasional.",
+        citation="Coyne et al. (2017); Zhang & Zheng (2021)",
+        doi="10.1080/0092623x.2020.1869125",
+        default_enabled=True,
+        focus_conflict_closeness=False,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.MESSAGE_LENGTH,
+        name="Panjang Pesan & Rasio Usaha Menulis",
+        category="Pola Komunikasi Dasar",
+        description="Membandingkan rata-rata jumlah kata dan karakter per pesan tiap pengirim.",
+        scientific_basis="Keseimbangan investasi verbal dalam percakapan diadik.",
+        citation="Zhang & Zheng (2021)",
+        doi="10.1080/0092623x.2020.1869125",
+        default_enabled=False,
+        focus_conflict_closeness=False,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.QUESTION_PATTERNS,
+        name="Pola Pertanyaan & Tingkat Jawaban",
+        category="Pola Komunikasi Dasar",
+        description="Mengukur seberapa sering masing-masing pihak bertanya dan seberapa sering pertanyaan dijawab.",
+        scientific_basis="Responsivitas percakapan dan indikasi pengabaian/relational aggression.",
+        citation="Linder et al. (2002)",
+        doi="10.1111/1467-9507.00187",
+        default_enabled=False,
+        focus_conflict_closeness=False,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.REPETITION_PATTERNS,
+        name="Pola Kata/Frasa Berulang",
+        category="Pola Komunikasi Dasar",
+        description="Menghitung pengulangan frasa kunci (permintaan maaf, kepastian, kelelahan, dll.).",
+        scientific_basis="Penanda kognitif-emosional berulang dalam interaksi relasional.",
+        citation="Riggs (2010)",
+        doi="10.1080/10926770903475968",
+        default_enabled=False,
+        focus_conflict_closeness=False,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.DOUBLE_TEXT,
+        name="Pola Double-Text (Pesan Berturut-turut)",
+        category="Pola Komunikasi Dasar",
+        description="Mengukur frekuensi pengiriman pesan beruntun sebelum pasangan membalas.",
+        scientific_basis="Respons terhadap ketidakkonsistenan balasan dan kecemasan komunikasi.",
+        citation="Navarro et al. (2021); Freedman et al. (2020)",
+        doi="10.24310/espsiescpsi.v13i2.9960",
+        default_enabled=False,
+        focus_conflict_closeness=False,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.RELATIONSHIP_STAGE,
+        name="Ringkasan Pola Komunikasi Hubungan (Komposit)",
+        category="Keakraban & Sinkronisasi",
+        description="Menggabungkan metrik dasar untuk menggambarkan profil pola komunikasi secara menyeluruh (deskriptif, bukan diagnosis).",
+        scientific_basis="Sintesis indikator ambiguitas, konsistensi, dan validasi relasional.",
+        citation="Rathode & Bhad (2023); Christensen & Malae (2026)",
+        doi="10.1111/soc4.70260",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+)
 
 
 @dataclass(frozen=True)

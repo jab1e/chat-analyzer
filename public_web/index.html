@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chat Analyzer — Analisis Pola Konflik & Keakraban WhatsApp</title>
+<style>
+  :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --accent:#4f46e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  .wrap { max-width:980px; margin:0 auto; padding:22px 16px 64px; }
+  .hero { background:linear-gradient(135deg,#312e81,#4f46e5); color:#fff; border-radius:16px; padding:24px; margin-bottom:18px; }
+  .hero h1 { margin:0 0 6px; font-size:1.5rem; }
+  .hero p { margin:0; opacity:0.93; font-size:0.95rem; }
+  .badge-priv { display:inline-block; margin-top:10px; background:rgba(255,255,255,0.16); padding:5px 11px; border-radius:999px; font-size:0.82rem; font-weight:600; }
+  .guide-box { background:#eef2ff; border:1px solid #c7d2fe; border-radius:12px; padding:12px 16px; margin-bottom:18px; font-size:0.9rem; }
+  .guide-box summary { cursor:pointer; font-weight:700; color:#312e81; }
+  .step-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:16px; }
+  .step-title { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .step-title h2 { margin:0; font-size:1.12rem; }
+  .preset-bar { display:flex; gap:8px; flex-wrap:wrap; }
+  .btn-ghost { background:#f1f5f9; color:var(--text); border:1px solid var(--border); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.84rem; font-weight:600; }
+  .btn-primary { background:var(--accent); color:#fff; border:none; padding:11px 22px; border-radius:10px; cursor:pointer; font-size:0.95rem; font-weight:600; }
+  .btn-download { background:#0f172a; color:#fff; border:none; padding:10px 16px; border-radius:10px; cursor:pointer; font-size:0.9rem; font-weight:600; }
+  .cat-title { margin:16px 0 8px; font-size:0.86rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--accent); font-weight:700; }
+  .var-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(275px,1fr)); gap:10px; }
+  .var-item { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--border); border-radius:10px; padding:11px 12px; cursor:pointer; background:#fff; }
+  .var-item:hover { border-color:var(--accent); background:#fafbff; }
+  .var-item input { margin-top:4px; accent-color:var(--accent); }
+  .var-name { font-weight:600; font-size:0.92rem; }
+  .var-desc { font-size:0.81rem; color:var(--muted); margin-top:2px; }
+  .var-cite { font-size:0.75rem; color:#64748b; margin-top:4px; }
+  .upload-box { border:2px dashed #cbd5e1; border-radius:12px; padding:18px; text-align:center; background:#f8fafc; }
+  .options-row { display:flex; gap:18px; flex-wrap:wrap; margin-top:12px; align-items:center; font-size:0.9rem; }
+  .error-msg { margin-top:10px; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:8px; font-size:0.9rem; }
+  .hidden { display:none; }
+  .summary-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; margin:12px 0 16px; }
+  .stat-box { background:#f1f5f9; border-radius:10px; padding:10px 12px; font-size:0.85rem; }
+  .stat-box strong { display:block; font-size:1rem; }
+  .download-bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .preview-card { background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .insight { background:#eef2ff; border-left:4px solid var(--accent); padding:10px 12px; border-radius:8px; margin:8px 0; font-size:0.92rem; }
+  .cite-tag { font-size:0.8rem; color:var(--muted); margin-top:6px; }
+  @media print { .no-print { display:none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>Chat Analyzer — Pola Konflik &amp; Keakraban</h1>
+    <p>Alat analisis chat WhatsApp (.txt) berbasis sumber ilmiah nyata untuk pribadi &amp; pasangan.</p>
+    <span class="badge-priv">🔒 100% Jalan di Browser Anda · File Chat Tidak Pernah Dikirim ke Server</span>
+  </header>
+
+  <details class="guide-box no-print">
+    <summary>📱 Belum punya file .txt? Lihat cara Export Chat WhatsApp (Android &amp; iPhone)</summary>
+    <ol style="margin:8px 0 0 18px;padding:0;">
+      <li>Buka chat pasangan di WhatsApp.</li>
+      <li>Ketuk menu (titik tiga di Android / nama kontak di iPhone) → pilih <strong>Export Chat</strong> (Ekspor Chat).</li>
+      <li>Pilih <strong>Without Media</strong> (Tanpa Media) agar menghasilkan file <code>.txt</code> (atau ekstrak <code>.txt</code> dari file <code>.zip</code>).</li>
+      <li>Pilih variabel di bawah, unggah file <code>.txt</code> tersebut, lalu klik <strong>Proses Analisis</strong>.</li>
+    </ol>
+  </details>
+
+  <section class="step-card no-print">
+    <div class="step-title">
+      <h2>1. Pilih Variabel Ilmiah yang Ingin Dihitung</h2>
+      <div class="preset-bar">
+        <button type="button" class="btn-ghost" id="btnFocus">Fokus Konflik &amp; Keakraban</button>
+        <button type="button" class="btn-ghost" id="btnAll">Pilih Semua</button>
+        <button type="button" class="btn-ghost" id="btnNone">Kosongkan</button>
+      </div>
+    </div>
+    <div id="variablesContainer"></div>
+  </section>
+
+  <section class="step-card no-print">
+    <div class="step-title">
+      <h2>2. Unggah File Chat WhatsApp (.txt) &amp; Proses</h2>
+    </div>
+    <div class="upload-box">
+      <input type="file" id="chatFile" accept=".txt" />
+      <div id="fileStatus" style="margin-top:8px;font-size:0.88rem;color:#475569;">Pilih file <code>.txt</code> hasil export WhatsApp.</div>
+    </div>
+    <div class="options-row">
+      <label><input type="checkbox" id="anonymizeToggle" checked /> Anonimisasi nama peserta (A / B)</label>
+      <button type="button" class="btn-primary" id="btnProcess">Proses Analisis</button>
+    </div>
+    <div id="errorBox" class="error-msg hidden"></div>
+  </section>
+
+  <section id="resultsSection" class="hidden">
+    <div class="step-card">
+      <div class="step-title">
+        <h2>3. Preview Hasil &amp; Unduh Laporan</h2>
+      </div>
+      <div class="download-bar no-print">
+        <button type="button" class="btn-download" id="btnDlHtml">Unduh HTML Interaktif (.html)</button>
+        <button type="button" class="btn-download" id="btnDlDocx">Unduh Dokumen Word (.docx)</button>
+        <button type="button" class="btn-ghost" onclick="window.print()">Cetak / Simpan PDF</button>
+      </div>
+      <div id="summaryStrip" class="summary-strip"></div>
+      <div id="previewCards"></div>
+    </div>
+  </section>
+</div>
+
+<script src="./analyzer.js"></script>
+<script src="./exporters.js"></script>
+<script>
+(function () {
+  const { VARIABLE_CATALOG, parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+  const { generateStandaloneHtml, generateDocxBlob } = window.ChatExporters;
+
+  const varsEl = document.getElementById("variablesContainer");
+  const fileEl = document.getElementById("chatFile");
+  const fileStatus = document.getElementById("fileStatus");
+  const errorBox = document.getElementById("errorBox");
+  const resultsSection = document.getElementById("resultsSection");
+  const summaryStrip = document.getElementById("summaryStrip");
+  const previewCards = document.getElementById("previewCards");
+
+  let lastSummary = null;
+  let lastResults = null;
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.remove("hidden");
+  }
+  function clearError() {
+    errorBox.classList.add("hidden");
+    errorBox.textContent = "";
+  }
+
+  function renderCatalog() {
+    const groups = {};
+    VARIABLE_CATALOG.forEach((v) => {
+      if (!groups[v.category]) groups[v.category] = [];
+      groups[v.category].push(v);
+    });
+    varsEl.innerHTML = "";
+    Object.keys(groups).forEach((cat) => {
+      const h = document.createElement("div");
+      h.className = "cat-title";
+      h.textContent = cat;
+      varsEl.appendChild(h);
+      const grid = document.createElement("div");
+      grid.className = "var-grid";
+      groups[cat].forEach((v) => {
+        const label = document.createElement("label");
+        label.className = "var-item";
+        label.innerHTML = `
+          <input type="checkbox" class="var-cb" value="${v.key}" ${v.default_enabled ? "checked" : ""} />
+          <div>
+            <div class="var-name">${v.name}</div>
+            <div class="var-desc">${v.description}</div>
+            <div class="var-cite">Sumber: ${v.citation} (DOI: ${v.doi})</div>
+          </div>
+        `;
+        grid.appendChild(label);
+      });
+      varsEl.appendChild(grid);
+    });
+  }
+  renderCatalog();
+
+  document.getElementById("btnFocus").onclick = () => {
+    const focus = new Set(VARIABLE_CATALOG.filter((v) => v.focus_conflict_closeness).map((v) => v.key));
+    document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = focus.has(cb.value)));
+  };
+  document.getElementById("btnAll").onclick = () => document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = true));
+  document.getElementById("btnNone").onclick = () => document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = false));
+
+  fileEl.onchange = () => {
+    if (fileEl.files && fileEl.files[0]) {
+      fileStatus.textContent = `Siap diproses: ${fileEl.files[0].name} (${Math.round(fileEl.files[0].size / 1024)} KB)`;
+    }
+  };
+
+  document.getElementById("btnProcess").onclick = () => {
+    clearError();
+    const selected = Array.from(document.querySelectorAll(".var-cb:checked")).map((cb) => cb.value);
+    if (!selected.length) return showError("Pilih minimal 1 variabel terlebih dahulu.");
+    const file = fileEl.files && fileEl.files[0];
+    if (!file) return showError("Unggah file export WhatsApp (.txt) terlebih dahulu.");
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const anonymize = document.getElementById("anonymizeToggle").checked;
+      const parsed = parseWhatsAppText(reader.result, anonymize);
+      if (!parsed.messages.length) {
+        return showError("Tidak ada pesan WhatsApp yang terbaca. Pastikan file berformat export .txt WhatsApp yang valid.");
+      }
+      const results = analyzeSelected(parsed, selected);
+      const start = parsed.messages[0].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+      const end = parsed.messages[parsed.messages.length - 1].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
+      lastSummary = {
+        filename: anonymize ? "[ANONYMIZED_SOURCE]" : file.name,
+        stem: file.name.replace(/\.txt$/i, "") || "chat_analysis",
+        period: `${start} – ${end}`,
+        total_messages: parsed.messages.length,
+        participants: parsed.participants
+      };
+      lastResults = results;
+
+      resultsSection.classList.remove("hidden");
+      summaryStrip.innerHTML = `
+        <div class="stat-box"><span>Periode</span><strong>${lastSummary.period}</strong></div>
+        <div class="stat-box"><span>Total Pesan</span><strong>${lastSummary.total_messages}</strong></div>
+        <div class="stat-box"><span>Peserta</span><strong>${lastSummary.participants.join(", ")}</strong></div>
+        <div class="stat-box"><span>Variabel Dihitung</span><strong>${results.length}</strong></div>
+      `;
+      previewCards.innerHTML = "";
+      results.forEach((r) => {
+        const card = document.createElement("div");
+        card.className = "preview-card";
+        card.innerHTML = `
+          <h3 style="margin:0 0 4px;">${r.name}</h3>
+          <div style="font-size:0.85rem;color:#475569;">${r.description}</div>
+          <div class="insight">${r.insight}</div>
+          <div style="font-size:0.88rem;"><strong>Saran Refleksi:</strong> ${r.recommendation}</div>
+          <div class="cite-tag"><strong>Sumber Ilmiah:</strong> ${r.citation} (DOI: ${r.doi})</div>
+        `;
+        previewCards.appendChild(card);
+      });
+    };
+    reader.readAsText(file, "utf-8");
+  };
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  document.getElementById("btnDlHtml").onclick = () => {
+    if (!lastSummary || !lastResults) return;
+    const html = generateStandaloneHtml(lastSummary, lastResults);
+    triggerDownload(new Blob([html], { type: "text/html;charset=utf-8" }), `${lastSummary.stem}_report.html`);
+  };
+
+  document.getElementById("btnDlDocx").onclick = () => {
+    if (!lastSummary || !lastResults) return;
+    const blob = generateDocxBlob(lastSummary, lastResults);
+    triggerDownload(blob, `${lastSummary.stem}_report.docx`);
+  };
+})();
+</script>
+</body>
+</html>

@@ -18,6 +18,9 @@ DEFAULT_RESEARCH_KEYS: Dict[str, List[str]] = {
     AnalysisKey.DOUBLE_TEXT: ["ghosting_breadcrumbing", "ghosting_correlates", "situationship_ambiguity"],
     AnalysisKey.EMOTION_TIMELINE: ["situationship_ambiguity"],
     AnalysisKey.RELATIONSHIP_STAGE: ["situationship_ambiguity", "situationship_scale", "attachment_communication"],
+    AnalysisKey.LINGUISTIC_STYLE_MATCHING: ["linguistic_style_matching"],
+    AnalysisKey.CONFLICT_REPAIR_RATIO: ["gottman_affect_ratio", "gottman_conflict_rebound", "conflict_repair_attempts"],
+    AnalysisKey.RESPONSIVENESS_CLOSENESS: ["peak_end_responsiveness", "conflict_repair_attempts"],
 }
 
 
@@ -74,6 +77,31 @@ class ResearchEvidence:
             "citation": "Linder et al. (2002). Relational Aggression and Victimization in Young Adults' Romantic Relationships. Social Development. DOI: 10.1111/1467-9507.00187",
             "key_finding": "Relational aggression (manipulasi, eksklusi, silent treatment) terjadi di hubungan romantis dan berkorelasi dengan kualitas hubungan rendah.",
             "application": "Silent treatment / ignore pesan bisa berupa relational aggression. Double-text sebagai respons terhadap silent treatment memperkuat siklus toksik."
+        },
+        "linguistic_style_matching": {
+            "citation": "Ireland & Henderson (2014). Language Style Matching, Engagement, and Impasse in Negotiations. Negotiation and Conflict Management Research, 7(1), 1-16. DOI: 10.1111/ncmr.12025 (mengutip Gonzales, Hancock, & Pennebaker, 2010)",
+            "key_finding": "Linguistic Style Matching (LSM) mengukur kemiripan penggunaan kata fungsi (kata ganti, preposisi, konjungsi, negasi) antar pasangan sebagai indeks keterlibatan sosial dan sinkronisasi psikologis.",
+            "application": "Skor LSM mendekati 1.0 menunjukkan keselarasan gaya bahasa yang tinggi. Penurunan LSM saat topik sensitif dapat menandakan jarak emosional sementara, namun LSM tinggi saat konflik juga bisa mencerminkan keterlibatan intens."
+        },
+        "gottman_affect_ratio": {
+            "citation": "Gottman & Levenson (2004). What Predicts Change in Marital Interaction Over Time? Family Process, 38(2), 143-158. DOI: 10.1111/j.1545-5300.1999.00143.x",
+            "key_finding": "Dalam model keseimbangan afek, pasangan yang stabil mempertahankan rasio ekspresi positif terhadap negatif sekitar 5:1 selama diskusi konflik, sementara pasangan yang tertekan berada di sekitar 0.8:1.",
+            "application": "Menjadi acuan deskriptif rasio afek positif:negatif dalam chat (bukan diagnosis klinis), terutama untuk melihat apakah kehangatan harian masih mengimbangi gesekan konflik."
+        },
+        "gottman_conflict_rebound": {
+            "citation": "Gottman & Levenson (2004). Rebound from Marital Conflict and Divorce Prediction. Family Process, 38(3), 287-292. DOI: 10.1111/j.1545-5300.1999.00287.x",
+            "key_finding": "Kemampuan pasangan untuk pulih (rebound) dari afek negatif konflik menuju interaksi positif berikutnya membedakan dinamika hubungan yang sehat vs tertekan.",
+            "application": "Melacak apakah setelah episode konflik pasangan berhasil kembali ke nada hangat/netral pada sesi chat berikutnya atau tetap terbawa ketegangan."
+        },
+        "conflict_repair_attempts": {
+            "citation": "Meunier & Bumberry (2017). The Natural Principles of Love: Commentary from the Trainer's Perspective. Journal of Family Theory & Review, 9(1), 27-32. DOI: 10.1111/jftr.12184",
+            "key_finding": "Upaya perbaikan (repair attempts seperti minta maaf, mengambil tanggung jawab, humor ringan, validasi) meredakan keadaan afek negatif, terutama jika fondasi keakraban/responsivitas kuat.",
+            "application": "Mengidentifikasi frasa upaya perbaikan saat/setelah ketegangan dan apakah pasangan meresponsnya secara konstruktif."
+        },
+        "peak_end_responsiveness": {
+            "citation": "Sels, Ceulemans, & Kuppens (2018). All's well that ends well? A test of the peak-end rule in couples' conflict discussions. European Journal of Social Psychology, 49(4), 794-806. DOI: 10.1002/ejsp.2547",
+            "key_finding": "Puncak emosi negatif maupun positif selama konflik (bukan hanya emosi di akhir percakapan) memengaruhi perasaan pascakonflik dan persepsi responsivitas pasangan (perceived partner responsiveness).",
+            "application": "Mengukur intensitas puncak negatif dibanding nada penutup saat konflik, serta seberapa sering pasangan merespons pengungkapan emosi/keterbukaan diri (turning toward)."
         }
     }
 
@@ -177,6 +205,9 @@ class DeepResearcher:
                 AnalysisKey.DOUBLE_TEXT: 'double_texting',
                 AnalysisKey.EMOTION_TIMELINE: 'emotional_dysregulation',
                 AnalysisKey.RELATIONSHIP_STAGE: 'situationship_classification',
+                AnalysisKey.LINGUISTIC_STYLE_MATCHING: 'attachment_communication',
+                AnalysisKey.CONFLICT_REPAIR_RATIO: 'conflict_escalation',
+                AnalysisKey.RESPONSIVENESS_CLOSENESS: 'emotional_dysregulation',
             }
             name_to_keys = {
                 'Keseimbangan Inisiasi': 'initiation_asymmetry',

@@ -399,3 +399,33 @@ def test_privacy_cli_html_bundle_rollback_preserves_existing(tmp_path):
     assert out_html.read_text(encoding="utf-8") == "<html>sentinel-html</html>"
     leftovers = [p.name for p in tmp_path.iterdir() if "_tmp_" in p.name or "_bak_" in p.name]
     assert leftovers == []
+
+
+def test_html_report_is_standalone_and_has_citations():
+    from chat_analyzer.analysis import ChatAnalyzer
+    from chat_analyzer.models import AnalysisKey
+    from chat_analyzer.parsers import ChatParser
+    from chat_analyzer.reporting import HtmlReportGenerator
+    from chat_analyzer.research import enrich_results_with_research
+
+    sample = Path("chat_analyzer/sample_chat.txt")
+    parser = ChatParser()
+    messages = parser.parse_file(sample)
+    analyzer = ChatAnalyzer(messages, parser.participants, all_messages=parser.all_messages)
+    results = analyzer.run_selected(
+        [
+            AnalysisKey.CONFLICT_REPAIR_RATIO,
+            AnalysisKey.LINGUISTIC_STYLE_MATCHING,
+            AnalysisKey.RESPONSIVENESS_CLOSENESS,
+            AnalysisKey.EMOTION_TIMELINE,
+        ]
+    )
+    enrich_results_with_research(results)
+
+    html = HtmlReportGenerator(results, parser).generate()
+    assert "<!DOCTYPE html>" in html
+    assert '<script src="http' not in html
+    assert '<link href="http' not in html
+    assert "Daftar Pustaka Ilmiah" in html
+    assert "10.1111/j.1545-5300.1999.00143.x" in html
+    assert "Linguistic Style Matching" in html
