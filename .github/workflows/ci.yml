@@ -50,7 +50,8 @@ jobs:
       # Black is advisory only: the codebase predates a black baseline and a
       # 30-file reformat is out of scope for this stabilization pass.
       - name: Format check (black, advisory)
-        run: black --check --line-length 120 chat_analyzer/ tests/ || echo "::warning::black would reformat files; see CI_STABILIZATION_REPORT.md"
+        continue-on-error: true
+        run: black --check --line-length 120 chat_analyzer/ tests/
 
       - name: Build the wheel and the source distribution
         run: python -m build --wheel --sdist

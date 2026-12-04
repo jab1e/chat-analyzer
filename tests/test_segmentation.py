@@ -1,5 +1,7 @@
 """Comprehensive unit and invariant tests for T-006 Stage 1 segmentation engine (R3)."""
 
+from __future__ import annotations
+
 from typing import Optional
 
 import copy
