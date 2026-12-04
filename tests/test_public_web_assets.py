@@ -24,6 +24,7 @@ def test_public_web_assets_exist_and_zero_cdn():
     assert "responsiveness_closeness" in analyzer_js
     assert "inspectParticipants" in analyzer_js
     assert "dropBackdatedBlocks" in analyzer_js
+    assert "escHtml" in index_html
     assert "generateStandaloneHtml" in exporters_js
     assert "generateDocxBlob" in exporters_js
 

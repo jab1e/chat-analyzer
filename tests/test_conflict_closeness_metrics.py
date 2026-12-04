@@ -78,3 +78,17 @@ def test_responsiveness_closeness_turns_toward():
     assert res.findings["total_bids"] == 2
     assert res.findings["total_turned_toward"] == 1
     assert res.findings["overall_responsiveness_pct"] == 50.0
+
+
+def test_conflict_repair_zero_episodes_returns_none_and_ignores_negative_sayang():
+    base = datetime(2025, 4, 4, 20, 0)
+    msgs = [
+        _mk_msg(0, "A", "Sayang, aku kecewa banget sama sikapmu", base),
+        _mk_msg(1, "B", "Aku capek dengerinnya", base + timedelta(hours=5)),
+    ]
+    analyzer = ChatAnalyzer(msgs, {"A", "B"})
+    res = analyzer.analyze_conflict_repair_ratio()
+    assert res.findings["conflict_episodes_count"] == 0
+    assert res.findings["repair_attempt_rate_pct"] is None
+    assert res.findings["post_conflict_rebound_rate_pct"] is None
+    assert res.findings["per_sender"]["A"]["repair_attempts"] == 0

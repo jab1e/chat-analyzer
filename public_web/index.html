@@ -221,10 +221,18 @@
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261204"></script>
-<script src="./exporters.js?v=20261204"></script>
+<script src="./analyzer.js?v=20261204b"></script>
+<script src="./exporters.js?v=20261204b"></script>
 <script>
 (function () {
+  function escHtml(val) {
+    return String(val == null ? "" : val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
   const { VARIABLE_CATALOG, inspectParticipants, parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
   const { generateStandaloneHtml, generateDocxBlob, buildEmotionSvg, buildLsmBars } = window.ChatExporters;
 
@@ -366,7 +374,7 @@
         info.participants.forEach((p) => {
           const lbl = document.createElement("label");
           lbl.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:0.9rem;";
-          lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${p.name.replace(/"/g, "&quot;")}" ${p.isTopTwo ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--accent);" /> <strong>${p.name}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${p.count} pesan</span>`;
+          lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${escHtml(p.name)}" ${p.isTopTwo ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--accent);" /> <strong>${escHtml(p.name)}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${escHtml(p.count)} pesan</span>`;
           senderList.appendChild(lbl);
         });
       };
@@ -414,11 +422,11 @@
     lastResults = results;
 
     summaryStrip.innerHTML = `
-      <div class="stat-tile"><span>Periode</span><strong>${lastSummary.period}</strong></div>
-      <div class="stat-tile"><span>Total Pesan</span><strong>${lastSummary.total_messages}</strong></div>
-      <div class="stat-tile"><span>Peserta</span><strong>${lastSummary.participants.join(", ")}</strong></div>
-      <div class="stat-tile"><span>Variabel</span><strong>${results.length}</strong></div>
-      ${lastSummary.total_filtered ? `<div class="stat-tile"><span>Disaring (Pihak Ke-3/Copy)</span><strong>${lastSummary.total_filtered}</strong></div>` : ""}
+      <div class="stat-tile"><span>Periode</span><strong>${escHtml(lastSummary.period)}</strong></div>
+      <div class="stat-tile"><span>Total Pesan</span><strong>${escHtml(lastSummary.total_messages)}</strong></div>
+      <div class="stat-tile"><span>Peserta</span><strong>${escHtml(lastSummary.participants.join(", "))}</strong></div>
+      <div class="stat-tile"><span>Variabel</span><strong>${escHtml(results.length)}</strong></div>
+      ${lastSummary.total_filtered ? `<div class="stat-tile"><span>Disaring (Pihak Ke-3/Copy)</span><strong>${escHtml(lastSummary.total_filtered)}</strong></div>` : ""}
     `;
     previewCards.innerHTML = "";
     results.forEach((r) => {
@@ -427,23 +435,27 @@
       let chartHtml = "";
       if (r.key === "emotion_timeline") chartHtml = `<div class="chart-wrap">${buildEmotionSvg(r)}</div>`;
       if (r.key === "linguistic_style_matching") chartHtml = `<div class="chart-wrap">${buildLsmBars(r)}</div>`;
+      const warnHtml = r.low_sample_warning ? `<div style="font-size:0.82rem;color:#92400E;background:#FEF3C7;padding:8px 10px;border-radius:8px;margin-bottom:10px;">${escHtml(r.low_sample_warning)}</div>` : "";
+      const limHtml = (r.limitations && r.limitations.length) ? `<ul style="margin:6px 0 0 18px;padding:0;">${r.limitations.map((l) => `<li>${escHtml(l)}</li>`).join("")}</ul>` : "";
       card.innerHTML = `
         <div class="result-top">
           <div>
-            <h3>${r.name}</h3>
-            <p class="result-sub">${r.description}</p>
+            <h3>${escHtml(r.name)}</h3>
+            <p class="result-sub">${escHtml(r.description)}</p>
           </div>
           <div class="metric-box ${r.tone === "good" ? "good" : ""}">
-            <strong>${r.headline_metric || ""}</strong>
-            <span>${r.headline_label || ""}</span>
+            <strong>${escHtml(r.headline_metric || "")}</strong>
+            <span>${escHtml(r.headline_label || "")}</span>
           </div>
         </div>
-        <p class="result-insight">${r.insight}</p>
+        ${warnHtml}
+        <p class="result-insight">${escHtml(r.insight)}</p>
         ${chartHtml}
-        <div class="result-tip"><strong>Bahan Refleksi:</strong> ${r.recommendation}</div>
+        <div class="result-tip"><strong>Bahan Refleksi:</strong> ${escHtml(r.recommendation)}</div>
         <details class="cite-details">
-          <summary>Dasar Ilmiah &amp; Referensi</summary>
-          <p style="margin:6px 0 0;">${r.citation} · DOI: ${r.doi}</p>
+          <summary>Dasar Ilmiah &amp; Batasan</summary>
+          <p style="margin:6px 0 0;">${escHtml(r.citation)} · DOI: ${escHtml(r.doi)}</p>
+          ${limHtml}
         </details>
       `;
       previewCards.appendChild(card);

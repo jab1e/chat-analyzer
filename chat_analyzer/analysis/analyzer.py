@@ -1169,7 +1169,7 @@ class ChatAnalyzer:
         """Hitung rasio afek positif:negatif, episode konflik, repair attempts, dan rebound (Gottman & Levenson, 2004; Meunier & Bumberry, 2017)."""
         repair_re = re.compile(
             r"(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|"
-            r"sayang|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)",
+            r"ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)",
             re.IGNORECASE,
         )
 
@@ -1219,7 +1219,10 @@ class ChatAnalyzer:
                     start_idx = ep_indices[0]
                     end_idx = ep_indices[-1]
                     window_end = min(end_idx + 5, len(text_msgs) - 1)
-                    has_repair = any(repair_re.search(text_msgs[k].content) for k in range(start_idx, window_end + 1))
+                    has_repair = any(
+                        sentiments[k] >= 0 and repair_re.search(text_msgs[k].content)
+                        for k in range(start_idx, window_end + 1)
+                    )
                     rebound_pos = any(sentiments[k] == 1 for k in range(end_idx + 1, min(end_idx + 8, len(text_msgs))))
                     conflict_episodes.append({
                         "start": text_msgs[start_idx].timestamp.isoformat(),
@@ -1242,8 +1245,8 @@ class ChatAnalyzer:
         total_eps = len(conflict_episodes)
         repaired_eps = sum(1 for ep in conflict_episodes if ep["has_repair_attempt"])
         rebound_eps = sum(1 for ep in conflict_episodes if ep["has_post_conflict_rebound"])
-        repair_rate = round(repaired_eps / total_eps * 100, 1) if total_eps > 0 else 100.0
-        rebound_rate = round(rebound_eps / total_eps * 100, 1) if total_eps > 0 else 100.0
+        repair_rate = round(repaired_eps / total_eps * 100, 1) if total_eps > 0 else None
+        rebound_rate = round(rebound_eps / total_eps * 100, 1) if total_eps > 0 else None
 
         if neg_msgs == 0 and pos_msgs > 0:
             ratio_status = "Sangat Positif (tidak ada penanda afek negatif leksikal)"
@@ -1276,9 +1279,11 @@ class ChatAnalyzer:
                 "Acuan 5:1 Gottman berasal dari studi observasi tatap muka pasangan menikah, digunakan di sini hanya sebagai pembanding deskriptif.",
             ],
         }
+        repair_txt = f"{repair_rate}%" if repair_rate is not None else "N/A (tidak ada episode ketegangan)"
+        rebound_txt = f"{rebound_rate}%" if rebound_rate is not None else "N/A"
         insight = (
             f"Rasio afek positif terhadap negatif: **{ratio}:1** ({pos_msgs} positif vs {neg_msgs} negatif) — {ratio_status}. "
-            f"Terdeteksi **{total_eps}** episode ketegangan/konflik, dengan tingkat upaya perbaikan (repair) **{repair_rate}%** dan rebound positif **{rebound_rate}%**."
+            f"Terdeteksi **{total_eps}** episode ketegangan/konflik, dengan tingkat upaya perbaikan (repair) **{repair_txt}** dan rebound positif **{rebound_txt}**."
         )
         recommendation = (
             "Jika rasio di bawah 5:1 atau rebound rendah, coba perjelas sinyal perbaikan saat berselisih "

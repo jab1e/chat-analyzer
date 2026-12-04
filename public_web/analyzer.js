@@ -130,7 +130,7 @@
   const POS_EMOJI_RE = /(?:\u2764\ufe0f?|😊|😍|🥰|😘)/g;
   const NEG_EMOJI_RE = /(?:😭|😢|😡|😤|💔|😞|😔)/g;
   const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont"]);
-  const REPAIR_RE = /(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|sayang|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)/i;
+  const REPAIR_RE = /(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)/i;
   const DISCLOSURE_RE = /(?<!\w)(?:aku\s+(?:merasa|rasa|lagi|sedih|senang|capek|takut|khawatir|kangen|bingung|stress)|hari\s+ini\s+aku|cerita\s+dong|jujur\s+aku|i\s+feel|i'?m\s+(?:sad|happy|tired|worried|stressed)|miss\s+you|kangen\s+kamu)(?!\w)/i;
   const LOW_EFFORT_RE = /^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$/i;
   const VALIDATION_RES = [
@@ -318,8 +318,16 @@
     const byKey = {};
     const metaMap = new Map(VARIABLE_CATALOG.map((v) => [v.key, v]));
 
-    function wrap(key, findings, headlineMetric, headlineLabel, tone, insight, recommendation, sampleEvidence) {
+    const lowSampleBase = textMsgs.length < 30
+      ? `Catatan sampel kecil (${textMsgs.length} pesan teks; disarankan >= 30 pesan agar pola lebih stabil).`
+      : null;
+
+    function wrap(key, findings, headlineMetric, headlineLabel, tone, insight, recommendation, sampleEvidence, extraLimitations) {
       const meta = metaMap.get(key) || { name: key, description: "", citation: "", doi: "" };
+      const lims = [
+        "Analisis berbasis pola teks saja; tidak menangkap intonasi suara, ekspresi wajah, atau konteks tatap muka.",
+        ...(extraLimitations || [])
+      ];
       return {
         key,
         name: meta.name,
@@ -329,6 +337,8 @@
         headline_metric: headlineMetric,
         headline_label: headlineLabel,
         tone: tone || "neutral",
+        low_sample_warning: lowSampleBase,
+        limitations: lims,
         findings,
         insight,
         recommendation,
@@ -364,7 +374,7 @@
             const winEnd = Math.min(endIdx + 5, textMsgs.length - 1);
             let hasRepair = false;
             for (let k = startIdx; k <= winEnd; k++) {
-              if (REPAIR_RE.test(textMsgs[k].content)) { hasRepair = true; break; }
+              if (sentiments[k] >= 0 && REPAIR_RE.test(textMsgs[k].content)) { hasRepair = true; break; }
             }
             let hasRebound = false;
             for (let k = endIdx + 1; k < Math.min(endIdx + 8, textMsgs.length); k++) {
@@ -384,8 +394,8 @@
         }
       }
       const totalEps = episodes.length;
-      const repairRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRepair).length / totalEps * 100).toFixed(1) : 100;
-      const reboundRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRebound).length / totalEps * 100).toFixed(1) : 100;
+      const repairRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRepair).length / totalEps * 100).toFixed(1) : null;
+      const reboundRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRebound).length / totalEps * 100).toFixed(1) : null;
       const tone = (neg === 0 || ratio >= 5) ? "good" : ratio >= 2 ? "warm" : "caution";
       const insightText = neg === 0 && pos > 0
         ? `Suasana obrolan kalian sangat hangat: ada ${pos} pesan bernada positif dan tidak ditemukan penanda ketegangan.`
@@ -503,7 +513,8 @@
     if (selectedKeys.includes("emotion_timeline")) {
       const byMonth = {};
       for (const m of textMsgs) {
-        const key = m.timestamp.toISOString().slice(0, 7);
+        const dt = m.timestamp;
+        const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
         if (!byMonth[key]) byMonth[key] = { month: key, pos: 0, neg: 0, total: 0 };
         const s = countLexicalSentiment(m.content);
         if (s.pos > s.neg) byMonth[key].pos++;

@@ -114,6 +114,9 @@
 
 <script>
 (function() {
+  function escHtml(val) {
+    return String(val == null ? '' : val).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
   let catalog = [];
   const step1 = document.getElementById('step1Panel');
   const step2 = document.getElementById('step2Panel');
@@ -208,7 +211,7 @@
           info.participants.forEach(p => {
             const lbl = document.createElement('label');
             lbl.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;';
-            lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${p.name.replace(/"/g, '&quot;')}" ${p.is_top_two ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);" /><strong>${p.name}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${p.count} pesan</span>`;
+            lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${escHtml(p.name)}" ${p.is_top_two ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);" /><strong>${escHtml(p.name)}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${escHtml(p.count)} pesan</span>`;
             senderList.appendChild(lbl);
           });
         }).catch(() => {});
@@ -243,12 +246,12 @@
       dlDocx.style.display = data.docx_available ? 'inline-flex' : 'none';
       const s = data.summary;
       const fTotal = (s.filter_stats && s.filter_stats.total_filtered) || 0;
-      summaryStrip.innerHTML = `<div class="stat-tile"><span>Periode</span><strong>${s.period}</strong></div><div class="stat-tile"><span>Total Pesan</span><strong>${s.total_messages}</strong></div><div class="stat-tile"><span>Peserta</span><strong>${(s.participants || []).join(', ')}</strong></div>${fTotal ? `<div class="stat-tile"><span>Disaring</span><strong>${fTotal}</strong></div>` : ''}`;
+      summaryStrip.innerHTML = `<div class="stat-tile"><span>Periode</span><strong>${escHtml(s.period)}</strong></div><div class="stat-tile"><span>Total Pesan</span><strong>${escHtml(s.total_messages)}</strong></div><div class="stat-tile"><span>Peserta</span><strong>${escHtml((s.participants || []).join(', '))}</strong></div>${fTotal ? `<div class="stat-tile"><span>Disaring</span><strong>${escHtml(fTotal)}</strong></div>` : ''}`;
       previewCards.innerHTML = '';
       (data.results || []).forEach(res => {
         const card = document.createElement('article');
         card.className = 'result-card';
-        card.innerHTML = `<h3 style="margin:0 0 4px;">${res.name}</h3><div style="font-size:0.86rem;color:#78716C;">${res.description}</div><p class="result-insight">${res.insight}</p><div class="result-tip"><strong>Bahan Refleksi:</strong> ${res.recommendation}</div>`;
+        card.innerHTML = `<h3 style="margin:0 0 4px;">${escHtml(res.name)}</h3><div style="font-size:0.86rem;color:#78716C;">${escHtml(res.description)}</div><p class="result-insight">${escHtml(res.insight)}</p><div class="result-tip"><strong>Bahan Refleksi:</strong> ${escHtml(res.recommendation)}</div>`;
         previewCards.appendChild(card);
       });
       goToStep(3);
