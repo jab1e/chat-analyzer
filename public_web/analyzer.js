@@ -581,26 +581,36 @@
           if (mins >= 0 && mins <= 1440) times[messages[i].sender].push(mins);
         }
       }
+      const fmtMin = (v) => (v < 1 ? "< 1 menit" : `${v} menit`);
       const stats = {};
       const parts = [];
-      let allMeds = [];
+      const allMeds = [];
+      const allAvgs = [];
       for (const p of participants) {
         const arr = times[p].slice().sort((a, b) => a - b);
         const avg = arr.length ? +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) : 0;
-        const med = arr.length ? +arr[Math.floor(arr.length / 2)].toFixed(1) : 0;
+        const med = arr.length
+          ? +(arr.length % 2 === 1 ? arr[Math.floor(arr.length / 2)] : (arr[arr.length / 2 - 1] + arr[arr.length / 2]) / 2).toFixed(1)
+          : 0;
         stats[p] = { count: arr.length, avg_minutes: avg, median_minutes: med };
-        if (arr.length) allMeds.push(med);
-        parts.push(`${p} biasanya membalas dalam ${med} menit`);
+        if (arr.length) {
+          allMeds.push(med);
+          allAvgs.push(avg);
+          parts.push(`${p} biasanya membalas dalam ${fmtMin(med)} (rata-rata ${avg} menit)`);
+        }
       }
-      const avgMed = allMeds.length ? +(allMeds.reduce((a, b) => a + b, 0) / allMeds.length).toFixed(0) : 0;
+      const overallMed = allMeds.length ? +(allMeds.reduce((a, b) => a + b, 0) / allMeds.length).toFixed(0) : 0;
+      const overallAvg = allAvgs.length ? +(allAvgs.reduce((a, b) => a + b, 0) / allAvgs.length).toFixed(1) : 0;
+      const badgeText = overallMed < 1 && allMeds.length ? `${overallAvg} mnt` : `${overallMed} mnt`;
+      const badgeLabel = overallMed < 1 && allMeds.length ? "Rata-rata Balas (Median < 1 mnt)" : "Median Waktu Balas";
       byKey.response_time = wrap(
         "response_time",
         stats,
-        `${avgMed} mnt`,
-        "Median Waktu Balas",
+        badgeText,
+        badgeLabel,
         "neutral",
-        parts.length ? `${parts.join(", ")}.` : "Data waktu balas belum cukup.",
-        "Angka median lebih jujur menggambarkan kebiasaan harian karena tidak terpengaruh jeda tidur semalaman."
+        parts.length ? `${parts.join("; ")}.` : "Data waktu balas belum cukup.",
+        "Jika median di bawah 1 menit, artinya sebagian besar obrolan kalian berlangsung real-time. Angka rata-rata menunjukkan jeda saat sedang tidak aktif berbalas."
       );
     }
 
