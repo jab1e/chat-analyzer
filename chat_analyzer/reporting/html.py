@@ -21,6 +21,27 @@ class HtmlReportGenerator:
     def _esc(value: Any) -> str:
         return _html.escape(str(value if value is not None else ""))
 
+    @staticmethod
+    def _catmull_rom_bezier_path(pts: List[tuple], min_y: float, max_y: float) -> str:
+        if not pts:
+            return ""
+        if len(pts) == 1:
+            return f"M {pts[0][0]:.1f},{pts[0][1]:.1f}"
+        def clamp_y(y: float) -> float:
+            return max(min_y, min(max_y, y))
+        parts = [f"M {pts[0][0]:.1f},{pts[0][1]:.1f}"]
+        for i in range(len(pts) - 1):
+            p0 = pts[0 if i == 0 else i - 1]
+            p1 = pts[i]
+            p2 = pts[i + 1]
+            p3 = pts[i + 2 if i + 2 < len(pts) else len(pts) - 1]
+            cp1x = p1[0] + (p2[0] - p0[0]) / 6.0
+            cp1y = clamp_y(p1[1] + (p2[1] - p0[1]) / 6.0)
+            cp2x = p2[0] - (p3[0] - p1[0]) / 6.0
+            cp2y = clamp_y(p2[1] - (p3[1] - p1[1]) / 6.0)
+            parts.append(f"C {cp1x:.1f},{cp1y:.1f} {cp2x:.1f},{cp2y:.1f} {p2[0]:.1f},{p2[1]:.1f}")
+        return " ".join(parts)
+
     def _build_emotion_svg(self, timeline_result: Optional[AnalysisResult]) -> str:
         if not timeline_result or not timeline_result.findings:
             return ""
@@ -28,43 +49,76 @@ class HtmlReportGenerator:
         if not isinstance(monthly, list) or len(monthly) < 2:
             return ""
 
-        width, height = 640, 195
-        pad_l, pad_r, pad_t, pad_b = 40, 20, 20, 32
+        width, height = 640, 215
+        pad_l, pad_r, pad_t, pad_b = 44, 18, 20, 32
         plot_w = width - pad_l - pad_r
         plot_h = height - pad_t - pad_b
+        base_y = pad_t + plot_h
 
-        points_pos, points_neg, labels = [], [], []
+        points_pos, points_neg, labels, totals = [], [], [], []
         max_val = 0.05
         for item in monthly:
             pos = float(item.get("positive_rate", item.get("positive", 0)) or 0)
             neg = float(item.get("negative_rate", item.get("negative", 0)) or 0)
             max_val = max(max_val, pos, neg)
             labels.append(str(item.get("month", ""))[:7])
+            totals.append(int(item.get("total", item.get("message_count", 0)) or 0))
             points_pos.append(pos)
             points_neg.append(neg)
 
         n = len(monthly)
-        coords_pos, coords_neg, x_labels_svg = [], [], []
+        step_w = plot_w / max(n - 1, 1)
+        pts_pos, pts_neg, x_labels_svg, hits_svg = [], [], [], []
         for idx in range(n):
-            x = pad_l + (idx / max(n - 1, 1)) * plot_w
-            y_pos = pad_t + plot_h - (points_pos[idx] / max_val) * plot_h
-            y_neg = pad_t + plot_h - (points_neg[idx] / max_val) * plot_h
-            coords_pos.append(f"{x:.1f},{y_pos:.1f}")
-            coords_neg.append(f"{x:.1f},{y_neg:.1f}")
-            if n <= 12 or idx % max(1, n // 7) == 0 or idx == n - 1:
+            x = pad_l + idx * step_w
+            y_pos = base_y - (points_pos[idx] / max_val) * plot_h
+            y_neg = base_y - (points_neg[idx] / max_val) * plot_h
+            pts_pos.append((x, y_pos))
+            pts_neg.append((x, y_neg))
+            if n <= 10 or idx % max(1, n // 6) == 0 or idx == n - 1:
                 x_labels_svg.append(
                     f'<text x="{x:.1f}" y="{height - 8}" text-anchor="middle" font-size="10" fill="#78716C">{self._esc(labels[idx])}</text>'
                 )
+            hit_x = max(pad_l, x - step_w / 2.0)
+            hit_w = (step_w / 2.0 + 4.0) if (idx == 0 or idx == n - 1) else step_w
+            hits_svg.append(
+                f'<rect class="chart-hit" x="{hit_x:.1f}" y="{pad_t}" width="{hit_w:.1f}" height="{plot_h}" fill="transparent" '
+                f'data-x="{x:.1f}" data-yp="{y_pos:.1f}" data-yn="{y_neg:.1f}" data-month="{self._esc(labels[idx])}" '
+                f'data-pos="{points_pos[idx]*100:.1f}" data-neg="{points_neg[idx]*100:.1f}" data-total="{totals[idx]}" />'
+            )
+
+        pos_line = self._catmull_rom_bezier_path(pts_pos, pad_t, base_y)
+        neg_line = self._catmull_rom_bezier_path(pts_neg, pad_t, base_y)
+        pos_area = f"{pos_line} L {pts_pos[-1][0]:.1f},{base_y} L {pts_pos[0][0]:.1f},{base_y} Z"
+        neg_area = f"{neg_line} L {pts_neg[-1][0]:.1f},{base_y} L {pts_neg[0][0]:.1f},{base_y} Z"
+        grid_svg = "".join(
+            f'<line x1="{pad_l}" y1="{base_y - frac * plot_h:.1f}" x2="{width - pad_r}" y2="{base_y - frac * plot_h:.1f}" '
+            f'stroke="#E7E5E4" stroke-dasharray="{"3 3" if frac > 0 else ""}" />'
+            f'<text x="{pad_l - 6}" y="{base_y - frac * plot_h + 3:.1f}" text-anchor="end" font-size="10" fill="#78716C">{round(frac * max_val * 100)}%</text>'
+            for frac in (0.0, 0.5, 1.0)
+        )
 
         return f"""
-        <div class="chart-card">
-          <h3>Tren Suasana Hangat vs Tegang</h3>
+        <div class="chart-card emotion-chart-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h3 style="margin:0;">Tren Suasana Hangat vs Tegang</h3>
+            <div class="chart-tooltip" style="font-size:0.8rem;color:#57534E;background:#FAF9F6;border:1px solid rgba(28,25,23,0.09);padding:4px 10px;border-radius:8px;">Sentuh / arahkan kursor ke grafik</div>
+          </div>
           <svg viewBox="0 0 {width} {height}" class="chart-svg" role="img" aria-label="Tren Afek Bulanan">
-            <line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{pad_t + plot_h}" stroke="#E7E5E4" />
-            <line x1="{pad_l}" y1="{pad_t + plot_h}" x2="{width - pad_r}" y2="{pad_t + plot_h}" stroke="#E7E5E4" />
-            <polyline fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" points="{' '.join(coords_pos)}" />
-            <polyline fill="none" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" points="{' '.join(coords_neg)}" />
+            <defs>
+              <linearGradient id="pyPosGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#15803D" stop-opacity="0.18"/><stop offset="100%" stop-color="#15803D" stop-opacity="0.0"/></linearGradient>
+              <linearGradient id="pyNegGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#B45309" stop-opacity="0.18"/><stop offset="100%" stop-color="#B45309" stop-opacity="0.0"/></linearGradient>
+            </defs>
+            {grid_svg}
+            <path d="{pos_area}" fill="url(#pyPosGrad)" />
+            <path d="{neg_area}" fill="url(#pyNegGrad)" />
+            <path d="{pos_line}" fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" />
+            <path d="{neg_line}" fill="none" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" />
+            <line class="chart-guide" x1="0" y1="{pad_t}" x2="0" y2="{base_y}" stroke="#A8A29E" stroke-dasharray="3 3" style="opacity:0;" />
+            <circle class="dot-pos" cx="0" cy="0" r="4.5" fill="#15803D" stroke="#fff" stroke-width="1.5" style="opacity:0;" />
+            <circle class="dot-neg" cx="0" cy="0" r="4.5" fill="#B45309" stroke="#fff" stroke-width="1.5" style="opacity:0;" />
             {''.join(x_labels_svg)}
+            {''.join(hits_svg)}
           </svg>
           <div class="legend">
             <span><i class="dot" style="background:#15803D"></i> Nada Hangat</span>

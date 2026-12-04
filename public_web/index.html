@@ -100,8 +100,13 @@
   .cite-details summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 4px 0; }
   .chart-wrap { margin: 14px 0; }
   .chart-card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-  .chart-card h3 { margin: 0 0 10px; font-size: 0.94rem; color: var(--ink); }
+  .chart-head-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chart-card h3 { margin: 0 0 8px; font-size: 0.94rem; color: var(--ink); }
+  .chart-head-row h3 { margin: 0; }
+  .chart-tooltip { font-size: 0.78rem; color: var(--ink2); background: var(--card); border: 1px solid var(--line); padding: 4px 10px; border-radius: 8px; }
   .chart-svg { width: 100%; height: auto; display: block; }
+  .seg-track { display: flex; height: 11px; border-radius: 999px; overflow: hidden; background: #E7E5E4; margin: 8px 0; }
+  .seg-pos { background: var(--good); } .seg-neu { background: #D6D3D1; } .seg-neg { background: var(--accent); }
   .legend { display: flex; gap: 16px; font-size: 0.82rem; color: var(--ink2); margin-top: 8px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
   .bar-list { display: flex; flex-direction: column; gap: 8px; }
@@ -221,8 +226,8 @@
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261204b"></script>
-<script src="./exporters.js?v=20261204b"></script>
+<script src="./analyzer.js?v=20261205"></script>
+<script src="./exporters.js?v=20261205"></script>
 <script>
 (function () {
   function escHtml(val) {
@@ -234,7 +239,7 @@
       .replace(/'/g, "&#39;");
   }
   const { VARIABLE_CATALOG, inspectParticipants, parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
-  const { generateStandaloneHtml, generateDocxBlob, buildEmotionSvg, buildLsmBars } = window.ChatExporters;
+  const { generateStandaloneHtml, generateDocxBlob, buildEmotionSvg, buildLsmBars, buildBalanceMeter, buildResponsivenessMeter, bindChartTooltips } = window.ChatExporters;
 
   const step1 = document.getElementById("step1Panel");
   const step2 = document.getElementById("step2Panel");
@@ -435,6 +440,8 @@
       let chartHtml = "";
       if (r.key === "emotion_timeline") chartHtml = `<div class="chart-wrap">${buildEmotionSvg(r)}</div>`;
       if (r.key === "linguistic_style_matching") chartHtml = `<div class="chart-wrap">${buildLsmBars(r)}</div>`;
+      if (r.key === "conflict_repair_ratio") chartHtml = `<div class="chart-wrap">${buildBalanceMeter(r)}</div>`;
+      if (r.key === "responsiveness_closeness") chartHtml = `<div class="chart-wrap">${buildResponsivenessMeter(r)}</div>`;
       const warnHtml = r.low_sample_warning ? `<div style="font-size:0.82rem;color:#92400E;background:#FEF3C7;padding:8px 10px;border-radius:8px;margin-bottom:10px;">${escHtml(r.low_sample_warning)}</div>` : "";
       const limHtml = (r.limitations && r.limitations.length) ? `<ul style="margin:6px 0 0 18px;padding:0;">${r.limitations.map((l) => `<li>${escHtml(l)}</li>`).join("")}</ul>` : "";
       card.innerHTML = `
@@ -460,6 +467,7 @@
       `;
       previewCards.appendChild(card);
     });
+    bindChartTooltips(previewCards);
     goToStep(3);
   };
 

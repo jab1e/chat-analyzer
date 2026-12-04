@@ -10,35 +10,157 @@
       .replace(/"/g, "&quot;");
   }
 
+  function catmullRomToBezierPath(pts, minY, maxY) {
+    if (!pts.length) return "";
+    if (pts.length === 1) return `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    const clampY = (y) => Math.max(minY, Math.min(maxY, y));
+    let d = `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i === 0 ? 0 : i - 1];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2 < pts.length ? i + 2 : pts.length - 1];
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+      d += ` C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    }
+    return d;
+  }
+
   function buildEmotionSvg(timelineResult) {
     if (!timelineResult || !timelineResult.findings || !Array.isArray(timelineResult.findings.monthly_data)) return "";
     const monthly = timelineResult.findings.monthly_data;
     if (monthly.length < 2) return "";
-    const w = 640, h = 190, pl = 38, pr = 18, pt = 18, pb = 30;
+    const w = 640, h = 215, pl = 44, pr = 18, pt = 20, pb = 32;
     const pw = w - pl - pr, ph = h - pt - pb;
+    const baseY = pt + ph;
     let maxV = 0.05;
     for (const m of monthly) maxV = Math.max(maxV, m.positive_rate || 0, m.negative_rate || 0);
-    const posPts = [], negPts = [], xLabels = [];
+    maxV = Math.ceil(maxV * 100) / 100;
+
+    const posPts = [], negPts = [], xLabels = [], hits = [];
+    const stepW = pw / Math.max(monthly.length - 1, 1);
+
     monthly.forEach((m, idx) => {
-      const x = pl + (idx / Math.max(monthly.length - 1, 1)) * pw;
-      const yp = pt + ph - ((m.positive_rate || 0) / maxV) * ph;
-      const yn = pt + ph - ((m.negative_rate || 0) / maxV) * ph;
-      posPts.push(`${x.toFixed(1)},${yp.toFixed(1)}`);
-      negPts.push(`${x.toFixed(1)},${yn.toFixed(1)}`);
-      if (monthly.length <= 12 || idx % Math.max(1, Math.floor(monthly.length / 7)) === 0 || idx === monthly.length - 1) {
+      const x = pl + idx * stepW;
+      const yp = baseY - ((m.positive_rate || 0) / maxV) * ph;
+      const yn = baseY - ((m.negative_rate || 0) / maxV) * ph;
+      posPts.push({ x, y: yp });
+      negPts.push({ x, y: yn });
+      if (monthly.length <= 10 || idx % Math.max(1, Math.floor(monthly.length / 6)) === 0 || idx === monthly.length - 1) {
         xLabels.push(`<text x="${x.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#78716C">${esc(m.month)}</text>`);
       }
+      const hitX = Math.max(pl, x - stepW / 2);
+      const hitW = (idx === 0 || idx === monthly.length - 1) ? stepW / 2 + 4 : stepW;
+      hits.push(`<rect class="chart-hit" x="${hitX.toFixed(1)}" y="${pt}" width="${hitW.toFixed(1)}" height="${ph}" fill="transparent" data-x="${x.toFixed(1)}" data-yp="${yp.toFixed(1)}" data-yn="${yn.toFixed(1)}" data-month="${esc(m.month)}" data-pos="${((m.positive_rate || 0) * 100).toFixed(1)}" data-neg="${((m.negative_rate || 0) * 100).toFixed(1)}" data-total="${esc(m.total || 0)}" />`);
     });
-    return `<div class="chart-card"><h3>Tren Suasana Hangat vs Tegang</h3>
+
+    const posLine = catmullRomToBezierPath(posPts, pt, baseY);
+    const negLine = catmullRomToBezierPath(negPts, pt, baseY);
+    const posArea = `${posLine} L ${posPts[posPts.length - 1].x.toFixed(1)},${baseY} L ${posPts[0].x.toFixed(1)},${baseY} Z`;
+    const negArea = `${negLine} L ${negPts[negPts.length - 1].x.toFixed(1)},${baseY} L ${negPts[0].x.toFixed(1)},${baseY} Z`;
+
+    const gridLines = [0, 0.5, 1].map((frac) => {
+      const gy = baseY - frac * ph;
+      const label = `${Math.round(frac * maxV * 100)}%`;
+      return `<line x1="${pl}" y1="${gy.toFixed(1)}" x2="${w - pr}" y2="${gy.toFixed(1)}" stroke="#E7E5E4" stroke-dasharray="${frac === 0 ? "" : "3 3"}" /><text x="${pl - 6}" y="${(gy + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#78716C">${label}</text>`;
+    }).join("");
+
+    const uid = Math.random().toString(36).slice(2, 8);
+    return `<div class="chart-card emotion-chart-box">
+      <div class="chart-head-row">
+        <h3>Tren Suasana Hangat vs Tegang</h3>
+        <div class="chart-tooltip">Sentuh / arahkan kursor ke grafik untuk detail bulan</div>
+      </div>
       <svg viewBox="0 0 ${w} ${h}" class="chart-svg">
-        <line x1="${pl}" y1="${pt}" x2="${pl}" y2="${pt + ph}" stroke="#E7E5E4" />
-        <line x1="${pl}" y1="${pt + ph}" x2="${w - pr}" y2="${pt + ph}" stroke="#E7E5E4" />
-        <polyline fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" points="${posPts.join(" ")}" />
-        <polyline fill="none" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" points="${negPts.join(" ")}" />
+        <defs>
+          <linearGradient id="posGrad_${uid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#15803D" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="#15803D" stop-opacity="0.0" />
+          </linearGradient>
+          <linearGradient id="negGrad_${uid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#B45309" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="#B45309" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        <path d="${posArea}" fill="url(#posGrad_${uid})" />
+        <path d="${negArea}" fill="url(#negGrad_${uid})" />
+        <path d="${posLine}" fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" />
+        <path d="${negLine}" fill="none" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" />
+        <line class="chart-guide" x1="0" y1="${pt}" x2="0" y2="${baseY}" stroke="#A8A29E" stroke-dasharray="3 3" style="opacity:0;" />
+        <circle class="dot-pos" cx="0" cy="0" r="4.5" fill="#15803D" stroke="#fff" stroke-width="1.5" style="opacity:0;" />
+        <circle class="dot-neg" cx="0" cy="0" r="4.5" fill="#B45309" stroke="#fff" stroke-width="1.5" style="opacity:0;" />
         ${xLabels.join("")}
+        ${hits.join("")}
       </svg>
       <div class="legend"><span><i class="dot" style="background:#15803D"></i>Nada Hangat</span><span><i class="dot" style="background:#B45309"></i>Nada Tegang</span></div>
     </div>`;
+  }
+
+  function buildBalanceMeter(conflictResult) {
+    if (!conflictResult || !conflictResult.findings) return "";
+    const f = conflictResult.findings;
+    const pos = f.positive_messages || 0;
+    const neu = f.neutral_messages || 0;
+    const neg = f.negative_messages || 0;
+    const total = Math.max(pos + neu + neg, 1);
+    const pPos = (pos / total * 100).toFixed(1);
+    const pNeu = (neu / total * 100).toFixed(1);
+    const pNeg = (neg / total * 100).toFixed(1);
+    return `<div class="chart-card">
+      <h3>Proporsi Nada Pesan</h3>
+      <div class="seg-track">
+        <div class="seg-pos" style="width:${pPos}%" title="Hangat: ${pos}"></div>
+        <div class="seg-neu" style="width:${pNeu}%" title="Netral: ${neu}"></div>
+        <div class="seg-neg" style="width:${pNeg}%" title="Tegang: ${neg}"></div>
+      </div>
+      <div class="legend" style="justify-content:space-between;flex-wrap:wrap;">
+        <span><i class="dot" style="background:#15803D"></i>Hangat ${pos} (${pPos}%)</span>
+        <span><i class="dot" style="background:#D6D3D1"></i>Netral ${neu} (${pNeu}%)</span>
+        <span><i class="dot" style="background:#B45309"></i>Tegang ${neg} (${pNeg}%)</span>
+      </div>
+    </div>`;
+  }
+
+  function buildResponsivenessMeter(respResult) {
+    if (!respResult || !respResult.findings || !respResult.findings.total_bids) return "";
+    const f = respResult.findings;
+    const pct = Math.max(0, Math.min(100, Number(f.overall_responsiveness_pct || 0)));
+    return `<div class="chart-card">
+      <h3>Tingkat Merespons Cerita &amp; Tanya</h3>
+      <div class="bar-row" style="grid-template-columns:1fr 48px;">
+        <div class="bar-track" style="height:12px;"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:#15803D;"></div></div>
+        <strong>${pct}%</strong>
+      </div>
+      <div style="font-size:0.82rem;color:#78716C;margin-top:6px;">${esc(f.total_turned_toward)} dari ${esc(f.total_bids)} momen berbagi direspons utuh.</div>
+    </div>`;
+  }
+
+  function bindChartTooltips(root) {
+    const scope = root || document;
+    scope.querySelectorAll(".emotion-chart-box").forEach((box) => {
+      const tip = box.querySelector(".chart-tooltip");
+      const guide = box.querySelector(".chart-guide");
+      const dotP = box.querySelector(".dot-pos");
+      const dotN = box.querySelector(".dot-neg");
+      if (!tip || !guide || !dotP || !dotN) return;
+      const show = (hit) => {
+        const x = hit.getAttribute("data-x");
+        const yp = hit.getAttribute("data-yp");
+        const yn = hit.getAttribute("data-yn");
+        guide.setAttribute("x1", x); guide.setAttribute("x2", x); guide.style.opacity = "1";
+        dotP.setAttribute("cx", x); dotP.setAttribute("cy", yp); dotP.style.opacity = "1";
+        dotN.setAttribute("cx", x); dotN.setAttribute("cy", yn); dotN.style.opacity = "1";
+        tip.textContent = `${hit.getAttribute("data-month")}: Hangat ${hit.getAttribute("data-pos")}% · Tegang ${hit.getAttribute("data-neg")}% (${hit.getAttribute("data-total")} pesan)`;
+      };
+      box.querySelectorAll(".chart-hit").forEach((hit) => {
+        hit.addEventListener("mouseenter", () => show(hit));
+        hit.addEventListener("touchstart", () => show(hit), { passive: true });
+      });
+    });
   }
 
   function buildLsmBars(lsmResult) {
@@ -108,8 +230,12 @@
   .meta { display:flex; flex-wrap:wrap; gap:16px; margin-top:14px; font-size:0.9rem; color:var(--ink2); }
   .disclaimer { background:#F5F5F4; border-left:3px solid var(--accent); padding:14px 16px; border-radius:8px; font-size:0.9rem; color:var(--ink2); margin-bottom:24px; }
   .chart-card, .var-card, .bib-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; margin-bottom:20px; }
-  .chart-card h3 { margin:0 0 12px; font-size:1.05rem; }
+  .chart-head-row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .chart-card h3 { margin:0; font-size:1.05rem; }
+  .chart-tooltip { font-size:0.82rem; color:var(--ink2); background:#FAF9F6; border:1px solid var(--line); padding:4px 10px; border-radius:8px; }
   .chart-svg { width:100%; height:auto; }
+  .seg-track { display:flex; height:12px; border-radius:999px; overflow:hidden; background:#F5F5F4; margin:10px 0 8px; }
+  .seg-pos { background:#15803D; } .seg-neu { background:#D6D3D1; } .seg-neg { background:#B45309; }
   .legend { display:flex; gap:16px; font-size:0.85rem; color:var(--ink2); margin-top:8px; }
   .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
   .bar-list { display:flex; flex-direction:column; gap:10px; }
@@ -153,6 +279,7 @@
   <main>${cards}</main>
   <section class="bib-card"><h2>Daftar Pustaka Ilmiah</h2><ol>${bib}</ol></section>
 </div>
+<script>(${bindChartTooltips.toString()})(document);</script>
 </body>
 </html>`;
   }
@@ -268,6 +395,9 @@
     generateStandaloneHtml,
     generateDocxBlob,
     buildEmotionSvg,
-    buildLsmBars
+    buildLsmBars,
+    buildBalanceMeter,
+    buildResponsivenessMeter,
+    bindChartTooltips
   };
 })(window);

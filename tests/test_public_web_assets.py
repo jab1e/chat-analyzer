@@ -25,6 +25,9 @@ def test_public_web_assets_exist_and_zero_cdn():
     assert "inspectParticipants" in analyzer_js
     assert "dropBackdatedBlocks" in analyzer_js
     assert "escHtml" in index_html
+    assert "catmullRomToBezierPath" in exporters_js
+    assert "buildBalanceMeter" in exporters_js
+    assert "bindChartTooltips" in exporters_js
     assert "generateStandaloneHtml" in exporters_js
     assert "generateDocxBlob" in exporters_js
 
