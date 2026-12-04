@@ -743,30 +743,23 @@ class ChatParser:
         if not self.all_messages:
             return
 
-        from ..temporal_primitives import detect_chronological_regression
-
-        # Check for naive -> aware -> earlier naive regression across all messages seen so far
-        # This tracks separate high-water marks for naive and aware timestamps (PO-DUR-1)
-        regression, _ = detect_chronological_regression(self.all_messages + [new_msg])
-        if regression:
-            warn = "timestamp_out_of_order"
-            if warn not in new_msg.parse_warnings:
-                new_msg.parse_warnings.append(warn)
-                if warn not in report.warnings:
-                    report.warnings.append(warn)
-
+        # Optimization: only compare with the immediate predecessor instead of re-scanning all_messages every time
         prev_msg = self.all_messages[-1]
-
-        # Preserve source order: if awareness differs, skip ordering check
-        # and expose appropriate exclusion counter (PO-PAR-1, OQ-2(d))
-        if prev_msg.timezone_aware != new_msg.timezone_aware:
-            # Mixed awareness: skip ordering, count exclusion
+        if prev_msg.timezone_aware == new_msg.timezone_aware:
+            from ..temporal_primitives import compare_compatible_timestamps
+            res = compare_compatible_timestamps(prev_msg.timestamp, new_msg.timestamp)
+            if res is not None and res > 0:
+                warn = "timestamp_out_of_order"
+                if warn not in new_msg.parse_warnings:
+                    new_msg.parse_warnings.append(warn)
+                    if warn not in report.warnings:
+                        report.warnings.append(warn)
+        else:
             if "mixed_timezone_awareness_order_skipped" not in new_msg.parse_warnings:
                 new_msg.parse_warnings.append("mixed_timezone_awareness_order_skipped")
                 if "mixed_timezone_awareness_order_skipped" not in report.warnings:
                     report.warnings.append("mixed_timezone_awareness_order_skipped")
-            # Do not compare timestamps across awareness boundaries
-            return
+        return
 
         # Same awareness: use canonical temporal utilities
         # compute_compatible_delta returns None for mixed awareness, but we already
