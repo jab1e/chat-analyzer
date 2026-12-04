@@ -96,6 +96,8 @@ class AnalysisKey:
     LINGUISTIC_STYLE_MATCHING = "linguistic_style_matching"
     CONFLICT_REPAIR_RATIO = "conflict_repair_ratio"
     RESPONSIVENESS_CLOSENESS = "responsiveness_closeness"
+    DEMAND_WITHDRAW_DRY_TEXT = "demand_withdraw_dry_text"
+    SHARED_HUMOR_AFFECTION = "shared_humor_affection"
 
 
 @dataclass(frozen=True)
@@ -243,6 +245,28 @@ VARIABLE_CATALOG: Tuple[VariableDefinition, ...] = (
         scientific_basis="Sintesis indikator ambiguitas, konsistensi, dan validasi relasional.",
         citation="Rathode & Bhad (2023); Christensen & Malae (2026)",
         doi="10.1111/soc4.70260",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.DEMAND_WITHDRAW_DRY_TEXT,
+        name="Dry Text & Pola Kejar-Tarik (Demand-Withdraw)",
+        category="Konflik & Perbaikan",
+        description="Mengukur seberapa sering balasan singkat (dry text) muncul serta momen kejar-tarik saat satu pihak mengejar dan pihak lain menarik diri.",
+        scientific_basis="Pola demand-withdraw dalam komunikasi termediasi teks dan kepuasan pasangan.",
+        citation="Mosley, Yoshida, & Turner (2025); Pollmann et al. (2020)",
+        doi="10.1111/jmft.70053",
+        default_enabled=True,
+        focus_conflict_closeness=True,
+    ),
+    VariableDefinition(
+        key=AnalysisKey.SHARED_HUMOR_AFFECTION,
+        name="Humor Bersama & Kehangatan Ringan",
+        category="Keakraban & Sinkronisasi",
+        description="Mengukur tawa berbalas (shared laughter) serta ekspresi afeksi hangat di sela-sela obrolan harian.",
+        scientific_basis="Meta-analisis humor positif bersama dan affectionate texting dalam hubungan romantis.",
+        citation="Hall (2017); Coyne et al. (2011)",
+        doi="10.1111/pere.12183",
         default_enabled=True,
         focus_conflict_closeness=True,
     ),

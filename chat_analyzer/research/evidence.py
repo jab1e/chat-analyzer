@@ -20,7 +20,9 @@ DEFAULT_RESEARCH_KEYS: Dict[str, List[str]] = {
     AnalysisKey.RELATIONSHIP_STAGE: ["situationship_ambiguity", "situationship_scale", "attachment_communication"],
     AnalysisKey.LINGUISTIC_STYLE_MATCHING: ["linguistic_style_matching"],
     AnalysisKey.CONFLICT_REPAIR_RATIO: ["gottman_affect_ratio", "gottman_conflict_rebound", "conflict_repair_attempts"],
-    AnalysisKey.RESPONSIVENESS_CLOSENESS: ["peak_end_responsiveness", "conflict_repair_attempts"],
+    AnalysisKey.RESPONSIVENESS_CLOSENESS: ["peak_end_responsiveness", "capitalization_sea", "conflict_repair_attempts"],
+    AnalysisKey.DEMAND_WITHDRAW_DRY_TEXT: ["demand_withdraw_cmc"],
+    AnalysisKey.SHARED_HUMOR_AFFECTION: ["shared_humor_meta"],
 }
 
 
@@ -102,6 +104,21 @@ class ResearchEvidence:
             "citation": "Sels, Ceulemans, & Kuppens (2018). All's well that ends well? A test of the peak-end rule in couples' conflict discussions. European Journal of Social Psychology, 49(4), 794-806. DOI: 10.1002/ejsp.2547",
             "key_finding": "Puncak emosi negatif maupun positif selama konflik (bukan hanya emosi di akhir percakapan) memengaruhi perasaan pascakonflik dan persepsi responsivitas pasangan (perceived partner responsiveness).",
             "application": "Mengukur intensitas puncak negatif dibanding nada penutup saat konflik, serta seberapa sering pasangan merespons pengungkapan emosi/keterbukaan diri (turning toward)."
+        },
+        "demand_withdraw_cmc": {
+            "citation": "Mosley, Yoshida, & Turner (2025), J. Marital and Family Therapy, DOI: 10.1111/jmft.70053; Pollmann et al. (2020), Personal Relationships, DOI: 10.1111/pere.12345",
+            "key_finding": "Pola demand-withdraw (satu pihak mengejar/menuntut penjelasan, pihak lain menarik diri atau membalas minimal) memediasi penurunan kepuasan hubungan di era komunikasi digital.",
+            "application": "Mendeteksi balasan sangat singkat (dry text) dan rangkaian pesan beruntun yang dibalas dingin atau jeda diam panjang."
+        },
+        "capitalization_sea": {
+            "citation": "De Netto et al. (2026), Family Relations, DOI: 10.1111/fare.70149; Peters, Reis, & Gable (2018), Social and Personality Psychology Compass, DOI: 10.1111/spc3.12407",
+            "key_finding": "Dalam konteks Asia Tenggara (Malaysia), responsivitas pasangan saat merayakan kabar baik (capitalization) sama pentingnya dengan dukungan saat masa sulit dalam membangun keintiman dan kepercayaan.",
+            "application": "Mengukur seberapa antusias pasangan menyambut kabar baik atau pencapaian yang dibagikan di chat."
+        },
+        "shared_humor_meta": {
+            "citation": "Hall (2017), Personal Relationships, 24(2), 306-322, DOI: 10.1111/pere.12183; Coyne et al. (2011), Family Relations, 60(2), 150-162, DOI: 10.1111/j.1741-3729.2010.00639.x",
+            "key_finding": "Meta-analisis 43 studi (N = 15.177) menunjukkan humor positif bersama berasosiasi kuat dengan kepuasan hubungan, didukung ekspresi afeksi hangat di chat.",
+            "application": "Menghitung tawa bersama (reciprocal laughter) dan pesan bernada hangat/afektif dalam percakapan harian."
         }
     }
 

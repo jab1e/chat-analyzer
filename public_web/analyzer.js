@@ -122,6 +122,26 @@
       doi: "10.1111/soc4.70260",
       default_enabled: true,
       focus_conflict_closeness: true
+    },
+    {
+      key: "demand_withdraw_dry_text",
+      name: "Dry Text & Pola Kejar-Tarik",
+      category: "Konflik & Perbaikan",
+      description: "Ngelihat seberapa sering balasan singkat ('y', 'oh', 'ok') muncul dan momen satu pihak ngejar sementara satunya lagi narik diri.",
+      citation: "Mosley, Yoshida, & Turner (2025); Pollmann et al. (2020)",
+      doi: "10.1111/jmft.70053",
+      default_enabled: true,
+      focus_conflict_closeness: true
+    },
+    {
+      key: "shared_humor_affection",
+      name: "Humor Bersama & Kehangatan Ringan",
+      category: "Keakraban & Sinkronisasi",
+      description: "Mengukur tawa berbalas (wkwk/haha barengan) dan pesan afeksi hangat yang bikin obrolan nggak terasa kaku.",
+      citation: "Hall (2017); Coyne et al. (2011)",
+      doi: "10.1111/pere.12183",
+      default_enabled: true,
+      focus_conflict_closeness: true
     }
   ];
 
@@ -135,6 +155,11 @@
   const REPAIR_RE = /(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)/i;
   const DISCLOSURE_RE = /(?<!\w)(?:aku\s+(?:merasa|rasa|lagi|sedih|senang|capek|takut|khawatir|kangen|bingung|stress)|hari\s+ini\s+aku|cerita\s+dong|jujur\s+aku|i\s+feel|i'?m\s+(?:sad|happy|tired|worried|stressed)|miss\s+you|kangen\s+kamu)(?!\w)/i;
   const LOW_EFFORT_RE = /^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$/i;
+  const DRY_TEXT_RE = /^(?:y|ya|oh|o|ok|oke|hm+|hmm+|sip|k|iya|gt|gpp|ywdh)\.?$/i;
+  const CAPITALIZATION_RE = /(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|alhamdulillah|yeay|yay|akhirnya|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)/i;
+  const CELEBRATION_RE = /(?<!\w)(?:selamat|congrats|keren|hebat|bangga|ikut\s+senang|ikut\s+seneng|mantap|proud|awesome|yay)(?!\w)|🎉|🥳|👏|❤️/i;
+  const HUMOR_RE = /(?<!\w)(?:ha(?:ha)+h?|wk(?:wk)+w?k?|he(?:he)+h?|xi(?:xi)+|kwkw+)(?!\w)|😂|🤣|😆/i;
+  const AFFECTION_RE = /(?<!\w)(?:sayang|cinta|love|kangen|makasih|terima\s+kasih|semangat|peluk|hug|miss\s+you)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
     /(?:sayang|cinta|love).*?(?:kan\?|yah\?|right\?)/i,
     /(?:kamu|you).*?(?:sayang|cinta|love).*?(?:aku|me|saya)/i,
@@ -539,10 +564,22 @@
     }
 
     if (selectedKeys.includes("responsiveness_closeness")) {
-      let bids = 0, turned = 0;
+      let bids = 0, turned = 0, capBids = 0, capCelebrated = 0;
       const evidence = [];
       for (let i = 0; i < textMsgs.length; i++) {
         const m = textMsgs[i];
+        if (CAPITALIZATION_RE.test(m.content)) {
+          capBids++;
+          for (let j = i + 1; j < Math.min(i + 8, textMsgs.length); j++) {
+            if (textMsgs[j].sender !== m.sender) {
+              const gapHrs = (textMsgs[j].timestamp - m.timestamp) / 3600000;
+              if (gapHrs <= 6 && (CELEBRATION_RE.test(textMsgs[j].content) || (textMsgs[j].wordCount >= 4 && !LOW_EFFORT_RE.test(textMsgs[j].content.trim())))) {
+                capCelebrated++;
+              }
+              break;
+            }
+          }
+        }
         if (DISCLOSURE_RE.test(m.content) || m.isQuestion) {
           bids++;
           let ok = false;
@@ -560,17 +597,21 @@
         }
       }
       const pct = bids > 0 ? +(turned / bids * 100).toFixed(1) : 0;
+      const capPct = capBids > 0 ? +(capCelebrated / capBids * 100).toFixed(1) : null;
       const tone = pct >= 75 ? "good" : pct >= 50 ? "warm" : "caution";
+      const capStory = capBids > 0
+        ? ` Selain itu, saat salah satu berbagi kabar baik atau pencapaian (${capBids}x), ${capPct}% langsung dirayakan balik dengan antusias.`
+        : "";
       byKey.responsiveness_closeness = wrap(
         "responsiveness_closeness",
-        { total_bids: bids, total_turned_toward: turned, overall_responsiveness_pct: pct },
+        { total_bids: bids, total_turned_toward: turned, overall_responsiveness_pct: pct, capitalization_bids: capBids, capitalization_celebrated: capCelebrated, capitalization_rate_pct: capPct },
         `${pct}%`,
         "Merespons Cerita & Tanya",
         tone,
-        bids > 0
+        (bids > 0
           ? `Dari ${bids} momen ketika salah satu dari kalian mulai cerita soal perasaan atau lempar pertanyaan, ${turned} di antaranya (${pct}%) langsung disambut dengan balasan yang utuh dan nyambung. Obrolan kalian nggak cuma mentok di basa-basi 'udah makan belum?', tapi ada rasa hadir buat nangkep isi kepala masing-masing.`
-          : "Belum banyak momen curhat emosi atau pertanyaan pribadi yang kebaca di potongan chat ini. Bisa jadi kalian lebih sering bahas hal-hal teknis atau langsung ngobrol lewat telepon.",
-        "Nggak perlu balasan panjang kayak esai kok. Sekadar nanggapin cerita kecil pasangan dengan antusias udah cukup bikin rasa aman di hubungan makin kuat.",
+          : "Belum banyak momen curhat emosi atau pertanyaan pribadi yang kebaca di potongan chat ini. Bisa jadi kalian lebih sering bahas hal-hal teknis atau langsung ngobrol lewat telepon.") + capStory,
+        "Riset di Asia Tenggara (De Netto et al., 2026) nunjukin kalau ngerayain kabar baik pasangan sama pentingnya dengan nemenin pas lagi susah. Sekadar nanggapin antusias udah bikin rasa aman makin kuat.",
         evidence
       );
     }
@@ -792,6 +833,74 @@
       );
     }
 
+    if (selectedKeys.includes("demand_withdraw_dry_text")) {
+      const dryCounts = {};
+      const totCounts = {};
+      for (const p of participants) { dryCounts[p] = 0; totCounts[p] = 0; }
+      for (const m of textMsgs) {
+        totCounts[m.sender] = (totCounts[m.sender] || 0) + 1;
+        if (DRY_TEXT_RE.test(m.content.trim())) dryCounts[m.sender] = (dryCounts[m.sender] || 0) + 1;
+      }
+      let dwEpisodes = 0;
+      let i = 0;
+      while (i < textMsgs.length - 1) {
+        let j = i;
+        let hasPush = false;
+        while (j < textMsgs.length && textMsgs[j].sender === textMsgs[i].sender) {
+          const s = countLexicalSentiment(textMsgs[j].content);
+          if (textMsgs[j].isQuestion || s.neg > 0) hasPush = true;
+          j++;
+        }
+        if (j - i >= 2 && hasPush && j < textMsgs.length) {
+          const nxt = textMsgs[j];
+          const gapHrs = (nxt.timestamp - textMsgs[j - 1].timestamp) / 3600000;
+          if (DRY_TEXT_RE.test(nxt.content.trim()) || gapHrs >= 4) dwEpisodes++;
+        }
+        i = j > i ? j : i + 1;
+      }
+      const totalDry = Object.values(dryCounts).reduce((a, b) => a + b, 0);
+      const dryPct = +(totalDry / Math.max(textMsgs.length, 1) * 100).toFixed(1);
+      const dryParts = participants.map((p) => `${p} ${dryCounts[p]}x`).join(", ");
+      const tone = dryPct <= 10 && dwEpisodes <= 3 ? "good" : dryPct <= 22 ? "warm" : "caution";
+      byKey.demand_withdraw_dry_text = wrap(
+        "demand_withdraw_dry_text",
+        { total_dry_texts: totalDry, overall_dry_text_pct: dryPct, demand_withdraw_episodes: dwEpisodes, per_sender: dryCounts },
+        `${dryPct}%`,
+        "Porsi Dry Text",
+        tone,
+        `Sekitar ${dryPct}% pesan di chat ini berupa balasan super singkat kayak 'y', 'oh', atau 'ok' (${dryParts}). Selain itu, kebaca ${dwEpisodes} momen kejar-tarik (satu pihak ngirim pertanyaan beruntun atau lagi kesel, lalu dibalas singkat atau jeda diam cukup lama).`,
+        "Balasan singkat nggak selalu berarti cuek ya, kadang cuma lagi capek atau habis energi sosial. Kalau lagi nggak sanggup bahas panjang, bilang aja 'aku lagi capek, nanti malem kita obrolin ya' biar pasangan nggak overthinking."
+      );
+    }
+
+    if (selectedKeys.includes("shared_humor_affection")) {
+      let humorMsgs = 0, affMsgs = 0, reciprocal = 0;
+      for (let i = 0; i < textMsgs.length; i++) {
+        const m = textMsgs[i];
+        if (HUMOR_RE.test(m.content)) {
+          humorMsgs++;
+          for (let j = i + 1; j < Math.min(i + 4, textMsgs.length); j++) {
+            if (textMsgs[j].sender !== m.sender && HUMOR_RE.test(textMsgs[j].content)) {
+              reciprocal++;
+              break;
+            }
+          }
+        }
+        if (AFFECTION_RE.test(m.content)) affMsgs++;
+      }
+      const humorPct = +(humorMsgs / Math.max(textMsgs.length, 1) * 100).toFixed(1);
+      const tone = reciprocal >= 5 || humorPct >= 8 ? "good" : "warm";
+      byKey.shared_humor_affection = wrap(
+        "shared_humor_affection",
+        { humor_messages: humorMsgs, humor_pct: humorPct, reciprocal_laughter_count: reciprocal, affection_messages: affMsgs },
+        `${reciprocal}x`,
+        "Tawa Berbalas",
+        tone,
+        `Kalian punya ${humorMsgs} pesan bernada bercanda atau ketawa (${humorPct}%), dengan ${reciprocal} momen ketawa bareng yang langsung disambut balik. Ditambah lagi ada ${affMsgs} pesan bernada afeksi hangat yang nyelip di obrolan harian.`,
+        "Meta-analisis ribuan pasangan (Hall, 2017) nemuin kalau bercanda dan ketawa bareng adalah salah satu penjaga kepuasan hubungan paling kuat. Pertahankan selera humor receh kalian berdua."
+      );
+    }
+
     return selectedKeys.filter((k) => byKey[k]).map((k) => byKey[k]);
   }
 
@@ -800,11 +909,16 @@
     const conflict = byKey.conflict_repair_ratio && byKey.conflict_repair_ratio.findings;
     const lsm = byKey.linguistic_style_matching && byKey.linguistic_style_matching.findings;
     const resp = byKey.responsiveness_closeness && byKey.responsiveness_closeness.findings;
+    const humor = byKey.shared_humor_affection && byKey.shared_humor_affection.findings;
+    const dw = byKey.demand_withdraw_dry_text && byKey.demand_withdraw_dry_text.findings;
     const rt = byKey.response_time;
 
     let archetype = "Duo Cerita Sehari-hari";
     let subtitle = "Punya ritme obrolan khas yang terus tumbuh bareng waktu.";
-    if (conflict && conflict.positive_negative_ratio >= 5 && lsm && lsm.overall_lsm >= 0.85) {
+    if (humor && humor.reciprocal_laughter_count >= 10 && conflict && conflict.positive_negative_ratio >= 4) {
+      archetype = "Duo Penuh Humor & Adem";
+      subtitle = "Ketawa bareng jalan terus dan tabungan momen hangatnya jauh lebih banyak daripada tegangnya.";
+    } else if (conflict && conflict.positive_negative_ratio >= 5 && lsm && lsm.overall_lsm >= 0.85) {
       archetype = "Duo Sefrekuensi & Adem";
       subtitle = "Gaya ngetiknya nyambung banget dan tabungan momen hangatnya jauh lebih banyak daripada tegangnya.";
     } else if (conflict && conflict.repair_attempt_rate_pct !== null && conflict.repair_attempt_rate_pct >= 70) {
@@ -821,8 +935,10 @@
     const highlights = [];
     if (conflict) highlights.push({ label: "Rasio Hangat vs Tegang", value: `${conflict.positive_negative_ratio} : 1` });
     if (lsm && lsm.available) highlights.push({ label: "Sefrekuensi (LSM)", value: `${Math.round(lsm.overall_lsm * 100)}%` });
+    if (humor) highlights.push({ label: "Tawa Berbalas", value: `${humor.reciprocal_laughter_count}x` });
     if (resp) highlights.push({ label: "Responsif ke Cerita", value: `${resp.overall_responsiveness_pct}%` });
-    if (rt) highlights.push({ label: rt.headline_label, value: rt.headline_metric });
+    if (dw && highlights.length < 4) highlights.push({ label: "Porsi Dry Text", value: `${dw.overall_dry_text_pct}%` });
+    if (rt && highlights.length < 4) highlights.push({ label: rt.headline_label, value: rt.headline_metric });
     if (highlights.length < 2) {
       highlights.push({ label: "Total Pesan", value: String(summary.total_messages || 0) });
       highlights.push({ label: "Periode", value: summary.period || "-" });

@@ -1307,13 +1307,33 @@ class ChatAnalyzer:
             re.IGNORECASE,
         )
         low_effort_re = re.compile(r"^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$", re.IGNORECASE)
+        capitalization_re = re.compile(
+            r"(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|alhamdulillah|yeay|yay|"
+            r"akhirnya|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)",
+            re.IGNORECASE,
+        )
+        celebration_re = re.compile(
+            r"(?<!\w)(?:selamat|congrats|keren|hebat|bangga|ikut\s+senang|ikut\s+seneng|mantap|proud|awesome|yay)(?!\w)|🎉|🥳|👏|❤️",
+            re.IGNORECASE,
+        )
 
         text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]
         bids_by_sender: Dict[str, int] = defaultdict(int)
         turned_toward_by_partner: Dict[str, int] = defaultdict(int)
+        cap_bids = 0
+        cap_celebrated = 0
         sample_evidence: List[Dict[str, object]] = []
 
         for idx, msg in enumerate(text_msgs):
+            if capitalization_re.search(msg.content):
+                cap_bids += 1
+                for nxt in text_msgs[idx + 1: idx + 8]:
+                    if nxt.sender != msg.sender:
+                        delta_hrs = (nxt.timestamp - msg.timestamp).total_seconds() / 3600.0
+                        if delta_hrs <= 6.0 and (celebration_re.search(nxt.content) or (len(nxt.content.split()) >= 4 and not low_effort_re.match(nxt.content.strip()))):
+                            cap_celebrated += 1
+                        break
+
             if disclosure_re.search(msg.content) or msg.is_question:
                 bids_by_sender[msg.sender] += 1
                 # Look ahead for partner's response within 6 hours
@@ -1358,16 +1378,21 @@ class ChatAnalyzer:
         end_window = sentiments[neg_indices[-1]: min(neg_indices[-1] + 3, len(sentiments))] if neg_indices else []
         end_avg = round(sum(end_window) / len(end_window), 2) if end_window else 0.0
 
+        cap_rate = round(cap_celebrated / cap_bids * 100, 1) if cap_bids > 0 else None
+
         findings = {
             "total_bids": total_bids,
             "total_turned_toward": total_turned,
             "overall_responsiveness_pct": overall_responsiveness,
+            "capitalization_bids": cap_bids,
+            "capitalization_celebrated": cap_celebrated,
+            "capitalization_rate_pct": cap_rate,
             "per_sender": per_sender_resp,
             "conflict_peak_net_sentiment": peak_neg,
             "conflict_end_net_sentiment": end_avg,
             "sample_evidence": sample_evidence,
             "limitations": [
-                "Deteksi emotional bids & turning-toward menggunakan pola leksikal dan jendela balasan 6 jam.",
+                "Deteksi emotional bids, capitalization, & turning-toward menggunakan pola leksikal dan jendela balasan 6 jam.",
                 "Balasan singkat seperti 'ok' atau 'sip' dianggap respons minimal, padahal konteks bisa tetap suportif (mis. langsung menelepon).",
             ],
         }
@@ -1384,6 +1409,132 @@ class ChatAnalyzer:
             key=AnalysisKey.RESPONSIVENESS_CLOSENESS,
             name="Responsivitas Emosional & Keakraban (Bids & Peak-End)",
             description="Mengukur emotional bids, turning-toward responsiveness, dan dinamika puncak-akhir saat konflik (Sels et al., 2018; Reis & Shaver, 1988).",
+            findings=findings,
+            insight=insight,
+            recommendation=recommendation,
+        )
+
+    def analyze_demand_withdraw_dry_text(self) -> AnalysisResult:
+        """Hitung dry text rate dan pola kejar-tarik (demand-withdraw) (Mosley et al., 2025; Pollmann et al., 2020)."""
+        dry_re = re.compile(r"^(?:y|ya|oh|o|ok|oke|hm+|hmm+|sip|k|iya|gt|gpp|ywdh)\.?$", re.IGNORECASE)
+        text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]
+        dry_counts: Dict[str, int] = defaultdict(int)
+        total_counts: Dict[str, int] = defaultdict(int)
+
+        for m in text_msgs:
+            total_counts[m.sender] += 1
+            if dry_re.match(m.content.strip()):
+                dry_counts[m.sender] += 1
+
+        demand_withdraw_episodes = 0
+        i = 0
+        while i < len(text_msgs) - 1:
+            # Demand: >= 2 consecutive messages from same sender containing at least 1 question or negative marker
+            j = i
+            has_push = False
+            while j < len(text_msgs) and text_msgs[j].sender == text_msgs[i].sender:
+                _, n_hit = _extract_lexical_signals(text_msgs[j].content)
+                if text_msgs[j].is_question or n_hit > 0:
+                    has_push = True
+                j += 1
+            burst_len = j - i
+            if burst_len >= 2 and has_push and j < len(text_msgs):
+                nxt = text_msgs[j]
+                gap_hrs = (nxt.timestamp - text_msgs[j - 1].timestamp).total_seconds() / 3600.0
+                if dry_re.match(nxt.content.strip()) or gap_hrs >= 4.0:
+                    demand_withdraw_episodes += 1
+            i = j if j > i else i + 1
+
+        per_sender = {}
+        for p in self.participants:
+            tot = total_counts.get(p, 0)
+            dry = dry_counts.get(p, 0)
+            per_sender[p] = {
+                "total_messages": tot,
+                "dry_text_count": dry,
+                "dry_text_pct": round(dry / tot * 100, 1) if tot > 0 else 0.0,
+            }
+
+        total_dry = sum(dry_counts.values())
+        overall_dry_pct = round(total_dry / max(len(text_msgs), 1) * 100, 1)
+        findings = {
+            "total_text_messages": len(text_msgs),
+            "total_dry_texts": total_dry,
+            "overall_dry_text_pct": overall_dry_pct,
+            "demand_withdraw_episodes": demand_withdraw_episodes,
+            "per_sender": per_sender,
+            "limitations": [
+                "Balasan singkat seperti 'ok' atau 'iya' untuk logistik/janji bertemu bukan selalu dry text emosional.",
+                "Jeda >= 4 jam bisa terjadi karena jam kerja/tidur, bukan silent treatment yang disengaja.",
+            ],
+        }
+        insight = (
+            f"Persentase balasan sangat singkat (dry text): **{overall_dry_pct}%** ({total_dry} pesan). "
+            f"Terdeteksi **{demand_withdraw_episodes}** momen kejar-tarik (demand-withdraw)."
+        )
+        recommendation = (
+            "Jika pola kejar-tarik sering muncul, bedakan antara kelelahan digital (butuh jeda istirahat) "
+            "dengan menghindar dari masalah dengan memberi kabar singkat seperti 'lagi capek, kita bahas nanti ya'."
+        )
+        return AnalysisResult(
+            key=AnalysisKey.DEMAND_WITHDRAW_DRY_TEXT,
+            name="Dry Text & Pola Kejar-Tarik (Demand-Withdraw)",
+            description="Mengukur frekuensi balasan singkat (dry text) dan momen kejar-tarik (Mosley et al., 2025; Pollmann et al., 2020).",
+            findings=findings,
+            insight=insight,
+            recommendation=recommendation,
+        )
+
+    def analyze_shared_humor_affection(self) -> AnalysisResult:
+        """Hitung tawa berbalas (shared laughter) dan ekspresi afeksi hangat (Hall, 2017; Coyne et al., 2011)."""
+        humor_re = re.compile(
+            r"(?<!\w)(?:ha(?:ha)+h?|wk(?:wk)+w?k?|he(?:he)+h?|xi(?:xi)+|kwkw+)(?!\w)|😂|🤣|😆",
+            re.IGNORECASE,
+        )
+        affection_re = re.compile(
+            r"(?<!\w)(?:sayang|cinta|love|kangen|makasih|terima\s+kasih|semangat|peluk|hug|miss\s+you)(?!\w)|❤️|🥰|😘|🤗",
+            re.IGNORECASE,
+        )
+        text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]
+        humor_msgs = 0
+        affection_msgs = 0
+        reciprocal_laughter = 0
+
+        for idx, m in enumerate(text_msgs):
+            is_h = bool(humor_re.search(m.content))
+            is_a = bool(affection_re.search(m.content))
+            if is_h:
+                humor_msgs += 1
+                for nxt in text_msgs[idx + 1: idx + 4]:
+                    if nxt.sender != m.sender and humor_re.search(nxt.content):
+                        reciprocal_laughter += 1
+                        break
+            if is_a:
+                affection_msgs += 1
+
+        humor_pct = round(humor_msgs / max(len(text_msgs), 1) * 100, 1)
+        findings = {
+            "total_text_messages": len(text_msgs),
+            "humor_messages": humor_msgs,
+            "humor_pct": humor_pct,
+            "reciprocal_laughter_count": reciprocal_laughter,
+            "affection_messages": affection_msgs,
+            "limitations": [
+                "Penanda tawa teks (wkwk, haha, 😂) tidak selalu membedakan tawa tulus vs tawa canggung/sarkastik.",
+            ],
+        }
+        insight = (
+            f"Terdeteksi **{humor_msgs}** pesan bernada humor/tawa ({humor_pct}%), dengan **{reciprocal_laughter}** momen tawa berbalas "
+            f"serta **{affection_msgs}** pesan ekspresi afeksi hangat."
+        )
+        recommendation = (
+            "Meta-analisis Hall (2017) menunjukkan humor positif bersama berkaitan erat dengan kepuasan hubungan. "
+            "Jaga ruang bercanda ringan di sela kesibukan harian."
+        )
+        return AnalysisResult(
+            key=AnalysisKey.SHARED_HUMOR_AFFECTION,
+            name="Humor Bersama & Kehangatan Ringan",
+            description="Mengukur tawa berbalas (shared laughter) dan ekspresi afeksi hangat (Hall, 2017; Coyne et al., 2011).",
             findings=findings,
             insight=insight,
             recommendation=recommendation,
@@ -1407,6 +1558,8 @@ class ChatAnalyzer:
             AnalysisKey.LINGUISTIC_STYLE_MATCHING: self.analyze_linguistic_style_matching,
             AnalysisKey.CONFLICT_REPAIR_RATIO: self.analyze_conflict_repair_ratio,
             AnalysisKey.RESPONSIVENESS_CLOSENESS: self.analyze_responsiveness_closeness,
+            AnalysisKey.DEMAND_WITHDRAW_DRY_TEXT: self.analyze_demand_withdraw_dry_text,
+            AnalysisKey.SHARED_HUMOR_AFFECTION: self.analyze_shared_humor_affection,
         }
         results: List[AnalysisResult] = []
         seen = set()

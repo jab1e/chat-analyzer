@@ -92,3 +92,30 @@ def test_conflict_repair_zero_episodes_returns_none_and_ignores_negative_sayang(
     assert res.findings["repair_attempt_rate_pct"] is None
     assert res.findings["post_conflict_rebound_rate_pct"] is None
     assert res.findings["per_sender"]["A"]["repair_attempts"] == 0
+
+
+def test_demand_withdraw_and_shared_humor_and_capitalization():
+    base = datetime(2025, 4, 5, 19, 0)
+    msgs = [
+        _mk_msg(0, "A", "Kenapa sih kamu diem aja?", base),
+        _mk_msg(1, "A", "Aku kecewa nih", base + timedelta(minutes=1)),
+        _mk_msg(2, "B", "ok", base + timedelta(minutes=3)),
+        _mk_msg(3, "A", "Aku lulus sidang hari ini alhamdulillah!", base + timedelta(hours=2)),
+        _mk_msg(4, "B", "Selamat ya sayang keren banget, ikut senang! 🎉", base + timedelta(hours=2, minutes=2)),
+        _mk_msg(5, "A", "wkwkwk makasih ya", base + timedelta(hours=2, minutes=3)),
+        _mk_msg(6, "B", "hahaha sama-sama ❤️", base + timedelta(hours=2, minutes=4)),
+    ]
+    analyzer = ChatAnalyzer(msgs, {"A", "B"})
+    dw = analyzer.analyze_demand_withdraw_dry_text()
+    assert dw.findings["total_dry_texts"] == 1
+    assert dw.findings["demand_withdraw_episodes"] == 1
+
+    resp = analyzer.analyze_responsiveness_closeness()
+    assert resp.findings["capitalization_bids"] == 1
+    assert resp.findings["capitalization_celebrated"] == 1
+    assert resp.findings["capitalization_rate_pct"] == 100.0
+
+    humor = analyzer.analyze_shared_humor_affection()
+    assert humor.findings["humor_messages"] == 2
+    assert humor.findings["reciprocal_laughter_count"] == 1
+    assert humor.findings["affection_messages"] >= 2
