@@ -3,105 +3,202 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Chat Analyzer — Analisis Pola Konflik & Keakraban WhatsApp</title>
+<title>Chat Analyzer — Jurnal Refleksi Konflik & Keakraban</title>
 <style>
-  :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --accent:#4f46e5; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
-  .wrap { max-width:980px; margin:0 auto; padding:22px 16px 64px; }
-  .hero { background:linear-gradient(135deg,#312e81,#4f46e5); color:#fff; border-radius:16px; padding:24px; margin-bottom:18px; }
-  .hero h1 { margin:0 0 6px; font-size:1.5rem; }
-  .hero p { margin:0; opacity:0.93; font-size:0.95rem; }
-  .badge-priv { display:inline-block; margin-top:10px; background:rgba(255,255,255,0.16); padding:5px 11px; border-radius:999px; font-size:0.82rem; font-weight:600; }
-  .guide-box { background:#eef2ff; border:1px solid #c7d2fe; border-radius:12px; padding:12px 16px; margin-bottom:18px; font-size:0.9rem; }
-  .guide-box summary { cursor:pointer; font-weight:700; color:#312e81; }
-  .step-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:16px; }
-  .step-title { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-  .step-title h2 { margin:0; font-size:1.12rem; }
-  .preset-bar { display:flex; gap:8px; flex-wrap:wrap; }
-  .btn-ghost { background:#f1f5f9; color:var(--text); border:1px solid var(--border); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.84rem; font-weight:600; }
-  .btn-primary { background:var(--accent); color:#fff; border:none; padding:11px 22px; border-radius:10px; cursor:pointer; font-size:0.95rem; font-weight:600; }
-  .btn-download { background:#0f172a; color:#fff; border:none; padding:10px 16px; border-radius:10px; cursor:pointer; font-size:0.9rem; font-weight:600; }
-  .cat-title { margin:16px 0 8px; font-size:0.86rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--accent); font-weight:700; }
-  .var-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(275px,1fr)); gap:10px; }
-  .var-item { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--border); border-radius:10px; padding:11px 12px; cursor:pointer; background:#fff; }
-  .var-item:hover { border-color:var(--accent); background:#fafbff; }
-  .var-item input { margin-top:4px; accent-color:var(--accent); }
-  .var-name { font-weight:600; font-size:0.92rem; }
-  .var-desc { font-size:0.81rem; color:var(--muted); margin-top:2px; }
-  .var-cite { font-size:0.75rem; color:#64748b; margin-top:4px; }
-  .upload-box { border:2px dashed #cbd5e1; border-radius:12px; padding:18px; text-align:center; background:#f8fafc; }
-  .options-row { display:flex; gap:18px; flex-wrap:wrap; margin-top:12px; align-items:center; font-size:0.9rem; }
-  .error-msg { margin-top:10px; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:8px; font-size:0.9rem; }
-  .hidden { display:none; }
-  .summary-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:10px; margin:12px 0 16px; }
-  .stat-box { background:#f1f5f9; border-radius:10px; padding:10px 12px; font-size:0.85rem; }
-  .stat-box strong { display:block; font-size:1rem; }
-  .download-bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
-  .preview-card { background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:12px; }
-  .insight { background:#eef2ff; border-left:4px solid var(--accent); padding:10px 12px; border-radius:8px; margin:8px 0; font-size:0.92rem; }
-  .cite-tag { font-size:0.8rem; color:var(--muted); margin-top:6px; }
-  @media print { .no-print { display:none; } }
+  :root {
+    --paper: #FAF9F6;
+    --card: #FFFFFF;
+    --soft: #F5F5F4;
+    --ink: #1C1917;
+    --ink2: #57534E;
+    --muted: #78716C;
+    --line: rgba(28, 25, 23, 0.09);
+    --accent: #B45309;
+    --accent-hover: #92400E;
+    --accent-soft: #FEF3C7;
+    --good: #15803D;
+    --good-soft: #DCFCE7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 28px 20px 72px; }
+  .header { padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .header h1 { margin: 0 0 8px; font-size: 1.7rem; line-height: 1.25; letter-spacing: -0.02em; }
+  .header p { margin: 0; color: var(--ink2); font-size: 0.98rem; }
+  .privacy-note { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 12px; background: var(--soft); border-radius: 8px; font-size: 0.84rem; color: var(--ink2); }
+
+  .stepper { display: flex; gap: 8px; margin-bottom: 24px; overflow-x: auto; padding-bottom: 4px; }
+  .step-pill { flex: 1; min-width: 110px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 0.84rem; font-weight: 600; color: var(--muted); cursor: pointer; text-align: left; min-height: 44px; }
+  .step-pill.active { border-color: var(--accent); color: var(--ink); background: var(--card); box-shadow: 0 1px 3px rgba(28,25,23,0.06); }
+  .step-pill.done { color: var(--good); border-color: rgba(21,128,61,0.25); }
+  .step-num { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.76rem; background: var(--soft); color: var(--ink2); flex-shrink: 0; }
+  .step-pill.active .step-num { background: var(--accent); color: #fff; }
+  .step-pill.done .step-num { background: var(--good-soft); color: var(--good); }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-bottom: 20px; }
+  .panel-head { margin-bottom: 16px; }
+  .panel-head h2 { margin: 0 0 6px; font-size: 1.25rem; line-height: 1.3; }
+  .panel-head p { margin: 0; font-size: 0.92rem; color: var(--ink2); }
+
+  .preset-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .btn-ghost { background: var(--soft); color: var(--ink); border: 1px solid var(--line); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-size: 0.86rem; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-ghost:hover { background: #E7E5E4; }
+  .btn-primary { background: var(--accent); color: #fff; border: none; padding: 12px 22px; border-radius: 10px; cursor: pointer; font-size: 0.96rem; font-weight: 600; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--ink); color: #fff; border: none; padding: 11px 18px; border-radius: 10px; cursor: pointer; font-size: 0.9rem; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+
+  .cat-label { margin: 20px 0 10px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+  .var-list { display: flex; flex-direction: column; gap: 10px; }
+  .var-row { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--card); transition: border-color 0.15s; }
+  .var-row:hover { border-color: rgba(180,83,9,0.45); }
+  .var-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; }
+  .var-title { font-weight: 600; font-size: 0.96rem; color: var(--ink); }
+  .var-desc { font-size: 0.88rem; color: var(--ink2); margin-top: 3px; line-height: 1.5; }
+  .var-cite { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+
+  .guide-details { background: var(--soft); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; font-size: 0.9rem; color: var(--ink2); }
+  .guide-details summary { cursor: pointer; font-weight: 600; color: var(--ink); min-height: 28px; display: flex; align-items: center; gap: 8px; }
+  .guide-details ol { margin: 10px 0 0 18px; padding: 0; }
+  .guide-details li { margin-bottom: 4px; }
+
+  .dropzone { border: 1.5px dashed rgba(28,25,23,0.22); border-radius: 14px; padding: 28px 18px; text-align: center; background: var(--paper); }
+  .dropzone input[type="file"] { max-width: 100%; font-size: 0.9rem; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; margin-top: 12px; border-top: 1px solid var(--line); }
+  .toggle-row label { font-size: 0.92rem; font-weight: 500; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .toggle-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+  .nav-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+  .error-box { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; font-size: 0.9rem; }
+  .hidden { display: none; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+  .stat-tile { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat-tile span { display: block; font-size: 0.78rem; color: var(--muted); }
+  .stat-tile strong { font-size: 1.02rem; color: var(--ink); }
+
+  .download-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  .result-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-bottom: 16px; }
+  .result-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .result-top h3 { margin: 0 0 4px; font-size: 1.12rem; line-height: 1.35; }
+  .result-sub { font-size: 0.86rem; color: var(--muted); margin: 0; }
+  .metric-box { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; text-align: right; min-width: 108px; }
+  .metric-box strong { display: block; font-size: 1.25rem; color: var(--accent); line-height: 1.2; }
+  .metric-box.good strong { color: var(--good); }
+  .metric-box span { font-size: 0.74rem; color: var(--muted); }
+  .result-insight { font-size: 1rem; color: var(--ink); margin: 0 0 12px; }
+  .result-tip { background: var(--paper); padding: 12px 14px; border-radius: 10px; font-size: 0.9rem; color: var(--ink2); margin-bottom: 10px; }
+  .cite-details { font-size: 0.84rem; color: var(--ink2); margin-top: 8px; }
+  .cite-details summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 4px 0; }
+
+  @media (max-width: 520px) {
+    .wrap { padding: 20px 16px 56px; }
+    .panel, .result-card { padding: 18px; }
+    .metric-box { text-align: left; width: 100%; }
+    .btn-primary, .btn-secondary { width: 100%; justify-content: center; }
+  }
+  @media print { .no-print { display: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="hero">
-    <h1>Chat Analyzer — Pola Konflik &amp; Keakraban</h1>
-    <p>Alat analisis chat WhatsApp (.txt) berbasis sumber ilmiah nyata untuk pribadi &amp; pasangan.</p>
-    <span class="badge-priv">🔒 100% Jalan di Browser Anda · File Chat Tidak Pernah Dikirim ke Server</span>
+  <header class="header">
+    <div class="eyebrow">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Jurnal Refleksi Komunikasi
+    </div>
+    <h1>Pahami Pola Konflik &amp; Keakraban Chat Kalian</h1>
+    <p>Unggah export chat WhatsApp (.txt) untuk melihat ritme obrolan, sinkronisasi gaya bahasa, dan cara kalian berbaikan — berbasis riset komunikasi pasangan.</p>
+    <div class="privacy-note">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <span>100% diproses di browser perangkat Anda. File chat tidak pernah dikirim ke server mana pun.</span>
+    </div>
   </header>
 
-  <details class="guide-box no-print">
-    <summary>📱 Belum punya file .txt? Lihat cara Export Chat WhatsApp (Android &amp; iPhone)</summary>
-    <ol style="margin:8px 0 0 18px;padding:0;">
-      <li>Buka chat pasangan di WhatsApp.</li>
-      <li>Ketuk menu (titik tiga di Android / nama kontak di iPhone) → pilih <strong>Export Chat</strong> (Ekspor Chat).</li>
-      <li>Pilih <strong>Without Media</strong> (Tanpa Media) agar menghasilkan file <code>.txt</code> (atau ekstrak <code>.txt</code> dari file <code>.zip</code>).</li>
-      <li>Pilih variabel di bawah, unggah file <code>.txt</code> tersebut, lalu klik <strong>Proses Analisis</strong>.</li>
-    </ol>
-  </details>
+  <nav class="stepper no-print" aria-label="Langkah analisis">
+    <button type="button" class="step-pill active" id="navStep1"><span class="step-num">1</span> Pilih Variabel</button>
+    <button type="button" class="step-pill" id="navStep2"><span class="step-num">2</span> Unggah Chat</button>
+    <button type="button" class="step-pill" id="navStep3"><span class="step-num">3</span> Hasil Refleksi</button>
+  </nav>
 
-  <section class="step-card no-print">
-    <div class="step-title">
-      <h2>1. Pilih Variabel Ilmiah yang Ingin Dihitung</h2>
-      <div class="preset-bar">
-        <button type="button" class="btn-ghost" id="btnFocus">Fokus Konflik &amp; Keakraban</button>
-        <button type="button" class="btn-ghost" id="btnAll">Pilih Semua</button>
-        <button type="button" class="btn-ghost" id="btnNone">Kosongkan</button>
-      </div>
+  <!-- STEP 1 -->
+  <section id="step1Panel" class="panel no-print">
+    <div class="panel-head">
+      <h2>Pilih hal yang ingin dilihat terlebih dahulu</h2>
+      <p>Kami sudah menandai variabel inti untuk pola konflik dan keakraban. Kamu bebas menambah atau mengurangi pilihan.</p>
+    </div>
+    <div class="preset-bar">
+      <button type="button" class="btn-ghost" id="btnFocus">Fokus Konflik &amp; Keakraban</button>
+      <button type="button" class="btn-ghost" id="btnAll">Pilih Semua</button>
+      <button type="button" class="btn-ghost" id="btnNone">Kosongkan</button>
+      <button type="button" class="btn-ghost" id="btnToggleCite">Tampilkan Sumber Ilmiah</button>
     </div>
     <div id="variablesContainer"></div>
+    <div id="errStep1" class="error-box hidden"></div>
+    <div class="nav-actions">
+      <span id="selectedCount" style="font-size:0.88rem;color:var(--ink2);"></span>
+      <button type="button" class="btn-primary" id="btnToStep2">
+        Lanjut Unggah Chat
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+      </button>
+    </div>
   </section>
 
-  <section class="step-card no-print">
-    <div class="step-title">
-      <h2>2. Unggah File Chat WhatsApp (.txt) &amp; Proses</h2>
+  <!-- STEP 2 -->
+  <section id="step2Panel" class="panel hidden no-print">
+    <div class="panel-head">
+      <h2>Unggah file Export Chat WhatsApp (.txt)</h2>
+      <p>Pilih file percakapan berdua agar hasilnya paling akurat.</p>
     </div>
-    <div class="upload-box">
+    <details class="guide-details">
+      <summary>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        Cara ekspor chat dari WhatsApp (Android &amp; iPhone)
+      </summary>
+      <ol>
+        <li>Buka obrolan dengan pasangan di WhatsApp.</li>
+        <li>Ketuk menu (titik tiga di Android atau nama kontak di iPhone), lalu pilih <strong>Export Chat</strong>.</li>
+        <li>Pilih <strong>Without Media</strong> (Tanpa Media) agar menghasilkan file <code>.txt</code> (ekstrak jika berupa <code>.zip</code>).</li>
+      </ol>
+    </details>
+    <div class="dropzone">
       <input type="file" id="chatFile" accept=".txt" />
-      <div id="fileStatus" style="margin-top:8px;font-size:0.88rem;color:#475569;">Pilih file <code>.txt</code> hasil export WhatsApp.</div>
+      <div id="fileStatus" style="margin-top:10px;font-size:0.88rem;color:var(--ink2);">Belum ada file dipilih.</div>
     </div>
-    <div class="options-row">
-      <label><input type="checkbox" id="anonymizeToggle" checked /> Anonimisasi nama peserta (A / B)</label>
+    <div class="toggle-row">
+      <label><input type="checkbox" id="anonymizeToggle" checked /> Samarkan nama peserta menjadi A dan B</label>
+    </div>
+    <div id="errStep2" class="error-box hidden"></div>
+    <div class="nav-actions">
+      <button type="button" class="btn-ghost" id="btnBackTo1">Kembali Pilih Variabel</button>
       <button type="button" class="btn-primary" id="btnProcess">Proses Analisis</button>
     </div>
-    <div id="errorBox" class="error-msg hidden"></div>
   </section>
 
-  <section id="resultsSection" class="hidden">
-    <div class="step-card">
-      <div class="step-title">
-        <h2>3. Preview Hasil &amp; Unduh Laporan</h2>
+  <!-- STEP 3 -->
+  <section id="step3Panel" class="hidden">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Ringkasan Refleksi Kalian</h2>
+        <p>Gunakan temuan di bawah sebagai bahan obrolan santai bersama pasangan, bukan sebagai vonis atau diagnosis.</p>
       </div>
+      <div id="summaryStrip" class="summary-grid"></div>
       <div class="download-bar no-print">
-        <button type="button" class="btn-download" id="btnDlHtml">Unduh HTML Interaktif (.html)</button>
-        <button type="button" class="btn-download" id="btnDlDocx">Unduh Dokumen Word (.docx)</button>
-        <button type="button" class="btn-ghost" onclick="window.print()">Cetak / Simpan PDF</button>
+        <button type="button" class="btn-secondary" id="btnDlHtml">Unduh Laporan HTML</button>
+        <button type="button" class="btn-secondary" id="btnDlDocx">Unduh Dokumen Word (.docx)</button>
+        <button type="button" class="btn-ghost" onclick="window.print()">Cetak / PDF</button>
+        <button type="button" class="btn-ghost" id="btnEditVars">Ubah Variabel</button>
       </div>
-      <div id="summaryStrip" class="summary-strip"></div>
-      <div id="previewCards"></div>
     </div>
+    <div id="previewCards"></div>
   </section>
 </div>
 
@@ -112,24 +209,37 @@
   const { VARIABLE_CATALOG, parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
   const { generateStandaloneHtml, generateDocxBlob } = window.ChatExporters;
 
+  const step1 = document.getElementById("step1Panel");
+  const step2 = document.getElementById("step2Panel");
+  const step3 = document.getElementById("step3Panel");
+  const nav1 = document.getElementById("navStep1");
+  const nav2 = document.getElementById("navStep2");
+  const nav3 = document.getElementById("navStep3");
   const varsEl = document.getElementById("variablesContainer");
+  const countEl = document.getElementById("selectedCount");
   const fileEl = document.getElementById("chatFile");
   const fileStatus = document.getElementById("fileStatus");
-  const errorBox = document.getElementById("errorBox");
-  const resultsSection = document.getElementById("resultsSection");
+  const err1 = document.getElementById("errStep1");
+  const err2 = document.getElementById("errStep2");
   const summaryStrip = document.getElementById("summaryStrip");
   const previewCards = document.getElementById("previewCards");
 
+  let showCitations = false;
   let lastSummary = null;
   let lastResults = null;
 
-  function showError(msg) {
-    errorBox.textContent = msg;
-    errorBox.classList.remove("hidden");
+  function goToStep(n) {
+    [step1, step2, step3].forEach((el, idx) => el.classList.toggle("hidden", idx + 1 !== n));
+    [nav1, nav2, nav3].forEach((el, idx) => {
+      el.classList.toggle("active", idx + 1 === n);
+      el.classList.toggle("done", idx + 1 < n);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  function clearError() {
-    errorBox.classList.add("hidden");
-    errorBox.textContent = "";
+
+  function updateCount() {
+    const n = document.querySelectorAll(".var-cb:checked").length;
+    countEl.textContent = `${n} variabel dipilih`;
   }
 
   function renderCatalog() {
@@ -141,61 +251,95 @@
     varsEl.innerHTML = "";
     Object.keys(groups).forEach((cat) => {
       const h = document.createElement("div");
-      h.className = "cat-title";
+      h.className = "cat-label";
       h.textContent = cat;
       varsEl.appendChild(h);
-      const grid = document.createElement("div");
-      grid.className = "var-grid";
+      const list = document.createElement("div");
+      list.className = "var-list";
       groups[cat].forEach((v) => {
         const label = document.createElement("label");
-        label.className = "var-item";
+        label.className = "var-row";
         label.innerHTML = `
           <input type="checkbox" class="var-cb" value="${v.key}" ${v.default_enabled ? "checked" : ""} />
           <div>
-            <div class="var-name">${v.name}</div>
+            <div class="var-title">${v.name}</div>
             <div class="var-desc">${v.description}</div>
-            <div class="var-cite">Sumber: ${v.citation} (DOI: ${v.doi})</div>
+            <div class="var-cite ${showCitations ? "" : "hidden"}">Sumber: ${v.citation} (DOI: ${v.doi})</div>
           </div>
         `;
-        grid.appendChild(label);
+        list.appendChild(label);
       });
-      varsEl.appendChild(grid);
+      varsEl.appendChild(list);
     });
+    document.querySelectorAll(".var-cb").forEach((cb) => cb.addEventListener("change", updateCount));
+    updateCount();
   }
   renderCatalog();
 
+  document.getElementById("btnToggleCite").onclick = function () {
+    showCitations = !showCitations;
+    this.textContent = showCitations ? "Sembunyikan Sumber Ilmiah" : "Tampilkan Sumber Ilmiah";
+    document.querySelectorAll(".var-cite").forEach((el) => el.classList.toggle("hidden", !showCitations));
+  };
   document.getElementById("btnFocus").onclick = () => {
     const focus = new Set(VARIABLE_CATALOG.filter((v) => v.focus_conflict_closeness).map((v) => v.key));
     document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = focus.has(cb.value)));
+    updateCount();
   };
-  document.getElementById("btnAll").onclick = () => document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = true));
-  document.getElementById("btnNone").onclick = () => document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = false));
+  document.getElementById("btnAll").onclick = () => {
+    document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = true));
+    updateCount();
+  };
+  document.getElementById("btnNone").onclick = () => {
+    document.querySelectorAll(".var-cb").forEach((cb) => (cb.checked = false));
+    updateCount();
+  };
+
+  document.getElementById("btnToStep2").onclick = () => {
+    err1.classList.add("hidden");
+    const n = document.querySelectorAll(".var-cb:checked").length;
+    if (!n) {
+      err1.textContent = "Pilih minimal 1 variabel terlebih dahulu.";
+      err1.classList.remove("hidden");
+      return;
+    }
+    goToStep(2);
+  };
+  document.getElementById("btnBackTo1").onclick = () => goToStep(1);
+  document.getElementById("btnEditVars").onclick = () => goToStep(1);
+  nav1.onclick = () => goToStep(1);
+  nav2.onclick = () => { if (document.querySelectorAll(".var-cb:checked").length) goToStep(2); };
+  nav3.onclick = () => { if (lastResults) goToStep(3); };
 
   fileEl.onchange = () => {
     if (fileEl.files && fileEl.files[0]) {
-      fileStatus.textContent = `Siap diproses: ${fileEl.files[0].name} (${Math.round(fileEl.files[0].size / 1024)} KB)`;
+      fileStatus.textContent = `File siap: ${fileEl.files[0].name} (${Math.round(fileEl.files[0].size / 1024)} KB)`;
     }
   };
 
   document.getElementById("btnProcess").onclick = () => {
-    clearError();
+    err2.classList.add("hidden");
     const selected = Array.from(document.querySelectorAll(".var-cb:checked")).map((cb) => cb.value);
-    if (!selected.length) return showError("Pilih minimal 1 variabel terlebih dahulu.");
     const file = fileEl.files && fileEl.files[0];
-    if (!file) return showError("Unggah file export WhatsApp (.txt) terlebih dahulu.");
-
+    if (!file) {
+      err2.textContent = "Unggah file export WhatsApp (.txt) terlebih dahulu.";
+      err2.classList.remove("hidden");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const anonymize = document.getElementById("anonymizeToggle").checked;
       const parsed = parseWhatsAppText(reader.result, anonymize);
       if (!parsed.messages.length) {
-        return showError("Tidak ada pesan WhatsApp yang terbaca. Pastikan file berformat export .txt WhatsApp yang valid.");
+        err2.textContent = "Tidak ada pesan WhatsApp yang terbaca. Pastikan format file benar (.txt export WhatsApp).";
+        err2.classList.remove("hidden");
+        return;
       }
       const results = analyzeSelected(parsed, selected);
       const start = parsed.messages[0].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
       const end = parsed.messages[parsed.messages.length - 1].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
       lastSummary = {
-        filename: anonymize ? "[ANONYMIZED_SOURCE]" : file.name,
+        filename: anonymize ? "[Nama Disamarkan]" : file.name,
         stem: file.name.replace(/\.txt$/i, "") || "chat_analysis",
         period: `${start} – ${end}`,
         total_messages: parsed.messages.length,
@@ -203,26 +347,37 @@
       };
       lastResults = results;
 
-      resultsSection.classList.remove("hidden");
       summaryStrip.innerHTML = `
-        <div class="stat-box"><span>Periode</span><strong>${lastSummary.period}</strong></div>
-        <div class="stat-box"><span>Total Pesan</span><strong>${lastSummary.total_messages}</strong></div>
-        <div class="stat-box"><span>Peserta</span><strong>${lastSummary.participants.join(", ")}</strong></div>
-        <div class="stat-box"><span>Variabel Dihitung</span><strong>${results.length}</strong></div>
+        <div class="stat-tile"><span>Periode</span><strong>${lastSummary.period}</strong></div>
+        <div class="stat-tile"><span>Total Pesan</span><strong>${lastSummary.total_messages}</strong></div>
+        <div class="stat-tile"><span>Peserta</span><strong>${lastSummary.participants.join(", ")}</strong></div>
+        <div class="stat-tile"><span>Variabel</span><strong>${results.length}</strong></div>
       `;
       previewCards.innerHTML = "";
       results.forEach((r) => {
-        const card = document.createElement("div");
-        card.className = "preview-card";
+        const card = document.createElement("article");
+        card.className = "result-card";
         card.innerHTML = `
-          <h3 style="margin:0 0 4px;">${r.name}</h3>
-          <div style="font-size:0.85rem;color:#475569;">${r.description}</div>
-          <div class="insight">${r.insight}</div>
-          <div style="font-size:0.88rem;"><strong>Saran Refleksi:</strong> ${r.recommendation}</div>
-          <div class="cite-tag"><strong>Sumber Ilmiah:</strong> ${r.citation} (DOI: ${r.doi})</div>
+          <div class="result-top">
+            <div>
+              <h3>${r.name}</h3>
+              <p class="result-sub">${r.description}</p>
+            </div>
+            <div class="metric-box ${r.tone === "good" ? "good" : ""}">
+              <strong>${r.headline_metric || ""}</strong>
+              <span>${r.headline_label || ""}</span>
+            </div>
+          </div>
+          <p class="result-insight">${r.insight}</p>
+          <div class="result-tip"><strong>Bahan Refleksi:</strong> ${r.recommendation}</div>
+          <details class="cite-details">
+            <summary>Dasar Ilmiah &amp; Referensi</summary>
+            <p style="margin:6px 0 0;">${r.citation} · DOI: ${r.doi}</p>
+          </details>
         `;
         previewCards.appendChild(card);
       });
+      goToStep(3);
     };
     reader.readAsText(file, "utf-8");
   };
@@ -241,13 +396,12 @@
   document.getElementById("btnDlHtml").onclick = () => {
     if (!lastSummary || !lastResults) return;
     const html = generateStandaloneHtml(lastSummary, lastResults);
-    triggerDownload(new Blob([html], { type: "text/html;charset=utf-8" }), `${lastSummary.stem}_report.html`);
+    triggerDownload(new Blob([html], { type: "text/html;charset=utf-8" }), `${lastSummary.stem}_refleksi.html`);
   };
-
   document.getElementById("btnDlDocx").onclick = () => {
     if (!lastSummary || !lastResults) return;
     const blob = generateDocxBlob(lastSummary, lastResults);
-    triggerDownload(blob, `${lastSummary.stem}_report.docx`);
+    triggerDownload(blob, `${lastSummary.stem}_refleksi.docx`);
   };
 })();
 </script>

@@ -1,8 +1,7 @@
-"""Standalone interactive HTML report generator (zero external dependencies)."""
+"""Standalone interactive HTML report generator (Editorial Warm Paper)."""
 
 from datetime import datetime
 import html as _html
-import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -29,15 +28,13 @@ class HtmlReportGenerator:
         if not isinstance(monthly, list) or len(monthly) < 2:
             return ""
 
-        width, height = 680, 210
-        pad_l, pad_r, pad_t, pad_b = 44, 20, 24, 34
+        width, height = 640, 195
+        pad_l, pad_r, pad_t, pad_b = 40, 20, 20, 32
         plot_w = width - pad_l - pad_r
         plot_h = height - pad_t - pad_b
 
-        points_pos = []
-        points_neg = []
-        labels = []
-        max_val = 1.0
+        points_pos, points_neg, labels = [], [], []
+        max_val = 0.05
         for item in monthly:
             pos = float(item.get("positive_rate", item.get("positive", 0)) or 0)
             neg = float(item.get("negative_rate", item.get("negative", 0)) or 0)
@@ -47,33 +44,31 @@ class HtmlReportGenerator:
             points_neg.append(neg)
 
         n = len(monthly)
-        coords_pos = []
-        coords_neg = []
-        x_labels_svg = []
+        coords_pos, coords_neg, x_labels_svg = [], [], []
         for idx in range(n):
             x = pad_l + (idx / max(n - 1, 1)) * plot_w
             y_pos = pad_t + plot_h - (points_pos[idx] / max_val) * plot_h
             y_neg = pad_t + plot_h - (points_neg[idx] / max_val) * plot_h
             coords_pos.append(f"{x:.1f},{y_pos:.1f}")
             coords_neg.append(f"{x:.1f},{y_neg:.1f}")
-            if n <= 12 or idx % max(1, n // 8) == 0 or idx == n - 1:
+            if n <= 12 or idx % max(1, n // 7) == 0 or idx == n - 1:
                 x_labels_svg.append(
-                    f'<text x="{x:.1f}" y="{height - 10}" text-anchor="middle" font-size="10" fill="#64748b">{self._esc(labels[idx])}</text>'
+                    f'<text x="{x:.1f}" y="{height - 8}" text-anchor="middle" font-size="10" fill="#78716C">{self._esc(labels[idx])}</text>'
                 )
 
         return f"""
         <div class="chart-card">
-          <h3>Tren Afek Positif vs Negatif per Bulan</h3>
+          <h3>Tren Suasana Hangat vs Tegang</h3>
           <svg viewBox="0 0 {width} {height}" class="chart-svg" role="img" aria-label="Tren Afek Bulanan">
-            <line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{pad_t + plot_h}" stroke="#cbd5e1" />
-            <line x1="{pad_l}" y1="{pad_t + plot_h}" x2="{width - pad_r}" y2="{pad_t + plot_h}" stroke="#cbd5e1" />
-            <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="{' '.join(coords_pos)}" />
-            <polyline fill="none" stroke="#ef4444" stroke-width="2.5" points="{' '.join(coords_neg)}" />
+            <line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{pad_t + plot_h}" stroke="#E7E5E4" />
+            <line x1="{pad_l}" y1="{pad_t + plot_h}" x2="{width - pad_r}" y2="{pad_t + plot_h}" stroke="#E7E5E4" />
+            <polyline fill="none" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" points="{' '.join(coords_pos)}" />
+            <polyline fill="none" stroke="#B45309" stroke-width="2.5" stroke-linecap="round" points="{' '.join(coords_neg)}" />
             {''.join(x_labels_svg)}
           </svg>
           <div class="legend">
-            <span><i class="dot" style="background:#10b981"></i> Afek Positif</span>
-            <span><i class="dot" style="background:#ef4444"></i> Afek Negatif</span>
+            <span><i class="dot" style="background:#15803D"></i> Nada Hangat</span>
+            <span><i class="dot" style="background:#B45309"></i> Nada Tegang</span>
           </div>
         </div>
         """
@@ -86,29 +81,25 @@ class HtmlReportGenerator:
             return ""
 
         labels_map = {
-            "personal_pronouns": "Kata Ganti Personal",
-            "impersonal_pronouns": "Kata Ganti Impersonal",
-            "prepositions": "Preposisi",
-            "conjunctions": "Konjungsi",
-            "negations": "Negasi",
-            "quantifiers_adverbs": "Adverbia & Kuantifier",
+            "personal_pronouns": "Kata Ganti Orang",
+            "impersonal_pronouns": "Kata Tunjuk",
+            "prepositions": "Kata Depan",
+            "conjunctions": "Kata Penghubung",
+            "negations": "Kata Negasi",
+            "quantifiers_adverbs": "Penekanan & Keterangan",
         }
         rows = []
         for k, v in cats.items():
             pct = max(0.0, min(100.0, float(v) * 100.0))
             label = labels_map.get(k, k)
             rows.append(
-                f"""
-                <div class="bar-row">
-                  <span class="bar-label">{self._esc(label)}</span>
-                  <div class="bar-track"><div class="bar-fill" style="width:{pct:.1f}%"></div></div>
-                  <span class="bar-val">{float(v):.3f}</span>
-                </div>
-                """
+                f'<div class="bar-row"><span class="bar-label">{self._esc(label)}</span>'
+                f'<div class="bar-track"><div class="bar-fill" style="width:{pct:.1f}%"></div></div>'
+                f'<span class="bar-val">{round(pct)}%</span></div>'
             )
         return f"""
         <div class="chart-card">
-          <h3>Sinkronisasi Gaya Bahasa (LSM) per Kategori Kata Fungsi</h3>
+          <h3>Keselarasan Gaya Bahasa (LSM)</h3>
           <div class="bar-list">{''.join(rows)}</div>
         </div>
         """
@@ -120,26 +111,15 @@ class HtmlReportGenerator:
             ts = self._esc(ev.get("timestamp", ""))
             sender = self._esc(ev.get("sender", ""))
             snippet = self._esc(ev.get("snippet", ""))
-            note = self._esc(ev.get("note", ""))
-            badge = ""
-            if "repair_detected" in ev:
-                badge = (
-                    '<span class="pill pill-ok">Repair terdeteksi</span>'
-                    if ev["repair_detected"]
-                    else '<span class="pill pill-warn">Tanpa repair segera</span>'
-                )
             items_html.append(
-                f'<div class="quote-item"><div class="quote-meta"><strong>{sender}</strong> · {ts} {badge}</div>'
-                f'<div class="quote-text">"{snippet}"</div>'
-                + (f'<div class="quote-note">{note}</div>' if note else "")
-                + "</div>"
+                f'<div class="quote-item"><div class="quote-meta"><strong>{sender}</strong> · {ts}</div>'
+                f'<div class="quote-text">"{snippet}"</div></div>'
             )
 
         for ref in (result.evidence_refs or [])[:5]:
             snippet = self._esc(ref.snippet or "[Teks disembunyikan oleh kebijakan privasi]")
             items_html.append(
-                f'<div class="quote-item"><div class="quote-meta"><strong>{self._esc(ref.sender)}</strong> · {self._esc(ref.timestamp)} '
-                f'<span class="pill">{self._esc(ref.evidence_subtype)}</span></div>'
+                f'<div class="quote-item"><div class="quote-meta"><strong>{self._esc(ref.sender)}</strong> · {self._esc(ref.timestamp)}</div>'
                 f'<div class="quote-text">"{snippet}"</div></div>'
             )
 
@@ -147,7 +127,7 @@ class HtmlReportGenerator:
             return ""
         return f"""
         <details class="details-box">
-          <summary>Lihat Bukti Kutipan Pesan ({len(items_html)})</summary>
+          <summary>Contoh Kutipan Pesan ({len(items_html)})</summary>
           <div class="quotes-list">{''.join(items_html)}</div>
         </details>
         """
@@ -160,15 +140,10 @@ class HtmlReportGenerator:
         for _, item in ev.items():
             citation = self._esc(item.get("citation", ""))
             finding = self._esc(item.get("key_finding", ""))
-            app = self._esc(item.get("application", ""))
-            refs_html.append(
-                f'<div class="ref-item"><div class="ref-cite">{citation}</div>'
-                f'<p><strong>Temuan:</strong> {finding}</p>'
-                f'<p><strong>Relevansi:</strong> {app}</p></div>'
-            )
+            refs_html.append(f'<div class="ref-item"><strong>{citation}</strong><p>{finding}</p></div>')
         return f"""
         <details class="details-box">
-          <summary>Dasar Ilmiah & Referensi ({len(refs_html)})</summary>
+          <summary>Dasar Ilmiah &amp; Referensi ({len(refs_html)})</summary>
           <div class="ref-list">{''.join(refs_html)}</div>
         </details>
         """
@@ -198,35 +173,22 @@ class HtmlReportGenerator:
                 for k, v in r.research_evidence.items():
                     bib_seen[k] = v.get("citation", "")
 
-            # Format scalar metrics cleanly
-            kv_rows = []
-            for fk, fv in (r.findings or {}).items():
-                if isinstance(fv, (str, int, float, bool)) and fk not in ("limitations",):
-                    kv_rows.append(
-                        f'<div class="kv"><span>{self._esc(fk.replace("_", " "))}</span><strong>{self._esc(fv)}</strong></div>'
-                    )
-            kv_grid = f'<div class="kv-grid">{"".join(kv_rows[:8])}</div>' if kv_rows else ""
-
             lim_list = (r.findings or {}).get("limitations") or []
             lim_html = ""
             if isinstance(lim_list, list) and lim_list:
-                lim_items = "".join(f"<li>{self._esc(li)}</li>" for li in lim_list[:4])
-                lim_html = f'<div class="lim-box"><strong>Batasan Metodologis:</strong><ul>{lim_items}</ul></div>'
+                lim_items = "".join(f"<li>{self._esc(li)}</li>" for li in lim_list[:3])
+                lim_html = f'<details class="details-box"><summary>Batasan Metodologis</summary><ul>{lim_items}</ul></details>'
 
             cards_html.append(
                 f"""
                 <article class="var-card" data-title="{self._esc(r.name.lower())}">
-                  <div class="var-head">
-                    <h2>{self._esc(r.name)}</h2>
-                    <span class="key-tag">{self._esc(r.key or 'metric')}</span>
-                  </div>
+                  <h2>{self._esc(r.name)}</h2>
                   <p class="var-desc">{self._esc(r.description)}</p>
-                  <div class="insight-box">{self._esc(r.insight)}</div>
-                  {kv_grid}
-                  <div class="rec-box"><strong>Saran Refleksi:</strong> {self._esc(r.recommendation)}</div>
-                  {lim_html}
+                  <p class="insight-text">{self._esc(r.insight)}</p>
+                  <div class="rec-box"><strong>Bahan Refleksi:</strong> {self._esc(r.recommendation)}</div>
                   {self._render_evidence_items(r)}
                   {self._render_research_box(r)}
+                  {lim_html}
                 </article>
                 """
             )
@@ -240,80 +202,64 @@ class HtmlReportGenerator:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Laporan Analisis Chat — {self._esc(src_name)}</title>
+<title>Jurnal Refleksi Chat — {self._esc(src_name)}</title>
 <style>
-  :root {{ --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --accent:#4f46e5; --accent-soft:#eef2ff; }}
+  :root {{ --paper:#FAF9F6; --card:#FFFFFF; --ink:#1C1917; --ink2:#57534E; --muted:#78716C; --line:rgba(28,25,23,0.09); --accent:#B45309; }}
   * {{ box-sizing:border-box; }}
-  body {{ margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }}
-  .container {{ max-width:980px; margin:0 auto; padding:28px 18px 60px; }}
-  .hero {{ background:linear-gradient(135deg,#312e81,#4f46e5); color:#fff; border-radius:16px; padding:26px; margin-bottom:20px; }}
-  .hero h1 {{ margin:0 0 8px; font-size:1.55rem; }}
-  .meta-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-top:14px; }}
-  .meta-item {{ background:rgba(255,255,255,0.14); padding:10px 12px; border-radius:10px; font-size:0.88rem; }}
-  .disclaimer {{ background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:12px 16px; border-radius:10px; font-size:0.88rem; margin-bottom:18px; }}
-  .toolbar {{ display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }}
-  .search-input {{ flex:1; min-width:220px; padding:10px 14px; border:1px solid var(--border); border-radius:10px; font-size:0.95rem; }}
-  .btn {{ background:var(--accent); color:#fff; border:none; padding:10px 16px; border-radius:10px; cursor:pointer; font-weight:600; }}
-  .charts-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; margin-bottom:20px; }}
-  .chart-card {{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }}
-  .chart-card h3 {{ margin:0 0 10px; font-size:1rem; }}
+  body {{ margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--paper); color:var(--ink); line-height:1.68; font-size:16px; }}
+  .container {{ max-width:720px; margin:0 auto; padding:32px 20px 64px; }}
+  .hero {{ padding-bottom:22px; border-bottom:1px solid var(--line); margin-bottom:22px; }}
+  .eyebrow {{ font-size:0.8rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent); font-weight:700; margin-bottom:6px; }}
+  .hero h1 {{ margin:0 0 8px; font-size:1.7rem; line-height:1.25; }}
+  .meta-line {{ display:flex; flex-wrap:wrap; gap:14px; font-size:0.9rem; color:var(--ink2); margin-top:10px; }}
+  .disclaimer {{ background:#F5F5F4; border-left:3px solid var(--accent); padding:14px 16px; border-radius:8px; font-size:0.9rem; color:var(--ink2); margin-bottom:22px; }}
+  .toolbar {{ display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap; }}
+  .search-input {{ flex:1; min-width:200px; padding:11px 14px; border:1px solid var(--line); border-radius:10px; font-size:0.95rem; background:#fff; }}
+  .btn {{ background:var(--ink); color:#fff; border:none; padding:11px 16px; border-radius:10px; cursor:pointer; font-weight:600; }}
+  .chart-card, .var-card, .bib-card {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; margin-bottom:18px; }}
+  .chart-card h3 {{ margin:0 0 12px; font-size:1.05rem; }}
   .chart-svg {{ width:100%; height:auto; }}
-  .legend {{ display:flex; gap:16px; font-size:0.85rem; color:var(--muted); margin-top:6px; }}
-  .dot {{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; }}
-  .bar-list {{ display:flex; flex-direction:column; gap:8px; }}
-  .bar-row {{ display:grid; grid-template-columns:145px 1fr 48px; align-items:center; gap:8px; font-size:0.85rem; }}
-  .bar-track {{ background:#e2e8f0; height:10px; border-radius:999px; overflow:hidden; }}
+  .legend {{ display:flex; gap:16px; font-size:0.85rem; color:var(--ink2); margin-top:8px; }}
+  .dot {{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }}
+  .bar-list {{ display:flex; flex-direction:column; gap:10px; }}
+  .bar-row {{ display:grid; grid-template-columns:150px 1fr 44px; align-items:center; gap:10px; font-size:0.88rem; }}
+  .bar-track {{ background:#F5F5F4; height:9px; border-radius:999px; overflow:hidden; }}
   .bar-fill {{ background:var(--accent); height:100%; border-radius:999px; }}
-  .var-card {{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:16px; box-shadow:0 1px 2px rgba(15,23,42,0.04); }}
-  .var-head {{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }}
-  .var-head h2 {{ margin:0; font-size:1.15rem; }}
-  .key-tag {{ background:var(--accent-soft); color:var(--accent); font-size:0.75rem; padding:3px 9px; border-radius:999px; font-weight:600; }}
-  .var-desc {{ color:var(--muted); font-size:0.9rem; margin:6px 0 12px; }}
-  .insight-box {{ background:#f1f5f9; border-left:4px solid var(--accent); padding:10px 14px; border-radius:8px; margin-bottom:12px; white-space:pre-line; }}
-  .kv-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:12px; }}
-  .kv {{ background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:0.84rem; }}
-  .kv span {{ display:block; color:var(--muted); text-transform:capitalize; font-size:0.78rem; }}
-  .rec-box {{ font-size:0.9rem; color:#1e293b; margin-bottom:10px; }}
-  .lim-box {{ font-size:0.84rem; color:#64748b; margin-bottom:10px; }}
-  .lim-box ul {{ margin:4px 0 0 18px; padding:0; }}
-  .details-box {{ margin-top:10px; border:1px solid var(--border); border-radius:10px; padding:8px 12px; background:#fafafa; }}
-  .details-box summary {{ cursor:pointer; font-weight:600; font-size:0.88rem; color:var(--accent); }}
-  .quote-item, .ref-item {{ padding:8px 0; border-bottom:1px solid var(--border); font-size:0.86rem; }}
+  .var-card h2 {{ margin:0 0 4px; font-size:1.18rem; }}
+  .var-desc {{ color:var(--muted); font-size:0.9rem; margin:0 0 12px; }}
+  .insight-text {{ font-size:1rem; color:var(--ink); margin:0 0 12px; white-space:pre-line; }}
+  .rec-box {{ background:var(--paper); padding:12px 14px; border-radius:10px; font-size:0.92rem; color:var(--ink2); margin-bottom:10px; }}
+  .details-box {{ margin-top:8px; font-size:0.88rem; color:var(--ink2); }}
+  .details-box summary {{ cursor:pointer; font-weight:600; color:var(--accent); padding:4px 0; }}
+  .quote-item, .ref-item {{ padding:8px 0; border-bottom:1px solid var(--line); }}
   .quote-item:last-child, .ref-item:last-child {{ border-bottom:none; }}
-  .quote-text {{ font-style:italic; color:#334155; margin-top:3px; }}
-  .pill {{ display:inline-block; padding:2px 7px; border-radius:999px; font-size:0.75rem; background:#e2e8f0; }}
-  .pill-ok {{ background:#dcfce7; color:#166534; }}
-  .pill-warn {{ background:#fef3c7; color:#92400e; }}
-  .bib-card {{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-top:22px; }}
-  @media print {{ .toolbar {{ display:none; }} body {{ background:#fff; }} }}
+  .quote-text {{ font-style:italic; color:var(--ink2); }}
+  @media print {{ .toolbar {{ display:none; }} }}
 </style>
 </head>
 <body>
 <div class="container">
   <header class="hero">
-    <h1>Laporan Analisis Pola Komunikasi Chat</h1>
-    <div>Berbasis Riset Komunikasi Diadik · Diproses 100% Lokal</div>
-    <div class="meta-grid">
-      <div class="meta-item"><strong>Sumber:</strong><br>{self._esc(src_name)}</div>
-      <div class="meta-item"><strong>Periode:</strong><br>{self._esc(period_str)}</div>
-      <div class="meta-item"><strong>Peserta & Pesan:</strong><br>{self._esc(participants)} ({n_msgs} pesan)</div>
-      <div class="meta-item"><strong>Variabel Dipilih:</strong><br>{len(self.results)} variabel</div>
+    <div class="eyebrow">Jurnal Refleksi Komunikasi</div>
+    <h1>Pola Konflik &amp; Keakraban Percakapan</h1>
+    <div class="meta-line">
+      <span><strong>Sumber:</strong> {self._esc(src_name)}</span>
+      <span><strong>Periode:</strong> {self._esc(period_str)}</span>
+      <span><strong>Peserta:</strong> {self._esc(participants)} ({n_msgs} pesan)</span>
     </div>
   </header>
 
   <div class="disclaimer">
-    <strong>Catatan Refleksi (Bukan Diagnosis Klinis):</strong> Seluruh metrik bersifat deskriptif/heuristik berbasis teks untuk membantu refleksi pola konflik dan keakraban pasangan. Teks chat tidak memuat nada suara maupun ekspresi nonverbal.
+    <strong>Catatan:</strong> Ringkasan ini bersifat cermin refleksi berbasis teks untuk membantu obrolan pasangan, bukan diagnosis klinis.
   </div>
 
   <div class="toolbar">
-    <input id="filterInput" class="search-input" type="search" placeholder="Cari variabel atau kata kunci..." />
-    <button class="btn" onclick="window.print()">Cetak / Simpan PDF</button>
+    <input id="filterInput" class="search-input" type="search" placeholder="Cari topik atau kata kunci..." />
+    <button class="btn" onclick="window.print()">Cetak / PDF</button>
   </div>
 
-  <section class="charts-grid">
-    {emotion_svg}
-    {lsm_svg}
-  </section>
+  {emotion_svg}
+  {lsm_svg}
 
   <main id="cardsContainer">
     {''.join(cards_html)}
@@ -322,7 +268,7 @@ class HtmlReportGenerator:
   <section class="bib-card">
     <h2>Daftar Pustaka Ilmiah</h2>
     <ol>{bib_html}</ol>
-    <p style="font-size:0.82rem;color:#64748b;">Dibuat pada {datetime.now().strftime('%d %b %Y %H:%M')} · Local-First Chat Analyzer</p>
+    <p style="font-size:0.82rem;color:#78716C;">Dibuat pada {datetime.now().strftime('%d %b %Y %H:%M')} · Local-First Chat Analyzer</p>
   </section>
 </div>
 <script>
@@ -333,8 +279,7 @@ class HtmlReportGenerator:
   input.addEventListener('input', function() {{
     const q = input.value.trim().toLowerCase();
     cards.forEach(function(c) {{
-      const text = c.textContent.toLowerCase();
-      c.style.display = (!q || text.includes(q)) ? '' : 'none';
+      c.style.display = (!q || c.textContent.toLowerCase().includes(q)) ? '' : 'none';
     }});
   }});
 }})();

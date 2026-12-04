@@ -5,9 +5,9 @@
   const VARIABLE_CATALOG = [
     {
       key: "conflict_repair_ratio",
-      name: "Rasio Afek Positif–Negatif & Perbaikan Konflik",
+      name: "Keseimbangan Hangat vs Tegang & Perbaikan Konflik",
       category: "Konflik & Perbaikan",
-      description: "Mengukur keseimbangan ekspresi positif vs negatif (acuan Gottman 5:1 vs 0.8:1), episode konflik, upaya perbaikan (repair attempts), dan pemulihan pascakonflik.",
+      description: "Melihat seberapa sering momen hangat muncul dibanding momen tegang, serta bagaimana kalian berdua berbaikan setelah berselisih.",
       citation: "Gottman & Levenson (2004/1999); Meunier & Bumberry (2017); Gottman & Tabares (2017)",
       doi: "10.1111/j.1545-5300.1999.00143.x",
       default_enabled: true,
@@ -15,9 +15,9 @@
     },
     {
       key: "linguistic_style_matching",
-      name: "Linguistic Style Matching (Sinkronisasi Gaya Bahasa)",
+      name: "Keselarasan Gaya Bahasa (Sinkronisasi)",
       category: "Keakraban & Sinkronisasi",
-      description: "Mengukur keselarasan penggunaan kata fungsi (kata ganti, preposisi, konjungsi, negasi) antar pasangan sebagai indeks keterlibatan & keakraban.",
+      description: "Mengukur seberapa mirip ritme kata-kata kecil kalian saat mengobrol — tanda alami bahwa dua orang sedang sefrekuensi.",
       citation: "Gonzales, Hancock, & Pennebaker (2010) dalam Ireland & Henderson (2014); Gonzales & Hancock (2011)",
       doi: "10.1111/ncmr.12025",
       default_enabled: true,
@@ -25,9 +25,9 @@
     },
     {
       key: "responsiveness_closeness",
-      name: "Responsivitas Emosional & Keakraban (Bids & Peak-End)",
+      name: "Kepekaan & Responsivitas Emosional",
       category: "Keakraban & Sinkronisasi",
-      description: "Mengukur keterbukaan diri (emotional bids), responsivitas pasangan ('turning toward'), serta selisih puncak vs akhir emosi saat konflik.",
+      description: "Menilai seberapa hadir pasangan menanggapi cerita atau keresahan kecil (turning toward), serta bagaimana konflik biasanya berakhir.",
       citation: "Sels, Ceulemans, & Kuppens (2018); Reis & Shaver (1988)",
       doi: "10.1002/ejsp.2547",
       default_enabled: true,
@@ -35,9 +35,9 @@
     },
     {
       key: "emotion_timeline",
-      name: "Timeline Emosi & Pergeseran Afek Bulanan",
+      name: "Perubahan Suasana Hati dari Bulan ke Bulan",
       category: "Konflik & Perbaikan",
-      description: "Melacak tren ekspresi emosi positif dan negatif per bulan untuk melihat periode hangat vs periode tegang.",
+      description: "Memetakan naik-turunnya nada hangat dan nada tegang tiap bulan agar terlihat fase paling akrab maupun masa yang berat.",
       citation: "Christensen & Malae (2026); Hampel & Dailey (2010)",
       doi: "10.1177/0093650210362678",
       default_enabled: true,
@@ -45,9 +45,9 @@
     },
     {
       key: "validation_seeking",
-      name: "Pencarian Validasi & Kepastian Emosional",
+      name: "Kebutuhan Kepastian & Validasi",
       category: "Konflik & Perbaikan",
-      description: "Mendeteksi frekuensi permintaan kepastian/validasi emosional dan ketidakpastian relasional.",
+      description: "Melihat seberapa sering muncul pertanyaan untuk memastikan perasaan, rasa aman, atau kepastian dalam hubungan.",
       citation: "Freedman et al. (2020); Riggs (2010)",
       doi: "10.3390/ijerph17031116",
       default_enabled: true,
@@ -55,9 +55,9 @@
     },
     {
       key: "initiation_balance",
-      name: "Keseimbangan Inisiasi Percakapan",
+      name: "Siapa yang Lebih Sering Memulai Obrolan",
       category: "Pola Komunikasi Dasar",
-      description: "Menghitung siapa yang lebih sering memulai percakapan setelah jeda hening antar sesi (>= 6 jam).",
+      description: "Menghitung siapa yang lebih dulu menyapa kembali setelah obrolan sempat terhenti cukup lama (6 jam atau lebih).",
       citation: "Zhang & Zheng (2021)",
       doi: "10.1080/0092623x.2020.1869125",
       default_enabled: true,
@@ -65,9 +65,9 @@
     },
     {
       key: "response_time",
-      name: "Waktu Respons & Variabilitas Balasan",
+      name: "Ritme & Kecepatan Membalas",
       category: "Pola Komunikasi Dasar",
-      description: "Menghitung rata-rata dan median waktu balas antar pasangan.",
+      description: "Melihat rata-rata dan nilai tengah (median) waktu tunggu balasan antar kalian berdua.",
       citation: "Coyne et al. (2017); Zhang & Zheng (2021)",
       doi: "10.1080/0092623x.2020.1869125",
       default_enabled: true,
@@ -75,9 +75,9 @@
     },
     {
       key: "message_length",
-      name: "Panjang Pesan & Rasio Usaha Menulis",
+      name: "Panjang Pesan & Gaya Bercerita",
       category: "Pola Komunikasi Dasar",
-      description: "Membandingkan rata-rata jumlah kata per pesan tiap pengirim.",
+      description: "Membandingkan kebiasaan menulis panjang-lebar versus singkat-padat di antara kalian.",
       citation: "Zhang & Zheng (2021)",
       doi: "10.1080/0092623x.2020.1869125",
       default_enabled: false,
@@ -85,9 +85,9 @@
     },
     {
       key: "question_patterns",
-      name: "Pola Pertanyaan & Tingkat Jawaban",
+      name: "Rasa Ingin Tahu & Pertanyaan",
       category: "Pola Komunikasi Dasar",
-      description: "Mengukur seberapa sering masing-masing pihak bertanya dan seberapa sering pertanyaan dijawab.",
+      description: "Mengukur seberapa sering masing-masing melontarkan pertanyaan dalam percakapan sehari-hari.",
       citation: "Linder et al. (2002)",
       doi: "10.1111/1467-9507.00187",
       default_enabled: false,
@@ -95,9 +95,9 @@
     },
     {
       key: "repetition_patterns",
-      name: "Pola Kata/Frasa Berulang",
+      name: "Ungkapan yang Sering Diulang",
       category: "Pola Komunikasi Dasar",
-      description: "Menghitung pengulangan frasa kunci (permintaan maaf, kepastian, kelelahan, dll.).",
+      description: "Menghitung kata kunci yang berulang seperti permintaan maaf, rasa pasrah, atau kabar sibuk.",
       citation: "Riggs (2010)",
       doi: "10.1080/10926770903475968",
       default_enabled: false,
@@ -105,9 +105,9 @@
     },
     {
       key: "double_text",
-      name: "Pola Double-Text (Pesan Berturut-turut)",
+      name: "Kebiasaan Mengirim Pesan Beruntun",
       category: "Pola Komunikasi Dasar",
-      description: "Mengukur frekuensi pengiriman pesan beruntun sebelum pasangan membalas.",
+      description: "Melihat seberapa sering seseorang mengirim pesan lanjutan sebelum pesan sebelumnya dibalas.",
       citation: "Navarro et al. (2021); Freedman et al. (2020)",
       doi: "10.24310/espsiescpsi.v13i2.9960",
       default_enabled: false,
@@ -115,9 +115,9 @@
     },
     {
       key: "relationship_stage",
-      name: "Ringkasan Pola Komunikasi Hubungan (Komposit)",
+      name: "Gambaran Umum Dinamika Chat",
       category: "Keakraban & Sinkronisasi",
-      description: "Menggabungkan metrik dasar untuk menggambarkan profil pola komunikasi secara menyeluruh (deskriptif, bukan diagnosis).",
+      description: "Ringkasan deskriptif mengenai cakupan percakapan kalian sebagai bahan refleksi bersama (bukan diagnosis).",
       citation: "Rathode & Bhad (2023); Christensen & Malae (2026)",
       doi: "10.1111/soc4.70260",
       default_enabled: true,
@@ -254,10 +254,9 @@
     const { messages, participants } = parsed;
     const textMsgs = messages.filter((m) => !m.isMedia);
     const byKey = {};
-
     const metaMap = new Map(VARIABLE_CATALOG.map((v) => [v.key, v]));
 
-    function wrap(key, findings, insight, recommendation, sampleEvidence) {
+    function wrap(key, findings, headlineMetric, headlineLabel, tone, insight, recommendation, sampleEvidence) {
       const meta = metaMap.get(key) || { name: key, description: "", citation: "", doi: "" };
       return {
         key,
@@ -265,6 +264,9 @@
         description: meta.description,
         citation: meta.citation,
         doi: meta.doi,
+        headline_metric: headlineMetric,
+        headline_label: headlineLabel,
+        tone: tone || "neutral",
         findings,
         insight,
         recommendation,
@@ -272,7 +274,6 @@
       };
     }
 
-    // 1. Conflict & Repair Ratio
     if (selectedKeys.includes("conflict_repair_ratio")) {
       let pos = 0, neg = 0, neu = 0;
       const sentiments = [];
@@ -323,20 +324,25 @@
       const totalEps = episodes.length;
       const repairRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRepair).length / totalEps * 100).toFixed(1) : 100;
       const reboundRate = totalEps > 0 ? +(episodes.filter((e) => e.hasRebound).length / totalEps * 100).toFixed(1) : 100;
-      const status = neg === 0 && pos > 0 ? "Sangat Positif"
-        : ratio >= 5 ? "Di atas acuan 5:1 (hangat/stabil)"
-        : ratio >= 2 ? "Moderat (2:1 – 4.9:1)"
-        : ratio >= 0.8 ? "Rentan (0.8:1 – 1.9:1)" : "Di bawah 0.8:1 (tekanan afek negatif tinggi)";
+      const tone = (neg === 0 || ratio >= 5) ? "good" : ratio >= 2 ? "warm" : "caution";
+      const insightText = neg === 0 && pos > 0
+        ? `Suasana obrolan kalian sangat hangat: ada ${pos} pesan bernada positif dan tidak ditemukan penanda ketegangan.`
+        : `Dalam chat ini, setiap 1 pesan bernada tegang diimbangi sekitar ${ratio} pesan bernada hangat (${pos} positif vs ${neg} negatif). ` +
+          (totalEps > 0
+            ? `Ada ${totalEps} momen ketegangan yang muncul, dan ${repairRate}% di antaranya langsung disusul upaya berbaikan (meminta maaf atau menenangkan).`
+            : `Tidak ada rangkaian konflik panjang yang terdeteksi.`);
       byKey.conflict_repair_ratio = wrap(
         "conflict_repair_ratio",
-        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, ratio_status: status },
-        `Rasio afek positif terhadap negatif: ${ratio}:1 (${pos} positif vs ${neg} negatif) — ${status}. Terdeteksi ${totalEps} episode ketegangan dengan tingkat repair ${repairRate}% dan rebound ${reboundRate}%.`,
-        "Perjelas sinyal perbaikan saat berselisih (akui perasaan pasangan atau beri jeda tenang) jika rasio berada di bawah acuan 5:1.",
+        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate },
+        `${ratio} : 1`,
+        "Rasio Hangat vs Tegang",
+        tone,
+        insightText,
+        "Riset Gottman melihat bahwa hubungan yang tenang umumnya menjaga rasio 5:1. Saat emosi mulai naik, kalimat sederhana seperti mengakui perasaan pasangan membantu meredakan suasana lebih cepat.",
         evidence
       );
     }
 
-    // 2. Linguistic Style Matching
     if (selectedKeys.includes("linguistic_style_matching")) {
       const cats = {
         personal_pronouns: new Set(["aku","saya","gue","gw","kamu","kau","lu","lo","kita","kami","mereka","dia","i","me","my","you","your","we","our","they"]),
@@ -357,8 +363,11 @@
         byKey.linguistic_style_matching = wrap(
           "linguistic_style_matching",
           { available: false },
-          "LSM membutuhkan tepat 2 peserta aktif dalam percakapan.",
-          "Pastikan file export merupakan chat pribadi dua orang."
+          "—",
+          "Perlu 2 Peserta",
+          "neutral",
+          "Keselarasan gaya bahasa hanya bisa dihitung jika percakapan berisi dua orang yang sama-sama aktif menulis pesan.",
+          "Gunakan export chat pribadi berdua untuk melihat skor sinkronisasi ini."
         );
       } else {
         const [a, b] = active;
@@ -374,17 +383,24 @@
           sum += lsm;
         }
         const overall = +(sum / Object.keys(cats).length).toFixed(3);
-        const level = overall >= 0.85 ? "Tinggi (sinkronisasi kuat)" : overall >= 0.70 ? "Sedang–Cukup Selaras" : "Rendah–Berbeda Gaya";
+        const tone = overall >= 0.85 ? "good" : overall >= 0.70 ? "warm" : "caution";
+        const descLevel = overall >= 0.85
+          ? "Gaya bahasa kalian sangat selaras — kalian tanpa sadar sering memakai ritme kata yang mirip."
+          : overall >= 0.70
+          ? "Ritme bahasa kalian cukup nyambung, meski tetap punya gaya masing-masing."
+          : "Gaya menulis kalian cukup berbeda; salah satu mungkin lebih ekspresif atau lebih ringkas.";
         byKey.linguistic_style_matching = wrap(
           "linguistic_style_matching",
-          { available: true, overall_lsm: overall, interpretation_level: level, category_scores: catScores },
-          `Skor Linguistic Style Matching (LSM): ${overall.toFixed(3)} (${level}).`,
-          "LSM tinggi mencerminkan atensi dan keterlibatan bersama; penurunan tajam bisa menandakan jarak emosional sementara."
+          { available: true, overall_lsm: overall, category_scores: catScores },
+          `${Math.round(overall * 100)}%`,
+          `Skor LSM (${overall.toFixed(2)})`,
+          tone,
+          descLevel,
+          "Sinkronisasi bahasa yang tinggi biasanya muncul saat kedua pihak benar-benar menyimak satu sama lain."
         );
       }
     }
 
-    // 3. Responsiveness & Closeness
     if (selectedKeys.includes("responsiveness_closeness")) {
       let bids = 0, turned = 0;
       const evidence = [];
@@ -402,21 +418,26 @@
           }
           if (ok) turned++;
           else if (evidence.length < 4 && DISCLOSURE_RE.test(m.content)) {
-            evidence.push({ sender: m.sender, timestamp: m.timestamp.toISOString().slice(0, 16).replace("T", " "), snippet: m.content.slice(0, 95), note: "Bid keterbukaan tanpa respons substantif segera" });
+            evidence.push({ sender: m.sender, timestamp: m.timestamp.toISOString().slice(0, 16).replace("T", " "), snippet: m.content.slice(0, 95) });
           }
         }
       }
       const pct = bids > 0 ? +(turned / bids * 100).toFixed(1) : 0;
+      const tone = pct >= 75 ? "good" : pct >= 50 ? "warm" : "caution";
       byKey.responsiveness_closeness = wrap(
         "responsiveness_closeness",
         { total_bids: bids, total_turned_toward: turned, overall_responsiveness_pct: pct },
-        `Responsivitas terhadap emotional bids & pertanyaan (turning toward): ${pct}% (${turned} dari ${bids} bids).`,
-        "Menanggapi cerita atau keresahan kecil pasangan secara hangat memperkuat rasa aman dalam hubungan.",
+        `${pct}%`,
+        "Merespons Cerita & Tanya",
+        tone,
+        bids > 0
+          ? `Dari ${bids} momen berbagi cerita atau pertanyaan, ${turned} di antaranya (${pct}%) disambut dengan balasan yang utuh dan nyambung.`
+          : "Belum banyak momen keterbukaan emosi atau pertanyaan yang terdeteksi di potongan chat ini.",
+        "Menyambut hal-hal kecil yang diceritakan pasangan — meski sekadar menanggapi keluhan harian — adalah fondasi rasa dekat.",
         evidence
       );
     }
 
-    // 4. Emotion Timeline
     if (selectedKeys.includes("emotion_timeline")) {
       const byMonth = {};
       for (const m of textMsgs) {
@@ -436,12 +457,14 @@
       byKey.emotion_timeline = wrap(
         "emotion_timeline",
         { months_count: monthly.length, monthly_data: monthly },
-        `Timeline emosi dihitung across ${monthly.length} bulan percakapan.`,
-        "Gunakan grafik bulanan untuk melihat fase hangat vs periode penuh tekanan."
+        `${monthly.length} bln`,
+        "Rentang Terpantau",
+        "neutral",
+        `Suasana obrolan kalian dipetakan sepanjang ${monthly.length} bulan untuk melihat kapan ritme terasa paling hangat dan kapan mulai menegang.`,
+        "Gunakan grafik bulanan sebagai bahan obrolan santai: apa yang membuat bulan tertentu terasa lebih ringan?"
       );
     }
 
-    // 5. Validation Seeking
     if (selectedKeys.includes("validation_seeking")) {
       const counts = {};
       let total = 0;
@@ -455,12 +478,16 @@
       byKey.validation_seeking = wrap(
         "validation_seeking",
         { total_validation_messages: total, per_sender: counts },
-        `Terdeteksi ${total} pesan indikasi pencarian validasi/kepastian emosional.`,
-        "Jika pencarian validasi tinggi, diskusikan kebutuhan kepastian secara terbuka dan tenang."
+        `${total}x`,
+        "Permintaan Kepastian",
+        total <= 3 ? "good" : "warm",
+        total > 0
+          ? `Muncul ${total} pesan yang bernada meminta kepastian perasaan atau rasa aman.`
+          : "Tidak muncul pola pertanyaan berulang yang meminta kepastian perasaan.",
+        "Meminta kepastian itu manusiawi. Jika mulai sering muncul, bicarakan kebutuhan rasa aman kalian tanpa saling menyalahkan."
       );
     }
 
-    // 6. Initiation Balance
     if (selectedKeys.includes("initiation_balance")) {
       const init = {};
       for (const p of participants) init[p] = 0;
@@ -469,16 +496,20 @@
         if (gapHrs >= 6) init[messages[i].sender] = (init[messages[i].sender] || 0) + 1;
       }
       const totalInit = Object.values(init).reduce((a, b) => a + b, 0);
-      const summary = participants.map((p) => `${p}: ${init[p]}x (${totalInit ? ((init[p] / totalInit) * 100).toFixed(0) : 0}%)`).join(", ");
+      const summary = participants.map((p) => `${p} ${init[p]}x (${totalInit ? ((init[p] / totalInit) * 100).toFixed(0) : 0}%)`).join(" · ");
       byKey.initiation_balance = wrap(
         "initiation_balance",
         { total_episode_openings: totalInit, per_sender: init },
-        totalInit > 0 ? `Pembukaan percakapan setelah jeda >= 6 jam: ${summary}.` : "Belum ada jeda >= 6 jam antar sesi untuk mengukur inisiasi.",
-        "Perbedaan inisiasi dapat mencerminkan ritme kesibukan atau gaya attachment yang berbeda."
+        `${totalInit}x`,
+        "Sesi Obrolan Baru",
+        "neutral",
+        totalInit > 0
+          ? `Setelah jeda hening 6 jam atau lebih, pembuka obrolan tercatat: ${summary}.`
+          : "Belum ada jeda panjang (>= 6 jam) di file chat ini untuk membandingkan siapa yang lebih sering menyapa duluan.",
+        "Ketidakseimbangan menyapa duluan sering kali hanya soal jam sibuk yang berbeda, bukan soal kurang peduli."
       );
     }
 
-    // 7. Response Time
     if (selectedKeys.includes("response_time")) {
       const times = {};
       for (const p of participants) times[p] = [];
@@ -490,22 +521,27 @@
       }
       const stats = {};
       const parts = [];
+      let allMeds = [];
       for (const p of participants) {
         const arr = times[p].slice().sort((a, b) => a - b);
         const avg = arr.length ? +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) : 0;
         const med = arr.length ? +arr[Math.floor(arr.length / 2)].toFixed(1) : 0;
         stats[p] = { count: arr.length, avg_minutes: avg, median_minutes: med };
-        parts.push(`${p}: rata-rata ${avg} menit (median ${med} menit)`);
+        if (arr.length) allMeds.push(med);
+        parts.push(`${p} biasanya membalas dalam ${med} menit`);
       }
+      const avgMed = allMeds.length ? +(allMeds.reduce((a, b) => a + b, 0) / allMeds.length).toFixed(0) : 0;
       byKey.response_time = wrap(
         "response_time",
         stats,
-        parts.join("; ") || "Data waktu respons belum cukup.",
-        "Bandingkan median daripada rata-rata karena balasan tertunda semalaman sering menggeser rata-rata."
+        `${avgMed} mnt`,
+        "Median Waktu Balas",
+        "neutral",
+        parts.length ? `${parts.join(", ")}.` : "Data waktu balas belum cukup.",
+        "Angka median lebih jujur menggambarkan kebiasaan harian karena tidak terpengaruh jeda tidur semalaman."
       );
     }
 
-    // 8. Message Length
     if (selectedKeys.includes("message_length")) {
       const stats = {};
       const parts = [];
@@ -513,61 +549,64 @@
         const ms = textMsgs.filter((m) => m.sender === p);
         const avgW = ms.length ? +(ms.reduce((a, m) => a + m.wordCount, 0) / ms.length).toFixed(1) : 0;
         stats[p] = { messages: ms.length, avg_words: avgW };
-        parts.push(`${p}: ${avgW} kata/pesan`);
+        parts.push(`${p} rata-rata ${avgW} kata/pesan`);
       }
-      byKey.message_length = wrap("message_length", stats, `Rata-rata panjang pesan: ${parts.join(", ")}.`, "Perbedaan panjang pesan yang sangat jauh bisa menunjukkan perbedaan gaya ekspresi (detail vs ringkas).");
+      byKey.message_length = wrap("message_length", stats, `${textMsgs.length}`, "Pesan Teks", "neutral", parts.join(" · "), "Gaya mengetik panjang vs singkat itu wajar — yang penting pesannya tetap saling sampai.");
     }
 
-    // 9. Question Patterns
     if (selectedKeys.includes("question_patterns")) {
       const stats = {};
       const parts = [];
+      let sumQ = 0;
       for (const p of participants) {
         const qs = textMsgs.filter((m) => m.sender === p && m.isQuestion).length;
         stats[p] = { questions: qs };
-        parts.push(`${p}: ${qs} pertanyaan`);
+        sumQ += qs;
+        parts.push(`${p} bertanya ${qs}x`);
       }
-      byKey.question_patterns = wrap("question_patterns", stats, `Jumlah pertanyaan: ${parts.join(", ")}.`, "Pertanyaan terbuka membantu menjaga rasa ingin tahu terhadap dunia pasangan.");
+      byKey.question_patterns = wrap("question_patterns", stats, `${sumQ}`, "Total Pertanyaan", "neutral", parts.join(" · "), "Pertanyaan ringan tentang keseharian membantu pasangan merasa diperhatikan.");
     }
 
-    // 10. Repetition Patterns
     if (selectedKeys.includes("repetition_patterns")) {
       const kw = { maaf: ["maaf", "maap", "sorry"], ya_udah: ["ya udah", "yaudah", "ok deh"], sibuk: ["sibuk", "bz"] };
       const stats = {};
+      let sumR = 0;
       for (const p of participants) {
         const joined = textMsgs.filter((m) => m.sender === p).map((m) => m.content.toLowerCase()).join(" ");
         stats[p] = {};
         for (const [k, list] of Object.entries(kw)) {
-          stats[p][k] = list.reduce((acc, w) => acc + (joined.split(w).length - 1), 0);
+          const c = list.reduce((acc, w) => acc + (joined.split(w).length - 1), 0);
+          stats[p][k] = c;
+          sumR += c;
         }
       }
-      byKey.repetition_patterns = wrap("repetition_patterns", stats, "Frekuensi pengulangan kata kunci (maaf, pasrah/yaudah, sibuk) dihitung per pengirim.", "Pengulangan kata 'yaudah' atau 'maaf' berlebih sering muncul saat kelelahan emosional.");
+      byKey.repetition_patterns = wrap("repetition_patterns", stats, `${sumR}x`, "Frasa Berulang", "neutral", "Menghitung seberapa sering kata maaf, pasrah ('ya udah'), atau sibuk muncul.", "Jika kata 'ya udah' muncul berulang kali, bisa jadi ada hal yang sebenarnya masih mengganjal.");
     }
 
-    // 11. Double Text
     if (selectedKeys.includes("double_text")) {
       const dt = {};
+      let sumD = 0;
       for (const p of participants) dt[p] = 0;
       for (let i = 1; i < messages.length; i++) {
         if (messages[i].sender === messages[i - 1].sender) {
           const gapMins = (messages[i].timestamp - messages[i - 1].timestamp) / 60000;
-          if (gapMins >= 15) dt[messages[i].sender] = (dt[messages[i].sender] || 0) + 1;
+          if (gapMins >= 15) { dt[messages[i].sender] = (dt[messages[i].sender] || 0) + 1; sumD++; }
         }
       }
-      const parts = participants.map((p) => `${p}: ${dt[p]}x`).join(", ");
-      byKey.double_text = wrap("double_text", dt, `Double-text (jeda >= 15 menit tanpa balasan): ${parts}.`, "Double-text sesekali wajar, namun bila berulang disertai kecemasan perlu dibicarakan ekspektasi waktu balas.");
+      const parts = participants.map((p) => `${p} ${dt[p]}x`).join(" · ");
+      byKey.double_text = wrap("double_text", dt, `${sumD}x`, "Pesan Susulan", "neutral", `Mengirim pesan susulan setelah menunggu >= 15 menit: ${parts}.`, "Pesan susulan sesekali hal biasa; bicarakan saja ritme kesibukan masing-masing bila terasa bikin cemas.");
     }
 
-    // 12. Relationship Stage (Composite Descriptive)
     if (selectedKeys.includes("relationship_stage")) {
-      const summaryLabel = participants.length === 2
-        ? "Pola Komunikasi Diadik (Deskriptif, Bukan Diagnosis)"
-        : "Data bukan pasangan 2 orang";
+      const label = participants.length === 2 ? "Percakapan Berdua" : `${participants.length} Peserta`;
       byKey.relationship_stage = wrap(
         "relationship_stage",
-        { participants_count: participants.length, total_messages: messages.length, label: summaryLabel },
-        `${summaryLabel} berdasarkan ${messages.length} pesan dari ${participants.length} peserta.`,
-        "Gunakan ringkasan ini hanya sebagai bahan refleksi bersama pasangan, bukan label status hubungan."
+        { participants_count: participants.length, total_messages: messages.length, label },
+        `${messages.length}`,
+        "Total Pesan Terbaca",
+        "neutral",
+        `Analisis merangkum ${messages.length} pesan dalam ${label.toLowerCase()}. Ingat, angka di sini bersifat cermin refleksi, bukan penilaian mutlak.`,
+        "Jadikan hasil ini pembuka obrolan yang hangat dengan pasangan, bukan alat untuk menghakimi."
       );
     }
 

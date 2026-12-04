@@ -3,243 +3,205 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Chat Analyzer — Analisis Pola Konflik & Keakraban</title>
+<title>Chat Analyzer — Jurnal Refleksi Konflik & Keakraban</title>
 <style>
-  :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --accent:#4f46e5; --accent-soft:#eef2ff; }
+  :root { --paper:#FAF9F6; --card:#FFFFFF; --soft:#F5F5F4; --ink:#1C1917; --ink2:#57534E; --muted:#78716C; --line:rgba(28,25,23,0.09); --accent:#B45309; --good:#15803D; --good-soft:#DCFCE7; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
-  .wrap { max-width:980px; margin:0 auto; padding:24px 18px 64px; }
-  .hero { background:linear-gradient(135deg,#312e81,#4f46e5); color:#fff; border-radius:16px; padding:24px; margin-bottom:20px; }
-  .hero h1 { margin:0 0 6px; font-size:1.5rem; }
-  .hero p { margin:0; opacity:0.92; font-size:0.95rem; }
-  .step-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:18px; }
-  .step-title { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
-  .step-title h2 { margin:0; font-size:1.12rem; }
-  .preset-bar { display:flex; gap:8px; flex-wrap:wrap; }
-  .btn-ghost { background:#f1f5f9; color:var(--text); border:1px solid var(--border); padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.84rem; font-weight:600; }
-  .btn-primary { background:var(--accent); color:#fff; border:none; padding:11px 20px; border-radius:10px; cursor:pointer; font-size:0.95rem; font-weight:600; }
-  .btn-primary:disabled { opacity:0.55; cursor:not-allowed; }
-  .btn-download { background:#0f172a; color:#fff; border:none; padding:10px 16px; border-radius:10px; cursor:pointer; font-size:0.9rem; font-weight:600; text-decoration:none; display:inline-block; }
-  .cat-title { margin:16px 0 8px; font-size:0.9rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--accent); font-weight:700; }
-  .var-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:10px; }
-  .var-item { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--border); border-radius:10px; padding:11px 12px; cursor:pointer; background:#fff; }
-  .var-item:hover { border-color:var(--accent); background:#fafbff; }
-  .var-item input { margin-top:4px; accent-color:var(--accent); }
-  .var-name { font-weight:600; font-size:0.93rem; }
-  .var-desc { font-size:0.82rem; color:var(--muted); margin-top:2px; }
-  .var-cite { font-size:0.76rem; color:#64748b; margin-top:4px; }
-  .upload-box { border:2px dashed #cbd5e1; border-radius:12px; padding:18px; text-align:center; background:#f8fafc; }
-  .options-row { display:flex; gap:18px; flex-wrap:wrap; margin-top:12px; align-items:center; font-size:0.9rem; }
-  .status-msg { margin-top:10px; font-size:0.9rem; color:var(--muted); }
-  .error-msg { margin-top:10px; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:8px; font-size:0.9rem; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--paper); color:var(--ink); font-size:16px; line-height:1.65; }
+  .wrap { max-width:720px; margin:0 auto; padding:28px 20px 72px; }
+  .header { padding-bottom:20px; border-bottom:1px solid var(--line); margin-bottom:24px; }
+  .eyebrow { font-size:0.8rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent); margin-bottom:8px; }
+  .header h1 { margin:0 0 8px; font-size:1.7rem; line-height:1.25; }
+  .header p { margin:0; color:var(--ink2); font-size:0.96rem; }
+  .stepper { display:flex; gap:8px; margin-bottom:24px; overflow-x:auto; }
+  .step-pill { flex:1; min-width:110px; display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); font-size:0.84rem; font-weight:600; color:var(--muted); cursor:pointer; min-height:44px; }
+  .step-pill.active { border-color:var(--accent); color:var(--ink); }
+  .step-pill.done { color:var(--good); }
+  .step-num { width:22px; height:22px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:0.76rem; background:var(--soft); }
+  .step-pill.active .step-num { background:var(--accent); color:#fff; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px; margin-bottom:20px; }
+  .preset-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .btn-ghost { background:var(--soft); color:var(--ink); border:1px solid var(--line); padding:9px 14px; border-radius:10px; cursor:pointer; font-size:0.86rem; font-weight:600; min-height:44px; text-decoration:none; display:inline-flex; align-items:center; }
+  .btn-primary { background:var(--accent); color:#fff; border:none; padding:12px 22px; border-radius:10px; cursor:pointer; font-size:0.96rem; font-weight:600; min-height:46px; }
+  .btn-secondary { background:var(--ink); color:#fff; border:none; padding:11px 18px; border-radius:10px; cursor:pointer; font-size:0.9rem; font-weight:600; min-height:44px; text-decoration:none; display:inline-flex; align-items:center; }
+  .cat-label { margin:20px 0 10px; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); font-weight:700; }
+  .var-list { display:flex; flex-direction:column; gap:10px; }
+  .var-row { display:flex; gap:12px; align-items:flex-start; padding:14px 16px; border:1px solid var(--line); border-radius:12px; cursor:pointer; }
+  .var-row input { width:20px; height:20px; margin-top:2px; accent-color:var(--accent); flex-shrink:0; }
+  .dropzone { border:1.5px dashed rgba(28,25,23,0.22); border-radius:14px; padding:26px 18px; text-align:center; background:var(--paper); }
+  .nav-actions { display:flex; justify-content:space-between; gap:12px; margin-top:20px; flex-wrap:wrap; }
+  .error-box { margin-top:12px; padding:12px 14px; border-radius:10px; background:#FEF2F2; border:1px solid #FECACA; color:#991B1B; font-size:0.9rem; }
   .hidden { display:none; }
-  .preview-card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:14px; }
-  .summary-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:12px 0 16px; }
-  .stat-box { background:#f1f5f9; border-radius:10px; padding:10px 12px; font-size:0.85rem; }
-  .stat-box strong { display:block; font-size:1rem; }
+  .summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:18px; }
+  .stat-tile { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .stat-tile span { display:block; font-size:0.78rem; color:var(--muted); }
   .download-bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
-  .insight { background:#eef2ff; border-left:4px solid var(--accent); padding:10px 12px; border-radius:8px; margin:8px 0; white-space:pre-line; font-size:0.92rem; }
-  .cite-tag { font-size:0.8rem; color:var(--muted); margin-top:6px; }
+  .result-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:16px; }
+  .result-insight { font-size:1rem; color:var(--ink); margin:12px 0; white-space:pre-line; }
+  .result-tip { background:var(--paper); padding:12px 14px; border-radius:10px; font-size:0.9rem; color:var(--ink2); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="hero">
-    <h1>Chat Analyzer — Pola Konflik &amp; Keakraban</h1>
-    <p>100% Lokal di Perangkat Anda · Pilih variabel ilmiah terlebih dahulu, unggah export WhatsApp (.txt), lalu proses menjadi laporan HTML &amp; DOCX.</p>
+  <header class="header">
+    <div class="eyebrow">Jurnal Refleksi Komunikasi · Server Lokal</div>
+    <h1>Pahami Pola Konflik &amp; Keakraban Chat Kalian</h1>
+    <p>100% berjalan lokal di perangkat Anda. Pilih variabel ilmiah terlebih dahulu, unggah export WhatsApp (.txt), lalu unduh laporan HTML atau DOCX.</p>
   </header>
 
-  <section class="step-card">
-    <div class="step-title">
-      <h2>1. Pilih Variabel Ilmiah yang Ingin Dihitung</h2>
-      <div class="preset-bar">
-        <button type="button" class="btn-ghost" id="btnFocus">Fokus Konflik &amp; Keakraban</button>
-        <button type="button" class="btn-ghost" id="btnAll">Pilih Semua</button>
-        <button type="button" class="btn-ghost" id="btnNone">Kosongkan</button>
-      </div>
+  <nav class="stepper">
+    <button type="button" class="step-pill active" id="navStep1"><span class="step-num">1</span> Pilih Variabel</button>
+    <button type="button" class="step-pill" id="navStep2"><span class="step-num">2</span> Unggah Chat</button>
+    <button type="button" class="step-pill" id="navStep3"><span class="step-num">3</span> Hasil Refleksi</button>
+  </nav>
+
+  <section id="step1Panel" class="panel">
+    <h2 style="margin:0 0 6px;">Pilih variabel ilmiah yang ingin dihitung</h2>
+    <div class="preset-bar">
+      <button type="button" class="btn-ghost" id="btnFocus">Fokus Konflik &amp; Keakraban</button>
+      <button type="button" class="btn-ghost" id="btnAll">Pilih Semua</button>
+      <button type="button" class="btn-ghost" id="btnNone">Kosongkan</button>
     </div>
     <div id="variablesContainer">Memuat daftar variabel...</div>
+    <div id="errStep1" class="error-box hidden"></div>
+    <div class="nav-actions">
+      <span id="selectedCount" style="font-size:0.88rem;color:var(--ink2);"></span>
+      <button type="button" class="btn-primary" id="btnToStep2">Lanjut Unggah Chat</button>
+    </div>
   </section>
 
-  <section class="step-card">
-    <div class="step-title">
-      <h2>2. Unggah Export Chat WhatsApp (.txt) &amp; Proses</h2>
-    </div>
-    <div class="upload-box">
+  <section id="step2Panel" class="panel hidden">
+    <h2 style="margin:0 0 8px;">Unggah file Export Chat WhatsApp (.txt)</h2>
+    <div class="dropzone">
       <input type="file" id="chatFile" accept=".txt" />
-      <div class="status-msg" id="fileStatus">Pilih file .txt hasil Export Chat WhatsApp (tanpa media).</div>
+      <div id="fileStatus" style="margin-top:8px;font-size:0.88rem;color:var(--ink2);">Belum ada file dipilih.</div>
     </div>
-    <div class="options-row">
-      <label><input type="checkbox" id="anonymizeToggle" checked /> Anonimisasi nama peserta (A / B)</label>
+    <div style="margin-top:14px;">
+      <label style="display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;">
+        <input type="checkbox" id="anonymizeToggle" checked style="width:20px;height:20px;accent-color:var(--accent);" />
+        Samarkan nama peserta menjadi A dan B
+      </label>
+    </div>
+    <div id="errStep2" class="error-box hidden"></div>
+    <div class="nav-actions">
+      <button type="button" class="btn-ghost" id="btnBackTo1">Kembali Pilih Variabel</button>
       <button type="button" class="btn-primary" id="btnProcess">Proses Analisis</button>
     </div>
-    <div id="errorBox" class="error-msg hidden"></div>
   </section>
 
-  <section id="resultsSection" class="hidden">
-    <div class="step-card">
-      <div class="step-title">
-        <h2>3. Hasil Preview &amp; Unduh Laporan</h2>
-      </div>
+  <section id="step3Panel" class="hidden">
+    <div class="panel">
+      <h2 style="margin:0 0 12px;">Ringkasan Refleksi</h2>
+      <div id="summaryStrip" class="summary-grid"></div>
       <div class="download-bar">
-        <a id="dlHtml" class="btn-download" href="#" download>Unduh HTML Interaktif (.html)</a>
-        <a id="dlDocx" class="btn-download" href="#" download>Unduh Dokumen Word (.docx)</a>
+        <a id="dlHtml" class="btn-secondary" href="#" download>Unduh HTML Interaktif</a>
+        <a id="dlDocx" class="btn-secondary" href="#" download>Unduh Dokumen Word (.docx)</a>
+        <button type="button" class="btn-ghost" id="btnEditVars">Ubah Variabel</button>
       </div>
-      <div id="summaryStrip" class="summary-strip"></div>
-      <div id="previewCards"></div>
     </div>
+    <div id="previewCards"></div>
   </section>
 </div>
 
 <script>
 (function() {
   let catalog = [];
+  const step1 = document.getElementById('step1Panel');
+  const step2 = document.getElementById('step2Panel');
+  const step3 = document.getElementById('step3Panel');
+  const nav1 = document.getElementById('navStep1');
+  const nav2 = document.getElementById('navStep2');
+  const nav3 = document.getElementById('navStep3');
   const varsEl = document.getElementById('variablesContainer');
+  const countEl = document.getElementById('selectedCount');
   const fileEl = document.getElementById('chatFile');
   const fileStatus = document.getElementById('fileStatus');
-  const errorBox = document.getElementById('errorBox');
+  const err1 = document.getElementById('errStep1');
+  const err2 = document.getElementById('errStep2');
   const btnProcess = document.getElementById('btnProcess');
-  const resultsSection = document.getElementById('resultsSection');
   const summaryStrip = document.getElementById('summaryStrip');
   const previewCards = document.getElementById('previewCards');
   const dlHtml = document.getElementById('dlHtml');
   const dlDocx = document.getElementById('dlDocx');
 
-  function showError(msg) {
-    errorBox.textContent = msg;
-    errorBox.classList.remove('hidden');
-  }
-  function clearError() {
-    errorBox.classList.add('hidden');
-    errorBox.textContent = '';
-  }
-
-  function renderCatalog() {
-    const groups = {};
-    catalog.forEach(v => {
-      if (!groups[v.category]) groups[v.category] = [];
-      groups[v.category].push(v);
+  function goToStep(n) {
+    [step1, step2, step3].forEach((el, idx) => el.classList.toggle('hidden', idx + 1 !== n));
+    [nav1, nav2, nav3].forEach((el, idx) => {
+      el.classList.toggle('active', idx + 1 === n);
+      el.classList.toggle('done', idx + 1 < n);
     });
+  }
+  function updateCount() { countEl.textContent = `${document.querySelectorAll('.var-cb:checked').length} variabel dipilih`; }
+
+  fetch('/api/variables').then(r => r.json()).then(data => {
+    catalog = data.variables || [];
+    const groups = {};
+    catalog.forEach(v => { (groups[v.category] = groups[v.category] || []).push(v); });
     varsEl.innerHTML = '';
     Object.keys(groups).forEach(cat => {
       const h = document.createElement('div');
-      h.className = 'cat-title';
+      h.className = 'cat-label';
       h.textContent = cat;
       varsEl.appendChild(h);
-
-      const grid = document.createElement('div');
-      grid.className = 'var-grid';
+      const list = document.createElement('div');
+      list.className = 'var-list';
       groups[cat].forEach(v => {
         const label = document.createElement('label');
-        label.className = 'var-item';
-        label.innerHTML = `
-          <input type="checkbox" class="var-cb" value="${v.key}" ${v.default_enabled ? 'checked' : ''} />
-          <div>
-            <div class="var-name">${v.name}</div>
-            <div class="var-desc">${v.description}</div>
-            <div class="var-cite">Sumber: ${v.citation} (DOI: ${v.doi})</div>
-          </div>
-        `;
-        grid.appendChild(label);
+        label.className = 'var-row';
+        label.innerHTML = `<input type="checkbox" class="var-cb" value="${v.key}" ${v.default_enabled ? 'checked' : ''} /><div><div style="font-weight:600;">${v.name}</div><div style="font-size:0.88rem;color:#57534E;">${v.description}</div></div>`;
+        list.appendChild(label);
       });
-      varsEl.appendChild(grid);
+      varsEl.appendChild(list);
     });
-  }
-
-  fetch('/api/variables')
-    .then(r => r.json())
-    .then(data => {
-      catalog = data.variables || [];
-      renderCatalog();
-    })
-    .catch(() => showError('Gagal memuat daftar variabel dari server lokal.'));
+    document.querySelectorAll('.var-cb').forEach(cb => cb.addEventListener('change', updateCount));
+    updateCount();
+  });
 
   document.getElementById('btnFocus').onclick = () => {
-    const focusKeys = new Set(catalog.filter(v => v.focus_conflict_closeness).map(v => v.key));
-    document.querySelectorAll('.var-cb').forEach(cb => cb.checked = focusKeys.has(cb.value));
+    const focus = new Set(catalog.filter(v => v.focus_conflict_closeness).map(v => v.key));
+    document.querySelectorAll('.var-cb').forEach(cb => cb.checked = focus.has(cb.value));
+    updateCount();
   };
-  document.getElementById('btnAll').onclick = () => {
-    document.querySelectorAll('.var-cb').forEach(cb => cb.checked = true);
+  document.getElementById('btnAll').onclick = () => { document.querySelectorAll('.var-cb').forEach(cb => cb.checked = true); updateCount(); };
+  document.getElementById('btnNone').onclick = () => { document.querySelectorAll('.var-cb').forEach(cb => cb.checked = false); updateCount(); };
+  document.getElementById('btnToStep2').onclick = () => {
+    err1.classList.add('hidden');
+    if (!document.querySelectorAll('.var-cb:checked').length) { err1.textContent = 'Pilih minimal 1 variabel.'; err1.classList.remove('hidden'); return; }
+    goToStep(2);
   };
-  document.getElementById('btnNone').onclick = () => {
-    document.querySelectorAll('.var-cb').forEach(cb => cb.checked = false);
-  };
-
-  fileEl.onchange = () => {
-    if (fileEl.files && fileEl.files[0]) {
-      fileStatus.textContent = `Siap diproses: ${fileEl.files[0].name} (${Math.round(fileEl.files[0].size / 1024)} KB)`;
-    }
-  };
+  document.getElementById('btnBackTo1').onclick = () => goToStep(1);
+  document.getElementById('btnEditVars').onclick = () => goToStep(1);
+  fileEl.onchange = () => { if (fileEl.files && fileEl.files[0]) fileStatus.textContent = `File siap: ${fileEl.files[0].name}`; };
 
   btnProcess.onclick = () => {
-    clearError();
+    err2.classList.add('hidden');
     const selected = Array.from(document.querySelectorAll('.var-cb:checked')).map(cb => cb.value);
-    if (selected.length === 0) {
-      showError('Pilih minimal 1 variabel terlebih dahulu sebelum memproses.');
-      return;
-    }
     const file = fileEl.files && fileEl.files[0];
-    if (!file) {
-      showError('Unggah file export chat WhatsApp (.txt) terlebih dahulu.');
-      return;
-    }
-
-    btnProcess.disabled = true;
-    btnProcess.textContent = 'Memproses...';
-
+    if (!file) { err2.textContent = 'Unggah file .txt terlebih dahulu.'; err2.classList.remove('hidden'); return; }
+    btnProcess.disabled = true; btnProcess.textContent = 'Memproses...';
     const reader = new FileReader();
     reader.onload = () => {
       fetch('/api/analyze', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          filename: file.name,
-          content: reader.result,
-          selected_variables: selected,
-          anonymize: document.getElementById('anonymizeToggle').checked
-        })
-      })
-      .then(async r => {
-        const data = await r.json();
-        if (!r.ok) throw new Error(data.error || 'Terjadi kesalahan.');
-        return data;
-      })
+        body: JSON.stringify({ filename: file.name, content: reader.result, selected_variables: selected, anonymize: document.getElementById('anonymizeToggle').checked })
+      }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal'); return d; })
       .then(data => {
-        resultsSection.classList.remove('hidden');
         dlHtml.href = `/api/export/html?id=${encodeURIComponent(data.report_id)}`;
-        if (data.docx_available) {
-          dlDocx.href = `/api/export/docx?id=${encodeURIComponent(data.report_id)}`;
-          dlDocx.style.display = 'inline-block';
-        } else {
-          dlDocx.style.display = 'none';
-        }
+        dlDocx.href = `/api/export/docx?id=${encodeURIComponent(data.report_id)}`;
+        dlDocx.style.display = data.docx_available ? 'inline-flex' : 'none';
         const s = data.summary;
-        summaryStrip.innerHTML = `
-          <div class="stat-box"><span>Periode</span><strong>${s.period}</strong></div>
-          <div class="stat-box"><span>Total Pesan</span><strong>${s.total_messages}</strong></div>
-          <div class="stat-box"><span>Peserta</span><strong>${(s.participants || []).join(', ')}</strong></div>
-          <div class="stat-box"><span>Variabel Dihitung</span><strong>${s.variables_count}</strong></div>
-        `;
+        summaryStrip.innerHTML = `<div class="stat-tile"><span>Periode</span><strong>${s.period}</strong></div><div class="stat-tile"><span>Total Pesan</span><strong>${s.total_messages}</strong></div><div class="stat-tile"><span>Peserta</span><strong>${(s.participants || []).join(', ')}</strong></div>`;
         previewCards.innerHTML = '';
         (data.results || []).forEach(res => {
-          const card = document.createElement('div');
-          card.className = 'preview-card';
-          const evKeys = res.research_evidence ? Object.values(res.research_evidence).map(e => e.citation).join(' | ') : '';
-          card.innerHTML = `
-            <h3 style="margin:0 0 6px;">${res.name}</h3>
-            <div style="font-size:0.85rem;color:#475569;">${res.description}</div>
-            <div class="insight">${res.insight}</div>
-            <div style="font-size:0.88rem;"><strong>Saran Refleksi:</strong> ${res.recommendation}</div>
-            ${evKeys ? `<div class="cite-tag"><strong>Sumber Ilmiah:</strong> ${evKeys}</div>` : ''}
-          `;
+          const card = document.createElement('article');
+          card.className = 'result-card';
+          card.innerHTML = `<h3 style="margin:0 0 4px;">${res.name}</h3><div style="font-size:0.86rem;color:#78716C;">${res.description}</div><p class="result-insight">${res.insight}</p><div class="result-tip"><strong>Bahan Refleksi:</strong> ${res.recommendation}</div>`;
           previewCards.appendChild(card);
         });
-      })
-      .catch(err => showError(err.message))
-      .finally(() => {
-        btnProcess.disabled = false;
-        btnProcess.textContent = 'Proses Analisis';
-      });
+        goToStep(3);
+      }).catch(err => { err2.textContent = err.message; err2.classList.remove('hidden'); })
+      .finally(() => { btnProcess.disabled = false; btnProcess.textContent = 'Proses Analisis'; });
     };
     reader.readAsText(file, 'utf-8');
   };
