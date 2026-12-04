@@ -1094,6 +1094,7 @@ class TestT009PrivacyCLI(unittest.TestCase):
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                env={**subprocess.os.environ, "PYTHONIOENCODING": "utf-8"},
             )
 
         # 1. Generic DOCX conversion failure AND blocked unlink of docx_tmp_*.docx:
@@ -1143,7 +1144,7 @@ class TestT009PrivacyCLI(unittest.TestCase):
         self.assertEqual(len(tmp_docx_left), 1)
         self.assertEqual(tmp_docx_left[0].read_bytes(), b"partial-legacy-docx")
 
-        self.assertIn("\\u274c Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.", p_fail.stderr)
+        self.assertIn("❌ Gagal membuat laporan DOCX; pembersihan sementara belum lengkap.", p_fail.stderr)
         self.assertIn("Laporan:", p_fail.stderr)
         self.assertIn("chat_001.md", p_fail.stderr)
         self.assertNotIn("Laporan DOCX", p_fail.stderr)

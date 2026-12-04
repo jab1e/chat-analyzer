@@ -13,6 +13,23 @@ from ..temporal_primitives import (
 )
 
 
+def _parse_iso_datetime(date_or_iso: str) -> Optional[datetime]:
+    """Parse ISO 8601 datetime string, handling Z suffix for UTC and py3.10+ compatibility.
+
+    ``datetime.fromisoformat()`` does not accept a trailing ``Z`` suffix in Python < 3.11,
+    so this helper normalizes the input before parsing: the ``Z`` suffix is replaced with
+    ``+00:00`` to obtain an equivalent UTC-aware datetime.
+    """
+    ts = date_or_iso.strip()
+    # Replace Z with +00:00 for UTC handling across Python versions
+    if ts.endswith("Z"):
+        ts = ts[:-1] + "+00:00"
+    try:
+        return datetime.fromisoformat(ts.replace(" ", "T"))
+    except ValueError:
+        return None
+
+
 _INVISIBLE_MARKS_RE = re.compile(r"[\ufeff\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 _SPECIAL_SPACES_RE = re.compile(r"[\u202f\u00a0]")
 _URL_PREFIX_RE = re.compile(r"^(?:https?://|ftp://|mailto:)", re.IGNORECASE)
@@ -618,9 +635,8 @@ class ChatParser:
         slash_order: str,
     ) -> Optional[Tuple[datetime, bool, str, bool]]:
         if kind == "iso":
-            try:
-                dt = datetime.fromisoformat(date_or_iso.replace(" ", "T"))
-            except ValueError:
+            dt = _parse_iso_datetime(date_or_iso)
+            if dt is None:
                 return None
             aware = dt.tzinfo is not None and dt.utcoffset() is not None
             if not aware:

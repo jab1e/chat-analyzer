@@ -1,5 +1,7 @@
 """Comprehensive unit and invariant tests for T-006 Stage 1 segmentation engine (R3)."""
 
+from typing import Optional
+
 import copy
 from dataclasses import FrozenInstanceError
 from datetime import datetime, timedelta, timezone
@@ -35,7 +37,7 @@ class TestConversationSegmentation(unittest.TestCase):
         msg_id: str = "",
         line_number: int = 0,
         end_line_number: int = 0,
-        tz_aware: bool | None = None,
+        tz_aware: Optional[bool] = None,
     ) -> Message:
         inferred_aware = ts.tzinfo is not None and ts.utcoffset() is not None
         return Message(

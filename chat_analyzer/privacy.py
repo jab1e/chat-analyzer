@@ -1,6 +1,5 @@
 """Privacy anonymization wrapper for chat exports."""
 
-from datetime import datetime
 from pathlib import Path
 import re
 from typing import Dict, List, Optional, Tuple
@@ -14,6 +13,7 @@ from .parsers.text_parser import (
     _is_known_system_payload,
     _normalize_line,
     _normalize_line_with_index_map,
+    _parse_iso_datetime,
     _parse_time_parts,
     _split_physical_lines,
     _validate_slash_date,
@@ -97,11 +97,9 @@ def _is_suspicious_unsupported_header(raw_line: str) -> bool:
 def _is_valid_header_timestamp(kind: str, date_or_iso: str, time_str: Optional[str]) -> bool:
     """Validate candidate header timestamp using the same rules as ChatParser."""
     if kind == "iso":
-        try:
-            datetime.fromisoformat(date_or_iso.replace(" ", "T"))
-            return True
-        except ValueError:
+        if _parse_iso_datetime(date_or_iso) is None:
             return False
+        return True
 
     if time_str is None or _parse_time_parts(time_str) is None:
         return False
