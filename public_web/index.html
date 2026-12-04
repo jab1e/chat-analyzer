@@ -98,6 +98,16 @@
   .result-tip { background: var(--paper); padding: 12px 14px; border-radius: 10px; font-size: 0.9rem; color: var(--ink2); margin-bottom: 10px; }
   .cite-details { font-size: 0.84rem; color: var(--ink2); margin-top: 8px; }
   .cite-details summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 4px 0; }
+  .chart-wrap { margin: 14px 0; }
+  .chart-card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .chart-card h3 { margin: 0 0 10px; font-size: 0.94rem; color: var(--ink); }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .legend { display: flex; gap: 16px; font-size: 0.82rem; color: var(--ink2); margin-top: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .bar-list { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 145px 1fr 42px; align-items: center; gap: 10px; font-size: 0.84rem; }
+  .bar-track { background: #E7E5E4; height: 8px; border-radius: 999px; overflow: hidden; }
+  .bar-fill { background: var(--accent); height: 100%; border-radius: 999px; }
 
   @media (max-width: 520px) {
     .wrap { padding: 20px 16px 56px; }
@@ -216,7 +226,7 @@
 <script>
 (function () {
   const { VARIABLE_CATALOG, inspectParticipants, parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
-  const { generateStandaloneHtml, generateDocxBlob } = window.ChatExporters;
+  const { generateStandaloneHtml, generateDocxBlob, buildEmotionSvg, buildLsmBars } = window.ChatExporters;
 
   const step1 = document.getElementById("step1Panel");
   const step2 = document.getElementById("step2Panel");
@@ -414,6 +424,9 @@
     results.forEach((r) => {
       const card = document.createElement("article");
       card.className = "result-card";
+      let chartHtml = "";
+      if (r.key === "emotion_timeline") chartHtml = `<div class="chart-wrap">${buildEmotionSvg(r)}</div>`;
+      if (r.key === "linguistic_style_matching") chartHtml = `<div class="chart-wrap">${buildLsmBars(r)}</div>`;
       card.innerHTML = `
         <div class="result-top">
           <div>
@@ -426,6 +439,7 @@
           </div>
         </div>
         <p class="result-insight">${r.insight}</p>
+        ${chartHtml}
         <div class="result-tip"><strong>Bahan Refleksi:</strong> ${r.recommendation}</div>
         <details class="cite-details">
           <summary>Dasar Ilmiah &amp; Referensi</summary>

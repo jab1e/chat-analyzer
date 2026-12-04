@@ -266,6 +266,8 @@
 
   global.ChatExporters = {
     generateStandaloneHtml,
-    generateDocxBlob
+    generateDocxBlob,
+    buildEmotionSvg,
+    buildLsmBars
   };
 })(window);
