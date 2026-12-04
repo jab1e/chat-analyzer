@@ -157,7 +157,7 @@
     /^sticker omitted$/i
   ];
 
-  function parseWhatsAppText(rawText, anonymize) {
+  function extractRawRecords(rawText) {
     const cleaned = String(rawText || "").replace(/[\u200b-\u200f\ufeff]/g, "");
     const lines = cleaned.split(/\r?\n/);
 
@@ -193,9 +193,9 @@
     }
 
     const useMonthFirst = !firstGt12 && secondGt12;
-    const senderMap = new Map();
-    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    const messages = [];
+    const normalized = [];
+    let runningMaxMs = null;
+    const oneDayMs = 24 * 3600 * 1000;
 
     for (const r of rawRecords) {
       if (SYSTEM_PATTERNS.some((re) => re.test(r.content))) continue;
@@ -204,6 +204,59 @@
       const month = (useMonthFirst ? r.p1 : r.p2) - 1;
       const ts = new Date(r.year, month, day, r.hour, r.minute, 0);
       if (Number.isNaN(ts.getTime())) continue;
+
+      const tsMs = ts.getTime();
+      const isBackdated = normalized.length >= 3 && runningMaxMs !== null && (runningMaxMs - tsMs) > oneDayMs;
+      if (!isBackdated && (runningMaxMs === null || tsMs > runningMaxMs)) {
+        runningMaxMs = tsMs;
+      }
+
+      normalized.push({ ts, sender: r.sender, content: r.content, isMedia, isBackdated });
+    }
+    return normalized;
+  }
+
+  function inspectParticipants(rawText) {
+    const records = extractRawRecords(rawText);
+    const counts = new Map();
+    let backdatedCount = 0;
+    for (const r of records) {
+      if (r.isBackdated) backdatedCount++;
+      counts.set(r.sender, (counts.get(r.sender) || 0) + 1);
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([name, count], idx) => ({ name, count, isTopTwo: idx < 2 }));
+    return {
+      participants: sorted,
+      backdatedCount,
+      totalRecords: records.length
+    };
+  }
+
+  function parseWhatsAppText(rawText, anonymize, options) {
+    const opts = options || {};
+    const dropBackdatedBlocks = opts.dropBackdatedBlocks !== false;
+    const allowedSet = Array.isArray(opts.allowedParticipants) && opts.allowedParticipants.length
+      ? new Set(opts.allowedParticipants)
+      : null;
+
+    const records = extractRawRecords(rawText);
+    const senderMap = new Map();
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const messages = [];
+    let filteredBackdatedCount = 0;
+    let filteredOtherSendersCount = 0;
+
+    for (const r of records) {
+      if (dropBackdatedBlocks && r.isBackdated) {
+        filteredBackdatedCount++;
+        continue;
+      }
+      if (allowedSet && !allowedSet.has(r.sender)) {
+        filteredOtherSendersCount++;
+        continue;
+      }
 
       let senderName = r.sender;
       if (anonymize) {
@@ -214,13 +267,13 @@
         senderName = senderMap.get(senderName);
       }
 
-      const words = isMedia ? [] : r.content.trim().split(/\s+/).filter(Boolean);
+      const words = r.isMedia ? [] : r.content.trim().split(/\s+/).filter(Boolean);
       messages.push({
-        timestamp: ts,
+        timestamp: r.ts,
         sender: senderName,
         content: r.content,
-        isMedia,
-        isQuestion: !isMedia && r.content.includes("?"),
+        isMedia: r.isMedia,
+        isQuestion: !r.isMedia && r.content.includes("?"),
         wordCount: words.length,
         charCount: r.content.length
       });
@@ -228,7 +281,15 @@
 
     messages.sort((a, b) => a.timestamp - b.timestamp);
     const participants = Array.from(new Set(messages.map((m) => m.sender))).sort();
-    return { messages, participants };
+    return {
+      messages,
+      participants,
+      filterStats: {
+        filteredBackdatedCount,
+        filteredOtherSendersCount,
+        totalFiltered: filteredBackdatedCount + filteredOtherSendersCount
+      }
+    };
   }
 
   function countLexicalSentiment(text) {
@@ -615,6 +676,7 @@
 
   global.ChatAnalyzerWeb = {
     VARIABLE_CATALOG,
+    inspectParticipants,
     parseWhatsAppText,
     analyzeSelected
   };

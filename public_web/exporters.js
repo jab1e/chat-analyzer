@@ -144,6 +144,7 @@
       <span><strong>Sumber:</strong> ${esc(summary.filename)}</span>
       <span><strong>Periode:</strong> ${esc(summary.period)}</span>
       <span><strong>Peserta:</strong> ${esc((summary.participants || []).join(", "))} (${esc(summary.total_messages)} pesan)</span>
+      ${summary.total_filtered ? `<span><strong>Disaring:</strong> ${esc(summary.total_filtered)} pesan pihak ke-3 / copy-paste</span>` : ""}
     </div>
   </header>
   <div class="disclaimer"><strong>Catatan:</strong> Ringkasan ini bersifat cermin refleksi berbasis pola teks, bukan diagnosis psikologis. Teks chat tidak memuat nada suara atau ekspresi wajah.</div>
@@ -231,7 +232,7 @@
     const bodyParts = [
       xmlParagraph("Jurnal Refleksi Komunikasi Chat", true, 32),
       xmlParagraph(`Sumber: ${summary.filename} | Periode: ${summary.period}`, false, 22),
-      xmlParagraph(`Peserta: ${(summary.participants || []).join(", ")} | Total Pesan: ${summary.total_messages}`, false, 22),
+      xmlParagraph(`Peserta: ${(summary.participants || []).join(", ")} | Total Pesan: ${summary.total_messages}${summary.total_filtered ? ` | Disaring: ${summary.total_filtered} pesan copy-paste/pihak ke-3` : ""}`, false, 22),
       xmlParagraph("Catatan: Ringkasan ini bersifat cermin refleksi berbasis teks, bukan diagnosis klinis.", false, 20),
       xmlParagraph("", false, 20)
     ];

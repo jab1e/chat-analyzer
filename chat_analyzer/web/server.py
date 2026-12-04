@@ -1,7 +1,8 @@
 """Zero-dependency local web server for variable-first chat analysis."""
 
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import asdict
+from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -38,14 +39,97 @@ def _get_cached_report(report_id: str) -> Optional[Dict[str, Any]]:
         return _REPORT_CACHE.get(report_id)
 
 
+def filter_dyad_messages(
+    messages: List[Any],
+    *,
+    allowed_participants: Optional[List[str]] = None,
+    drop_backdated_blocks: bool = True,
+) -> Tuple[List[Any], Dict[str, int]]:
+    """Exclude backdated copy-paste blocks and non-selected third-party senders."""
+    ordered = sorted(messages, key=lambda m: getattr(m, "line_number", 0))
+    running_max_ts = None
+    one_day = timedelta(hours=24)
+    allowed_set = set(allowed_participants) if allowed_participants else None
+
+    kept: List[Any] = []
+    filtered_backdated = 0
+    filtered_other_senders = 0
+
+    for idx, msg in enumerate(ordered):
+        ts = msg.timestamp
+        is_backdated = (
+            idx >= 3
+            and running_max_ts is not None
+            and ts.tzinfo == running_max_ts.tzinfo
+            and (running_max_ts - ts) > one_day
+        )
+        if drop_backdated_blocks and is_backdated:
+            filtered_backdated += 1
+            continue
+        if allowed_set is not None and msg.sender not in allowed_set:
+            filtered_other_senders += 1
+            continue
+        if not is_backdated and (running_max_ts is None or (ts.tzinfo == running_max_ts.tzinfo and ts > running_max_ts)):
+            running_max_ts = ts
+        kept.append(msg)
+
+    kept.sort(key=lambda m: m.timestamp)
+    return kept, {
+        "filtered_backdated": filtered_backdated,
+        "filtered_other_senders": filtered_other_senders,
+        "total_filtered": filtered_backdated + filtered_other_senders,
+    }
+
+
+def inspect_chat_participants(*, filename: str, content: str) -> Dict[str, Any]:
+    """Quickly inspect all senders and backdated copy-paste blocks in a chat export."""
+    if not content or not content.strip():
+        raise ValueError("Isi file chat kosong.")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_path = Path(tmpdir) / (Path(filename).name or "chat.txt")
+        tmp_path.write_text(content, encoding="utf-8")
+        parser = ChatParser()
+        messages = parser.parse_file(tmp_path)
+
+    counts = Counter(m.sender for m in messages)
+    ordered = sorted(messages, key=lambda m: getattr(m, "line_number", 0))
+    running_max_ts = None
+    one_day = timedelta(hours=24)
+    backdated_count = 0
+    for idx, msg in enumerate(ordered):
+        ts = msg.timestamp
+        is_backdated = (
+            idx >= 3
+            and running_max_ts is not None
+            and ts.tzinfo == running_max_ts.tzinfo
+            and (running_max_ts - ts) > one_day
+        )
+        if is_backdated:
+            backdated_count += 1
+        elif running_max_ts is None or (ts.tzinfo == running_max_ts.tzinfo and ts > running_max_ts):
+            running_max_ts = ts
+
+    sorted_senders = sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+    return {
+        "total_messages": len(messages),
+        "backdated_count": backdated_count,
+        "participants": [
+            {"name": name, "count": cnt, "is_top_two": idx < 2}
+            for idx, (name, cnt) in enumerate(sorted_senders)
+        ],
+    }
+
+
 def run_analysis_pipeline(
     *,
     filename: str,
     content: str,
     selected_variables: List[str],
     anonymize: bool = True,
+    allowed_participants: Optional[List[str]] = None,
+    drop_backdated_blocks: bool = True,
 ) -> Dict[str, Any]:
-    """Parse chat text, run selected variables, and prepare HTML + Markdown for DOCX."""
+    """Parse chat text, filter to verified dyad, run selected variables, and prepare HTML + DOCX."""
     if not content or not content.strip():
         raise ValueError("Isi file chat kosong.")
     if not selected_variables:
@@ -56,14 +140,33 @@ def run_analysis_pipeline(
         tmp_path.write_text(content, encoding="utf-8")
 
         parser = ChatParser()
-        if anonymize:
+        if anonymize and not allowed_participants and not drop_backdated_blocks:
             wrapper = PrivacyWrapper(tmp_path)
             anon_path = wrapper.anonymize()
             messages = parser.parse_file(anon_path)
             parser.source_file = "[ANONYMIZED_SOURCE]"
+            filter_stats = {"filtered_backdated": 0, "filtered_other_senders": 0, "total_filtered": 0}
         else:
-            messages = parser.parse_file(tmp_path)
-            parser.source_file = Path(filename).name or "chat.txt"
+            raw_messages = parser.parse_file(tmp_path)
+            messages, filter_stats = filter_dyad_messages(
+                raw_messages,
+                allowed_participants=allowed_participants,
+                drop_backdated_blocks=drop_backdated_blocks,
+            )
+            if anonymize:
+                sender_map: Dict[str, str] = {}
+                letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                for m in messages:
+                    if m.sender not in sender_map:
+                        idx = len(sender_map)
+                        sender_map[m.sender] = letters[idx] if idx < len(letters) else f"P{idx + 1}"
+                    m.sender = sender_map[m.sender]
+                parser.source_file = "[ANONYMIZED_SOURCE]"
+            else:
+                parser.source_file = Path(filename).name or "chat.txt"
+            parser.messages = messages
+            parser.all_messages = messages
+            parser.participants = set(m.sender for m in messages)
 
     analyzer = ChatAnalyzer(messages, parser.participants, all_messages=parser.all_messages)
     results = analyzer.run_selected(selected_variables)
@@ -98,6 +201,7 @@ def run_analysis_pipeline(
             "participants": sorted(parser.participants),
             "format_detected": parser.format_detected,
             "variables_count": len(results),
+            "filter_stats": filter_stats,
         },
         "results": [
             {
@@ -198,7 +302,7 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path != "/api/analyze":
+        if parsed.path not in ("/api/analyze", "/api/inspect"):
             self._send_json(404, {"error": "Endpoint tidak ditemukan"})
             return
 
@@ -206,11 +310,21 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
             raw_body = self.rfile.read(length).decode("utf-8")
             payload = json.loads(raw_body)
+            if parsed.path == "/api/inspect":
+                info = inspect_chat_participants(
+                    filename=str(payload.get("filename") or "chat.txt"),
+                    content=str(payload.get("content") or ""),
+                )
+                self._send_json(200, info)
+                return
+
             result = run_analysis_pipeline(
                 filename=str(payload.get("filename") or "chat.txt"),
                 content=str(payload.get("content") or ""),
                 selected_variables=list(payload.get("selected_variables") or []),
                 anonymize=bool(payload.get("anonymize", True)),
+                allowed_participants=payload.get("allowed_participants"),
+                drop_backdated_blocks=bool(payload.get("drop_backdated_blocks", True)),
             )
             self._send_json(200, result)
         except ValueError as exc:

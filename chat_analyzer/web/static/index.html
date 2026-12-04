@@ -76,6 +76,15 @@
       <input type="file" id="chatFile" accept=".txt" />
       <div id="fileStatus" style="margin-top:8px;font-size:0.88rem;color:var(--ink2);">Belum ada file dipilih.</div>
     </div>
+    <div id="dyadVerifyBox" class="hidden" style="margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);">
+      <div style="font-weight:700;font-size:0.95rem;margin-bottom:4px;">Verifikasi 2 Peserta Utama</div>
+      <div id="dyadNotice" style="font-size:0.86rem;color:var(--ink2);margin-bottom:10px;"></div>
+      <div id="senderList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <label style="display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:0.88rem;cursor:pointer;">
+        <input type="checkbox" id="dropBackdatedToggle" checked style="width:18px;height:18px;accent-color:var(--accent);" />
+        Saring otomatis blok copy-paste yang tanggalnya melompat mundur
+      </label>
+    </div>
     <div style="margin-top:14px;">
       <label style="display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;">
         <input type="checkbox" id="anonymizeToggle" checked style="width:20px;height:20px;accent-color:var(--accent);" />
@@ -171,39 +180,80 @@
   };
   document.getElementById('btnBackTo1').onclick = () => goToStep(1);
   document.getElementById('btnEditVars').onclick = () => goToStep(1);
-  fileEl.onchange = () => { if (fileEl.files && fileEl.files[0]) fileStatus.textContent = `File siap: ${fileEl.files[0].name}`; };
+  let loadedRawText = '';
+  const dyadVerifyBox = document.getElementById('dyadVerifyBox');
+  const dyadNotice = document.getElementById('dyadNotice');
+  const senderList = document.getElementById('senderList');
+
+  fileEl.onchange = () => {
+    err2.classList.add('hidden');
+    if (fileEl.files && fileEl.files[0]) {
+      const f = fileEl.files[0];
+      fileStatus.textContent = `File siap: ${f.name}`;
+      const reader = new FileReader();
+      reader.onload = () => {
+        loadedRawText = reader.result || '';
+        fetch('/api/inspect', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ filename: f.name, content: loadedRawText })
+        }).then(r => r.json()).then(info => {
+          if (!info.participants || !info.participants.length) { dyadVerifyBox.classList.add('hidden'); return; }
+          dyadVerifyBox.classList.remove('hidden');
+          const extra = Math.max(0, info.participants.length - 2);
+          dyadNotice.textContent = (extra > 0 || info.backdated_count > 0)
+            ? `Terdeteksi ${info.participants.length} nama pengirim${info.backdated_count ? ` dan ${info.backdated_count} baris bertanggal mundur (kemungkinan copy-paste)` : ''}. Hanya 2 peserta tercentang yang dihitung.`
+            : 'Terdeteksi tepat 2 peserta.';
+          senderList.innerHTML = '';
+          info.participants.forEach(p => {
+            const lbl = document.createElement('label');
+            lbl.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;';
+            lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${p.name.replace(/"/g, '&quot;')}" ${p.is_top_two ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);" /><strong>${p.name}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${p.count} pesan</span>`;
+            senderList.appendChild(lbl);
+          });
+        }).catch(() => {});
+      };
+      reader.readAsText(f, 'utf-8');
+    }
+  };
 
   btnProcess.onclick = () => {
     err2.classList.add('hidden');
     const selected = Array.from(document.querySelectorAll('.var-cb:checked')).map(cb => cb.value);
     const file = fileEl.files && fileEl.files[0];
-    if (!file) { err2.textContent = 'Unggah file .txt terlebih dahulu.'; err2.classList.remove('hidden'); return; }
+    if (!file || !loadedRawText) { err2.textContent = 'Unggah file .txt terlebih dahulu.'; err2.classList.remove('hidden'); return; }
+    const chosenSenders = Array.from(document.querySelectorAll('.sender-cb:checked')).map(cb => cb.value);
+    if (chosenSenders.length !== 2) { err2.textContent = 'Pilih tepat 2 peserta utama.'; err2.classList.remove('hidden'); return; }
     btnProcess.disabled = true; btnProcess.textContent = 'Memproses...';
-    const reader = new FileReader();
-    reader.onload = () => {
-      fetch('/api/analyze', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ filename: file.name, content: reader.result, selected_variables: selected, anonymize: document.getElementById('anonymizeToggle').checked })
-      }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal'); return d; })
-      .then(data => {
-        dlHtml.href = `/api/export/html?id=${encodeURIComponent(data.report_id)}`;
-        dlDocx.href = `/api/export/docx?id=${encodeURIComponent(data.report_id)}`;
-        dlDocx.style.display = data.docx_available ? 'inline-flex' : 'none';
-        const s = data.summary;
-        summaryStrip.innerHTML = `<div class="stat-tile"><span>Periode</span><strong>${s.period}</strong></div><div class="stat-tile"><span>Total Pesan</span><strong>${s.total_messages}</strong></div><div class="stat-tile"><span>Peserta</span><strong>${(s.participants || []).join(', ')}</strong></div>`;
-        previewCards.innerHTML = '';
-        (data.results || []).forEach(res => {
-          const card = document.createElement('article');
-          card.className = 'result-card';
-          card.innerHTML = `<h3 style="margin:0 0 4px;">${res.name}</h3><div style="font-size:0.86rem;color:#78716C;">${res.description}</div><p class="result-insight">${res.insight}</p><div class="result-tip"><strong>Bahan Refleksi:</strong> ${res.recommendation}</div>`;
-          previewCards.appendChild(card);
-        });
-        goToStep(3);
-      }).catch(err => { err2.textContent = err.message; err2.classList.remove('hidden'); })
-      .finally(() => { btnProcess.disabled = false; btnProcess.textContent = 'Proses Analisis'; });
-    };
-    reader.readAsText(file, 'utf-8');
+    fetch('/api/analyze', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        filename: file.name,
+        content: loadedRawText,
+        selected_variables: selected,
+        anonymize: document.getElementById('anonymizeToggle').checked,
+        allowed_participants: chosenSenders,
+        drop_backdated_blocks: document.getElementById('dropBackdatedToggle').checked
+      })
+    }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal'); return d; })
+    .then(data => {
+      dlHtml.href = `/api/export/html?id=${encodeURIComponent(data.report_id)}`;
+      dlDocx.href = `/api/export/docx?id=${encodeURIComponent(data.report_id)}`;
+      dlDocx.style.display = data.docx_available ? 'inline-flex' : 'none';
+      const s = data.summary;
+      const fTotal = (s.filter_stats && s.filter_stats.total_filtered) || 0;
+      summaryStrip.innerHTML = `<div class="stat-tile"><span>Periode</span><strong>${s.period}</strong></div><div class="stat-tile"><span>Total Pesan</span><strong>${s.total_messages}</strong></div><div class="stat-tile"><span>Peserta</span><strong>${(s.participants || []).join(', ')}</strong></div>${fTotal ? `<div class="stat-tile"><span>Disaring</span><strong>${fTotal}</strong></div>` : ''}`;
+      previewCards.innerHTML = '';
+      (data.results || []).forEach(res => {
+        const card = document.createElement('article');
+        card.className = 'result-card';
+        card.innerHTML = `<h3 style="margin:0 0 4px;">${res.name}</h3><div style="font-size:0.86rem;color:#78716C;">${res.description}</div><p class="result-insight">${res.insight}</p><div class="result-tip"><strong>Bahan Refleksi:</strong> ${res.recommendation}</div>`;
+        previewCards.appendChild(card);
+      });
+      goToStep(3);
+    }).catch(err => { err2.textContent = err.message; err2.classList.remove('hidden'); })
+    .finally(() => { btnProcess.disabled = false; btnProcess.textContent = 'Proses Analisis'; });
   };
 })();
 </script>

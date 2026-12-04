@@ -22,6 +22,8 @@ def test_public_web_assets_exist_and_zero_cdn():
     assert "conflict_repair_ratio" in analyzer_js
     assert "linguistic_style_matching" in analyzer_js
     assert "responsiveness_closeness" in analyzer_js
+    assert "inspectParticipants" in analyzer_js
+    assert "dropBackdatedBlocks" in analyzer_js
     assert "generateStandaloneHtml" in exporters_js
     assert "generateDocxBlob" in exporters_js
 
