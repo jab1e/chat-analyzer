@@ -360,6 +360,17 @@
     };
   }
 
+  function formatEvidenceTimestamp(ts) {
+    if (!(ts instanceof Date) || Number.isNaN(ts.getTime())) return "";
+    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const d = String(ts.getDate()).padStart(2, "0");
+    const m = months[ts.getMonth()];
+    const y = ts.getFullYear();
+    const hh = String(ts.getHours()).padStart(2, "0");
+    const mm = String(ts.getMinutes()).padStart(2, "0");
+    return `${d} ${m} ${y}, ${hh}.${mm}`;
+  }
+
   function redactSnippet(text, parsed) {
     if (!parsed || !parsed.anonymize) return text;
     let out = String(text || "");
@@ -477,8 +488,8 @@
             if (evidence.length < 5) {
               evidence.push({
                 sender: textMsgs[startIdx].sender,
-                timestamp: textMsgs[startIdx].timestamp.toISOString().slice(0, 16).replace("T", " "),
-                snippet: redactSnippet(textMsgs[startIdx].content.slice(0, 95), parsed),
+                timestamp: formatEvidenceTimestamp(textMsgs[startIdx].timestamp),
+                snippet: redactSnippet(textMsgs[startIdx].content.slice(0, 120), parsed),
                 repair_detected: hasRepair
               });
             }
@@ -647,8 +658,8 @@
             }
           }
           if (ok) turned++;
-          else if (evidence.length < 4 && DISCLOSURE_RE.test(m.content)) {
-            evidence.push({ sender: m.sender, timestamp: m.timestamp.toISOString().slice(0, 16).replace("T", " "), snippet: redactSnippet(m.content.slice(0, 95), parsed) });
+          else if (evidence.length < 5 && DISCLOSURE_RE.test(m.content)) {
+            evidence.push({ sender: m.sender, timestamp: formatEvidenceTimestamp(m.timestamp), snippet: redactSnippet(m.content.slice(0, 120), parsed) });
           }
         }
       }
@@ -703,11 +714,19 @@
     if (selectedKeys.includes("validation_seeking")) {
       const counts = {};
       let total = 0;
+      const evidence = [];
       for (const p of participants) counts[p] = 0;
       for (const m of textMsgs) {
         if (VALIDATION_RES.some((re) => re.test(m.content))) {
           counts[m.sender] = (counts[m.sender] || 0) + 1;
           total++;
+          if (evidence.length < 5) {
+            evidence.push({
+              sender: m.sender,
+              timestamp: formatEvidenceTimestamp(m.timestamp),
+              snippet: redactSnippet(m.content.slice(0, 120), parsed)
+            });
+          }
         }
       }
       byKey.validation_seeking = wrap(
@@ -719,7 +738,8 @@
         total > 0
           ? `Tercatat ada ${total} pesan yang bernada minta kepastian perasaan atau rasa aman. Nggak apa-apa kok, sesekali butuh ditenangin lewat chat itu manusiawi banget, apalagi kalau lagi capek atau kangen.`
           : "Nggak muncul pola pertanyaan berulang yang minta kepastian perasaan. Kalian kelihatan cukup tenang dan yakin satu sama lain.",
-        "Kalau suatu saat kebutuhan kepastian ini mulai sering muncul, coba obrolin bareng dengan jujur soal apa yang lagi bikin cemas tanpa saling menyalahkan."
+        "Kalau suatu saat kebutuhan kepastian ini mulai sering muncul, coba obrolin bareng dengan jujur soal apa yang lagi bikin cemas tanpa saling menyalahkan.",
+        evidence
       );
     }
 
@@ -739,8 +759,8 @@
         "Sesi Obrolan Baru",
         "neutral",
         totalInit > 0
-          ? `Setelah jeda hening minimal 6 jam (misalnya habis tidur atau sibuk seharian), pembuka obrolan tercatat: ${summary}. Dari sini kelihatan siapa yang paling sering nyapa duluan atau ngabarin duluan.`
-          : "Belum ada jeda panjang (>= 6 jam) di file chat ini, jadi kelihatan kalian hampir terus terhubung sepanjang waktu.",
+          ? `Setelah jeda hening minimal 4 jam (misalnya habis tidur atau sibuk seharian), pembuka obrolan tercatat: ${summary}. Dari sini kelihatan siapa yang paling sering nyapa duluan atau ngabarin duluan.`
+          : "Belum ada jeda panjang (>= 4 jam) di file chat ini, jadi kelihatan kalian hampir terus terhubung sepanjang waktu.",
         "Kalau angkanya agak timpang, tenang dulu. Sering kali itu cuma soal jam kerja atau jadwal bangun tidur yang beda, bukan soal siapa yang lebih peduli."
       );
     }
@@ -857,6 +877,7 @@
     if (selectedKeys.includes("double_text")) {
       const dt = {};
       let sumD = 0;
+      const evidence = [];
       for (const p of participants) dt[p] = 0;
       let seqStart = 0;
       for (let i = 1; i <= messages.length; i++) {
@@ -867,6 +888,14 @@
             const s = messages[seqStart].sender;
             dt[s] = (dt[s] || 0) + 1;
             sumD++;
+            if (evidence.length < 5) {
+              const firstMsg = messages[seqStart];
+              evidence.push({
+                sender: s,
+                timestamp: formatEvidenceTimestamp(firstMsg.timestamp),
+                snippet: redactSnippet(`${firstMsg.content.slice(0, 100)} (${i - seqStart} pesan beruntun)`, parsed)
+              });
+            }
           }
           seqStart = i;
         }
@@ -878,8 +907,9 @@
         `${sumD}x`,
         "Pesan Susulan",
         "neutral",
-        `Kebiasaan ngirim chat susulan setelah nunggu minimal 15 menit tercatat: ${parts}. Biasanya ini muncul waktu seseorang lagi kepikiran hal baru buat diceritain atau lagi nungguin kepastian.`,
-        "Double-text sesekali itu lucu dan wajar kok. Tapi kalau sering bikin cemas, ngobrolin ekspektasi jam balas bisa bikin kalian sama-sama lebih tenang."
+        `Kebiasaan ngirim chat susulan tanpa jeda balasan (<30 menit) tercatat: ${parts}. Biasanya ini muncul waktu seseorang lagi kepikiran hal baru buat diceritain atau lagi nungguin kepastian.`,
+        "Double-text sesekali itu lucu dan wajar kok. Tapi kalau sering bikin cemas, ngobrolin ekspektasi jam balas bisa bikin kalian sama-sama lebih tenang.",
+        evidence
       );
     }
 
@@ -905,6 +935,7 @@
         if (DRY_TEXT_RE.test(m.content.trim())) dryCounts[m.sender] = (dryCounts[m.sender] || 0) + 1;
       }
       let dwEpisodes = 0;
+      const evidence = [];
       let i = 0;
       while (i < textMsgs.length - 1) {
         let j = i;
@@ -917,7 +948,16 @@
         if (j - i >= 2 && hasPush && j < textMsgs.length) {
           const nxt = textMsgs[j];
           const gapHrs = (nxt.timestamp - textMsgs[j - 1].timestamp) / 3600000;
-          if (DRY_TEXT_RE.test(nxt.content.trim()) || gapHrs >= 4) dwEpisodes++;
+          if (DRY_TEXT_RE.test(nxt.content.trim()) || gapHrs >= 4) {
+            dwEpisodes++;
+            if (evidence.length < 5) {
+              evidence.push({
+                sender: textMsgs[i].sender,
+                timestamp: formatEvidenceTimestamp(textMsgs[i].timestamp),
+                snippet: redactSnippet(`${textMsgs[i].content.slice(0, 80)} -> dibalas ${nxt.sender}: "${nxt.content.slice(0, 30)}"`, parsed)
+              });
+            }
+          }
         }
         i = j > i ? j : i + 1;
       }
@@ -932,12 +972,14 @@
         "Porsi Dry Text",
         tone,
         `Sekitar ${dryPct}% pesan di chat ini berupa balasan super singkat kayak 'y', 'oh', atau 'ok' (${dryParts}). Selain itu, kebaca ${dwEpisodes} momen kejar-tarik (satu pihak ngirim pertanyaan beruntun atau lagi kesel, lalu dibalas singkat atau jeda diam cukup lama).`,
-        "Balasan singkat nggak selalu berarti cuek ya, kadang cuma lagi capek atau habis energi sosial. Kalau lagi nggak sanggup bahas panjang, bilang aja 'aku lagi capek, nanti malem kita obrolin ya' biar pasangan nggak overthinking."
+        "Balasan singkat nggak selalu berarti cuek ya, kadang cuma lagi capek atau habis energi sosial. Kalau lagi nggak sanggup bahas panjang, bilang aja 'aku lagi capek, nanti malem kita obrolin ya' biar pasangan nggak overthinking.",
+        evidence
       );
     }
 
     if (selectedKeys.includes("shared_humor_affection")) {
       let humorMsgs = 0, affMsgs = 0, reciprocal = 0;
+      const evidence = [];
       for (let i = 0; i < textMsgs.length; i++) {
         const m = textMsgs[i];
         if (HUMOR_RE.test(m.content)) {
@@ -945,6 +987,13 @@
           for (let j = i + 1; j < Math.min(i + 4, textMsgs.length); j++) {
             if (textMsgs[j].sender !== m.sender && HUMOR_RE.test(textMsgs[j].content)) {
               reciprocal++;
+              if (evidence.length < 5) {
+                evidence.push({
+                  sender: m.sender,
+                  timestamp: formatEvidenceTimestamp(m.timestamp),
+                  snippet: redactSnippet(m.content.slice(0, 120), parsed)
+                });
+              }
               break;
             }
           }
@@ -960,7 +1009,8 @@
         "Tawa Berbalas",
         tone,
         `Kalian punya ${humorMsgs} pesan bernada bercanda atau ketawa (${humorPct}%), dengan ${reciprocal} momen ketawa bareng yang langsung disambut balik. Ditambah lagi ada ${affMsgs} pesan bernada afeksi hangat yang nyelip di obrolan harian.`,
-        "Meta-analisis ribuan pasangan (Hall, 2017) nemuin kalau bercanda dan ketawa bareng adalah salah satu penjaga kepuasan hubungan paling kuat. Pertahankan selera humor receh kalian berdua."
+        "Meta-analisis ribuan pasangan (Hall, 2017) nemuin kalau bercanda dan ketawa bareng adalah salah satu penjaga kepuasan hubungan paling kuat. Pertahankan selera humor receh kalian berdua.",
+        evidence
       );
     }
 

@@ -275,6 +275,11 @@ def run_analysis_pipeline(
                 "insight": r.insight,
                 "recommendation": r.recommendation,
                 "findings": r.findings,
+                "sample_evidence": (
+                    r.findings.get("sample_evidence", [])
+                    if isinstance(r.findings, dict) and isinstance(r.findings.get("sample_evidence"), list)
+                    else []
+                ),
                 "research_evidence": r.research_evidence,
             }
             for r in results

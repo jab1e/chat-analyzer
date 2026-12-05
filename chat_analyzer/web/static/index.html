@@ -335,7 +335,11 @@
       (data.results || []).forEach(res => {
         const card = document.createElement('article');
         card.className = 'result-card';
-        card.innerHTML = `<h3 style="margin:0 0 4px;">${escHtml(res.name)}</h3><div style="font-size:0.86rem;color:#78716C;">${escHtml(res.description)}</div><p class="result-insight">${escHtml(res.insight)}</p><div class="result-tip"><strong>Bahan Refleksi:</strong> ${escHtml(res.recommendation)}</div>`;
+        const evList = Array.isArray(res.sample_evidence) ? res.sample_evidence : [];
+        const evHtml = evList.length
+          ? `<details style="margin-top:10px;font-size:0.86rem;"><summary style="cursor:pointer;color:var(--accent);font-weight:600;">Lihat Kapan &amp; Kutipan Pesan (${evList.length})</summary><div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">${evList.map(e => `<div style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;"><div style="color:var(--muted);font-size:0.78rem;margin-bottom:2px;"><strong>${escHtml(e.sender)}</strong> · ${escHtml(e.timestamp)}</div><div>&ldquo;${escHtml(e.snippet)}&rdquo;</div></div>`).join('')}</div></details>`
+          : '';
+        card.innerHTML = `<h3 style="margin:0 0 4px;">${escHtml(res.name)}</h3><div style="font-size:0.86rem;color:var(--muted);">${escHtml(res.description)}</div><p class="result-insight">${escHtml(res.insight)}</p><div class="result-tip"><strong>Bahan Refleksi:</strong> ${escHtml(res.recommendation)}</div>${evHtml}`;
         previewCards.appendChild(card);
       });
       goToStep(3);

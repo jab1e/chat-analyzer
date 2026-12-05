@@ -247,8 +247,8 @@
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261205f"></script>
-<script src="./exporters.js?v=20261205f"></script>
+<script src="./analyzer.js?v=20261205g"></script>
+<script src="./exporters.js?v=20261205g"></script>
 <script>
 (function () {
   function escHtml(val) {
@@ -560,6 +560,15 @@
           if (r.key === "responsiveness_closeness") chartHtml = `<div class="chart-wrap">${buildResponsivenessMeter(r)}</div>`;
           const warnHtml = r.low_sample_warning ? `<div style="font-size:0.82rem;color:#92400E;background:#FEF3C7;padding:8px 10px;border-radius:8px;margin-bottom:10px;">${escHtml(r.low_sample_warning)}</div>` : "";
           const limHtml = (r.limitations && r.limitations.length) ? `<ul style="margin:6px 0 0 18px;padding:0;">${r.limitations.map((l) => `<li>${escHtml(l)}</li>`).join("")}</ul>` : "";
+          const evList = Array.isArray(r.sample_evidence) ? r.sample_evidence : [];
+          const evHtml = evList.length
+            ? `<details class="cite-details" style="margin-top:10px;">
+                <summary>Lihat Kapan &amp; Kutipan Pesan (${evList.length})</summary>
+                <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+                  ${evList.map((e) => `<div style="background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:0.86rem;"><div style="color:var(--muted);font-size:0.78rem;margin-bottom:2px;"><strong>${escHtml(e.sender)}</strong> · ${escHtml(e.timestamp)}</div><div style="color:var(--ink);">&ldquo;${escHtml(e.snippet)}&rdquo;</div></div>`).join("")}
+                </div>
+              </details>`
+            : "";
           card.innerHTML = `
             <div class="result-top">
               <div>
@@ -575,6 +584,7 @@
             <p class="result-insight">${escHtml(r.insight)}</p>
             ${chartHtml}
             <div class="result-tip"><strong>Bahan Refleksi:</strong> ${escHtml(r.recommendation)}</div>
+            ${evHtml}
             <details class="cite-details">
               <summary>Dasar Ilmiah &amp; Batasan</summary>
               <p style="margin:6px 0 0;">${escHtml(r.citation)} · DOI: ${escHtml(r.doi)}</p>

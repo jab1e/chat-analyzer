@@ -171,6 +171,39 @@ def test_public_web_parser_edge_cases():
     assert res.returncode == 0, res.stderr
 
 
+def test_public_web_validation_and_moment_evidence():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const chat = [
+      '05/04/25 21.00 - Budi: Kamu masih sayang aku kan? Hubungi Budi 081234567890',
+      '05/04/25 21.02 - Ani: Sayang dong, sini peluk',
+      '05/04/25 21.05 - Budi: wkwkwk makasih ya',
+      '05/04/25 21.06 - Ani: hahaha sama-sama',
+      '05/04/25 21.10 - Budi: Lagi ngapain?',
+      '05/04/25 21.12 - Budi: Kok diem?',
+      '05/04/25 21.15 - Ani: ok'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, true);
+    const res = analyzeSelected(parsed, ['validation_seeking', 'shared_humor_affection', 'double_text', 'demand_withdraw_dry_text']);
+    const byKey = Object.fromEntries(res.map(r => [r.key, r]));
+    const valEv = byKey.validation_seeking.sample_evidence;
+    if (!valEv || valEv.length !== 1) throw new Error('Expected 1 validation evidence');
+    if (!valEv[0].timestamp.includes('05 Apr 2025, 21.00')) throw new Error('Unexpected local timestamp: ' + valEv[0].timestamp);
+    if (valEv[0].snippet.includes('Budi') || valEv[0].snippet.includes('081234567890')) throw new Error('PII leaked in validation evidence: ' + valEv[0].snippet);
+    if (!byKey.shared_humor_affection.sample_evidence.length) throw new Error('Missing humor evidence');
+    if (!byKey.double_text.sample_evidence.length) throw new Error('Missing double_text evidence');
+    if (!byKey.demand_withdraw_dry_text.sample_evidence.length) throw new Error('Missing demand_withdraw evidence');
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
 def test_public_web_js_syntax_if_node_available():
     node = shutil.which("node")
     if not node:
