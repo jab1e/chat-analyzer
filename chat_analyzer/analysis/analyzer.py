@@ -47,9 +47,21 @@ _POSITIVE_LEXICAL_PATTERNS = (
     r"bagus",
     r"hebat",
     r"makasih",
+    r"makasi",
+    r"mksih",
     r"thanks",
+    r"tq",
+    r"ty",
     r"senyum",
     r"tawa",
+    r"gemes",
+    r"rindu",
+    r"kangen",
+    r"hati-?hati",
+    r"ati2",
+    r"kabarin\s+ya",
+    r"selamat\s+sampai",
+    r"jangan\s+lupa\s+makan",
     r"ha(?:ha)+h?",
     r"wk(?:wk)+w?k?",
 )
@@ -67,6 +79,28 @@ _NEGATIVE_LEXICAL_PATTERNS = (
     r"jenuh",
     r"benci",
     r"munyak",
+    r"bete",
+    r"bt",
+    r"kesel",
+    r"kesal",
+    r"ngambek",
+    r"pundung",
+    r"ngeselin",
+    r"nyebelin",
+    r"sebel",
+    r"sebal",
+    r"terserah",
+    r"serah",
+    r"males",
+    r"malas",
+    r"badmood",
+    r"bad\s+mood",
+    r"overthinking",
+    r"ovt",
+    r"cuek",
+    r"jutek",
+    r"read\s+doang",
+    r"sibuk\s+terus",
     r"tolol",
     r"bodoh",
     r"goblok",
@@ -634,6 +668,7 @@ class ChatAnalyzer:
             r'(?:janji|promise).*?(?:tidak|tak|ga|gak|nggak|not).*?(?:pergi|leave|putus|ninggalin)',
             r'(?:percaya|trust).*?(?:aku|ak|aq|me|saya)',
             r'(?:penting|importan).*?(?:bagi|buat|for).*?(?:aku|ak|aq|me|saya)',
+            r'(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)',
         ]
 
         findings = {}
@@ -1169,8 +1204,9 @@ class ChatAnalyzer:
     def analyze_conflict_repair_ratio(self) -> AnalysisResult:
         """Hitung rasio afek positif:negatif, episode konflik, repair attempts, dan rebound (Gottman & Levenson, 2004; Meunier & Bumberry, 2017)."""
         repair_re = re.compile(
-            r"(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|"
-            r"ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)",
+            r"(?<!\w)(?:maaf|maap|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|"
+            r"jangan\s+marah|jgn\s+marah|jangan\s+ngambek|jgn\s+ngambek|damai|baikan|peluk|sini\s+peluk|"
+            r"ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa|ga\s+papa|nggak\s+papa|gpp)(?!\w)",
             re.IGNORECASE,
         )
 
@@ -1434,7 +1470,10 @@ class ChatAnalyzer:
 
     def analyze_demand_withdraw_dry_text(self) -> AnalysisResult:
         """Hitung dry text rate dan pola kejar-tarik (demand-withdraw) (Mosley et al., 2025; Pollmann et al., 2020)."""
-        dry_re = re.compile(r"^(?:y|ya|oh|o|ok|oke|hm+|hmm+|sip|k|iya|gt|gpp|ywdh)\.?$", re.IGNORECASE)
+        dry_re = re.compile(
+            r"^(?:y|ya|oh|o|oo+|ok|oke|oke\s+deh|hm+|hmm+|sip|sip\s+deh|k|iya|iya\s+deh|gt|oh\s+gitu|o\s+gt|emg|gpp|ywdh|yaudah|ydh|yowes|terserah|serah)\.?$",
+            re.IGNORECASE,
+        )
         text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]
         dry_counts: Dict[str, int] = defaultdict(int)
         total_counts: Dict[str, int] = defaultdict(int)
@@ -1510,7 +1549,7 @@ class ChatAnalyzer:
             re.IGNORECASE,
         )
         affection_re = re.compile(
-            r"(?<!\w)(?:sayang|cinta|love|kangen|makasih|terima\s+kasih|semangat|peluk|hug|miss\s+you)(?!\w)|❤️|🥰|😘|🤗",
+            r"(?<!\w)(?:sayang|syng|syg|ayang|ay|beb|say|babe|yank|cinta|love|kangen|kgn|rindu|gemes|makasih|makasi|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗",
             re.IGNORECASE,
         )
         text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]

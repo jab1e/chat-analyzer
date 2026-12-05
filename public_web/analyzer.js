@@ -145,21 +145,21 @@
     }
   ];
 
-  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang|love|happy|great|good|mantap|keren|bagus|hebat|makasih|thanks|senyum|tawa|ha(?:ha)+h?|wk(?:wk)+w?k?)(?!\w)/gi;
-  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
+  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang|love|happy|great|good|mantap|keren|bagus|hebat|makasih|makasi|mksih|thanks|tq|ty|senyum|tawa|gemes|rindu|kangen|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan|ha(?:ha)+h?|wk(?:wk)+w?k?)(?!\w)/gi;
+  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|bete|bt|kesel|kesal|ngambek|pundung|ngeselin|nyebelin|sebel|sebal|terserah|serah|males|malas|badmood|bad\s+mood|overthinking|ovt|cuek|jutek|read\s+doang|sibuk\s+terus|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
   const POS_EMOJI_RE = /(?:\u2764\ufe0f?|😊|😍|🥰|😘)/g;
   const NEG_EMOJI_RE = /(?:😭|😢|😡|😤|💔|😞|😔)/g;
   const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont", "didn't", "didnt", "isn't", "isnt", "wasn't", "wasnt", "won't", "wont"]);
   const EXTERNAL_STRESSOR_RE = /(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error)(?!\w)/i;
   const RELATIONAL_YOU_RE = /(?<!\w)(?:kamu|kau|lu|lo|kmu|you|kita|kalian)(?!\w)/i;
-  const REPAIR_RE = /(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)/i;
+  const REPAIR_RE = /(?<!\w)(?:maaf|maap|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|jangan\s+marah|jgn\s+marah|jangan\s+ngambek|jgn\s+ngambek|damai|baikan|peluk|sini\s+peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa|ga\s+papa|nggak\s+papa|gpp)(?!\w)/i;
   const DISCLOSURE_RE = /(?<!\w)(?:aku\s+(?:merasa|rasa|lagi|sedih|senang|capek|takut|khawatir|kangen|bingung|stress)|hari\s+ini\s+aku|cerita\s+dong|jujur\s+aku|i\s+feel|i'?m\s+(?:sad|happy|tired|worried|stressed)|miss\s+you|kangen\s+kamu)(?!\w)/i;
   const LOW_EFFORT_RE = /^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$/i;
-  const DRY_TEXT_RE = /^(?:y|ya|oh|o|ok|oke|hm+|hmm+|sip|k|iya|gt|gpp|ywdh)\.?$/i;
+  const DRY_TEXT_RE = /^(?:y|ya|oh|o|oo+|ok|oke|oke\s+deh|hm+|hmm+|sip|sip\s+deh|k|iya|iya\s+deh|gt|oh\s+gitu|o\s+gt|emg|gpp|ywdh|yaudah|ydh|yowes|terserah|serah)\.?$/i;
   const CAPITALIZATION_RE = /(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|alhamdulillah|yeay|yay|akhirnya|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)/i;
   const CELEBRATION_RE = /(?<!\w)(?:selamat|congrats|keren|hebat|bangga|ikut\s+senang|ikut\s+seneng|mantap|proud|awesome|yay)(?!\w)|🎉|🥳|👏|❤️/i;
   const HUMOR_RE = /(?<!\w)(?:ha(?:ha)+h?|wk(?:wk)+w?k?|he(?:he)+h?|xi(?:xi)+|kwkw+)(?!\w)|😂|🤣|😆/i;
-  const AFFECTION_RE = /(?<!\w)(?:sayang|cinta|love|kangen|makasih|terima\s+kasih|semangat|peluk|hug|miss\s+you)(?!\w)|❤️|🥰|😘|🤗/i;
+  const AFFECTION_RE = /(?<!\w)(?:sayang|syng|syg|ayang|ay|beb|say|babe|yank|cinta|love|kangen|kgn|rindu|gemes|makasih|makasi|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
     /(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)/i,
     /(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b/i,
@@ -167,7 +167,8 @@
     /(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)/i,
     /(?:janji|promise).*?(?:tidak|tak|ga|gak|nggak|not).*?(?:pergi|leave|putus|ninggalin)/i,
     /(?:percaya|trust).*?(?:aku|ak|aq|me|saya)/i,
-    /(?:penting|importan).*?(?:bagi|buat|for).*?(?:aku|ak|aq|me|saya)/i
+    /(?:penting|importan).*?(?:bagi|buat|for).*?(?:aku|ak|aq|me|saya)/i,
+    /(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)/i
   ];
   const NON_QUESTION_IDIOM_RE = /^(?:apa\s+adanya|kapan[\s-]+kapan|siapa\s+(?:saja|aja|pun)|mana\s+aja)\b/i;
   const QUESTION_START_RE = /^(?:apakah|apa|siapa|kapan|di\s*mana|dimana|ke\s*mana|kemana|dari\s*mana|mengapa|kenapa|knp|bagaimana|gimana|gmn|berapa|brp|ngapain|kok|what|who|when|where|why|how|which)\b/i;

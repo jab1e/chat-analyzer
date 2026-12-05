@@ -240,6 +240,33 @@ def test_public_web_question_without_question_mark():
     assert res.returncode == 0, res.stderr
 
 
+def test_public_web_social_slang_lexicon():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const chat = [
+      '05/04/25 19.00 - Budi: Beb, maafin ya tadi aku ngeselin, jgn ngambek lagi ya',
+      '05/04/25 19.01 - Ani: yaudah',
+      '05/04/25 19.02 - Budi: Ati2 di jalan, nanti kabarin ya kalau udah sampai ayang',
+      '05/04/25 19.05 - Ani: Makasi bgt sayang',
+      '05/04/25 19.06 - Ani: Aku lagi bete dan kesel dikit aja kok'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, false);
+    const res = analyzeSelected(parsed, ['conflict_repair_ratio', 'demand_withdraw_dry_text', 'shared_humor_affection']);
+    const byKey = Object.fromEntries(res.map(r => [r.key, r.findings]));
+    if (byKey.demand_withdraw_dry_text.total_dry_texts < 1) throw new Error('yaudah not detected as dry text');
+    if (byKey.shared_humor_affection.affection_messages < 3) throw new Error('slang affection not detected: ' + byKey.shared_humor_affection.affection_messages);
+    if (byKey.conflict_repair_ratio.negative_messages < 2) throw new Error('ngeselin/bete not detected: ' + byKey.conflict_repair_ratio.negative_messages);
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
 def test_public_web_js_syntax_if_node_available():
     node = shutil.which("node")
     if not node:
