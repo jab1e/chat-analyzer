@@ -14,12 +14,6 @@ from ..temporal_primitives import (
     is_naive,
     to_utc_instant,
     compute_compatible_delta,
-    classify_pair_delta,
-    compare_compatible_timestamps,
-    compute_chronological_bounds,
-    distinct_utc_offsets,
-    wall_clock_month,
-    detect_mixed_timezone,
 )
 
 
@@ -644,11 +638,17 @@ class ChatAnalyzer:
 
         findings = {}
         for sender in self.participants:
-            sender_msgs = [m.content.lower() for m in self.messages if m.sender == sender]
+            sender_msgs = [
+                re.sub(r'https?://\S+', ' ', m.content.lower())
+                for m in self.messages if m.sender == sender
+            ]
             all_text = " ".join(sender_msgs)
             sender_counts = {}
             for cat, keywords in pattern_keywords.items():
-                count = sum(all_text.count(kw) for kw in keywords)
+                count = sum(
+                    len(re.findall(rf'(?<!\w){re.escape(kw)}(?!\w)', all_text))
+                    for kw in keywords
+                )
                 if count > 0:
                     sender_counts[cat] = count
             findings[sender] = sender_counts
@@ -673,12 +673,13 @@ class ChatAnalyzer:
 
     def analyze_validation_seeking(self) -> AnalysisResult:
         validation_patterns = [
-            r'(?<!\w)(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)',
+            r'^(?:sayang|cinta|love)\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)',
+            r'(?<!\w)(?:masih|beneran|serius|emang|km|kamu|kmu|you)\s+(?:masih\s+)?(?:sayang|cinta|love)(?:\s+\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)',
             r'(?<!\w)(?:sayang|cinta|love)\s+(?:sama\s+)?(?:aku|ak|aq|gue|gw|saya|me)(?:\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)|\s*\?)',
-            r'(?<!\w)(?:kamu|km|kmu|you)\b.*?\b(?:masih\s+)?(?:sayang|cinta|love)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)',
+            r'(?<!\w)(?:kamu|km|kmu|you)\s+(?:(?:masih|beneran|serius|emang|tetep|tetap)\s+)?(?:sayang|cinta|love)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?:\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b)?(?:\s*\?|\s*$)',
             r'(?<!\w)(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?<!\w)(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)',
             r'(?<!\w)(?:janji|promise)\b.*?\b(?:tidak|tak|ga|gak|nggak|not)\b.*?\b(?:pergi|leave|putus|ninggalin)\b',
-            r'(?<!\w)(?:km|kamu|kmu|you)\s+(?:masih\s+)?(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)|(?<!\w)(?:percaya|trust)\s+(?:aku|ak|aq|me|saya)\b(?:\s*(?:kan|ga|gak|nggak|\?|$))',
+            r'(?<!\w)(?:knp|kenapa)\b.{0,20}\b(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)|(?<!\w)(?:km|kamu|kmu|you)\s+(?:masih\s+)?(?<!\bg\s)(?<!\bga\s)(?<!\bgk\s)(?<!\bgak\s)(?<!\btak\s)(?<!\btdk\s)(?<!\bngga\s)(?<!\bnggak\s)(?<!\bengga\s)(?<!\benggak\s)(?<!\btidak\s)(?<!\bbukan\s)(?<!\bgabisa\s)(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)(?=\s*(?:kan|ga|gak|nggak|ya|yah|\?|$))|^(?:\S+\s+){0,2}(?<!\bg\s)(?<!\bga\s)(?<!\bgk\s)(?<!\bgak\s)(?<!\btak\s)(?<!\btdk\s)(?<!\bngga\s)(?<!\bnggak\s)(?<!\bengga\s)(?<!\benggak\s)(?<!\btidak\s)(?<!\bbukan\s)(?<!\bgabisa\s)(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)\b(?:\s*(?:kan|ga|gak|nggak|ya|yah|\?)|\s*$)',
             r'(?<!\w)(?:penting|importan)\b.*?\b(?:bagi|buat|for)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)',
             r'(?<!\w)(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)\b',
         ]
@@ -739,13 +740,29 @@ class ChatAnalyzer:
 
         for sender in self.participants:
             count = 0
+            wait_followup_count = 0
             sequences = []
             current_seq = []
 
             def process_seq(seq):
-                nonlocal count
+                nonlocal count, wait_followup_count
                 if len(seq) < 2:
                     return
+                # Track wait_followup_count: contiguous runs with 0 <= gap < 180 min and max gap >= 5 min
+                run_gaps = []
+                for j in range(len(seq) - 1):
+                    same_aware = is_actually_aware(seq[j].timestamp) == is_actually_aware(seq[j + 1].timestamp)
+                    delta = compute_compatible_delta(seq[j].timestamp, seq[j + 1].timestamp) if same_aware else None
+                    gap_min = (delta / 60.0) if delta is not None else -1.0
+                    if 0 <= gap_min < 180:
+                        run_gaps.append(gap_min)
+                    else:
+                        if run_gaps and max(run_gaps) >= 5.0:
+                            wait_followup_count += 1
+                        run_gaps = []
+                if run_gaps and max(run_gaps) >= 5.0:
+                    wait_followup_count += 1
+
                 # Reject mixed-awareness runs (PO-DUR-1: duration unavailable on mixed naive/aware)
                 if any(is_actually_aware(seq[j].timestamp) != is_actually_aware(seq[j+1].timestamp)
                        for j in range(len(seq)-1)):
@@ -785,6 +802,7 @@ class ChatAnalyzer:
 
             findings[sender] = {
                 'double_text_count': count,
+                'wait_followup_count': wait_followup_count,
                 'sequences': sequences
             }
 
@@ -1391,8 +1409,9 @@ class ChatAnalyzer:
         )
         low_effort_re = re.compile(r"^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$", re.IGNORECASE)
         capitalization_re = re.compile(
-            r"(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|alhamdulillah|yeay|yay|"
-            r"akhirnya|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)",
+            r"(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|yeay|yay|"
+            r"seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted|"
+            r"(?:akhirnya|alhamdulillah)\b.{0,40}\b(?:lulus|diterima|dapet|dapat|berhasil|menang|acc|wisuda|sempro|sidang|kelar|selesai|nikah|tunangan|naik\s+gaji|promosi))(?!\w)",
             re.IGNORECASE,
         )
         celebration_re = re.compile(

@@ -9,8 +9,8 @@ behavior for mixed awareness and malformed partial tzinfo.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone, timedelta
-from typing import Any, List, Optional, Tuple, Union
+from datetime import datetime, timezone
+from typing import Any, List, Optional, Tuple
 
 
 def validate_wellformed_datetime(ts: Any) -> datetime:
@@ -242,10 +242,7 @@ def detect_chronological_regression(
 
     # Track high-water marks independently - store wall-clock tuples for comparison
     last_naive_wall: Optional[Tuple[int, ...]] = None
-    last_naive_ts: Optional[datetime] = None
     last_aware_wall: Optional[Tuple[int, ...]] = None
-    last_aware_ts: Optional[datetime] = None
-    last_naive_idx: Optional[int] = None
     last_aware_idx: Optional[int] = None
 
     for i, msg in enumerate(messages):
@@ -262,7 +259,6 @@ def detect_chronological_regression(
             # Update aware high-water mark
             if last_aware_wall is None or wall > last_aware_wall:
                 last_aware_wall = wall
-                last_aware_ts = ts
                 last_aware_idx = i
         else:
             # Naive message
@@ -277,8 +273,6 @@ def detect_chronological_regression(
             # Update naive high-water mark
             if last_naive_wall is None or wall > last_naive_wall:
                 last_naive_wall = wall
-                last_naive_ts = ts
-                last_naive_idx = i
 
     return (False, "")
 

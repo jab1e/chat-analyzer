@@ -34,3 +34,8 @@ tmp/
 private_data/
 chat_exports/
 personal_chats/
+
+# Packaging
+dist/
+build/
+*.egg-info/

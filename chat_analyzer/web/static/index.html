@@ -111,7 +111,7 @@
         Samarkan nama peserta menjadi A dan B
       </label>
     </div>
-    <div id="errStep2" class="error-box hidden"></div>
+    <div id="errStep2" class="error-box hidden" aria-live="polite"></div>
     <div class="nav-actions">
       <button type="button" class="btn-ghost" id="btnBackTo1">Kembali Pilih Variabel</button>
       <button type="button" class="btn-primary" id="btnProcess">Proses Analisis</button>
@@ -189,6 +189,8 @@
     });
     document.querySelectorAll('.var-cb').forEach(cb => cb.addEventListener('change', updateCount));
     updateCount();
+  }).catch(() => {
+    varsEl.innerHTML = '<div class="error-box">Gagal memuat daftar variabel dari server lokal.</div>';
   });
 
   document.getElementById('btnFocus').onclick = () => {
@@ -261,7 +263,7 @@
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({ filename: f.name, content: loadedRawText })
-        }).then(r => r.json()).then(info => {
+        }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Gagal memeriksa file chat.'); return d; }).then(info => {
           if (!info.participants || !info.participants.length) { dyadVerifyBox.classList.add('hidden'); dateRangeBox.classList.add('hidden'); return; }
           dyadVerifyBox.classList.remove('hidden');
           detectedMinDate = info.min_date || '';
@@ -289,7 +291,12 @@
             lbl.innerHTML = `<span style="display:flex;align-items:center;gap:8px;"><input type="checkbox" class="sender-cb" value="${escHtml(p.name)}" ${p.is_top_two ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--accent);" /><strong>${escHtml(p.name)}</strong></span><span style="color:var(--muted);font-size:0.82rem;">${escHtml(p.count)} pesan</span>`;
             senderList.appendChild(lbl);
           });
-        }).catch(() => {});
+        }).catch(err => {
+          dyadVerifyBox.classList.add('hidden');
+          dateRangeBox.classList.add('hidden');
+          err2.textContent = err.message || 'Gagal memeriksa isi file chat.';
+          err2.classList.remove('hidden');
+        });
       };
       reader.readAsText(f, 'utf-8');
     }

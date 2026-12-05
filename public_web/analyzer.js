@@ -158,17 +158,17 @@
   const DISCLOSURE_RE = /(?<!\w)(?:aku\s+(?:merasa|rasa|lagi|sedih|senang|capek|takut|khawatir|kangen|bingung|stress)|hari\s+ini\s+aku|cerita\s+dong|jujur\s+aku|i\s+feel|i'?m\s+(?:sad|happy|tired|worried|stressed)|miss\s+you|kangen\s+kamu)(?!\w)/i;
   const LOW_EFFORT_RE = /^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$/i;
   const DRY_TEXT_RE = /^(?:y|ya|oh|o|oo+|ok|oke|oke\s+deh|hm+|hmm+|sip|sip\s+deh|k|iya|iya\s+deh|gt|oh\s+gitu|o\s+gt|emg|gpp|ywdh|yaudah|ydh|yowes|terserah|serah)\.?$/i;
-  const CAPITALIZATION_RE = /(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|alhamdulillah|yeay|yay|akhirnya|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)/i;
+  const CAPITALIZATION_RE = /(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|(?:akhirnya|alhamdulillah)\s+(?:\S+\s+){0,2}(?:lulus|diterima|dapet|dapat|berhasil|menang|acc|wisuda|sempro|sidang|kelar|selesai|nikah|tunangan|naik\s+gaji|promosi)|yeay|yay|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)/i;
   const CELEBRATION_RE = /(?<!\w)(?:selamat|congrats|keren|hebat|bangga|ikut\s+senang|ikut\s+seneng|mantap|proud|awesome|yay)(?!\w)|🎉|🥳|👏|❤️/i;
   const HUMOR_RE = /(?<!\w)(?:w[wk]{3,}|ha(?:ha)+h?|he(?:he)+h?|hi(?:hi)+h?|xi(?:xi)+|kwkw+|awok(?:awok)+|ngakak+)(?!\w)|😂|🤣|😆/i;
   const AFFECTION_RE = /(?<!\w)(?:sayang+|syng+|syg+|sygku|ayang|ay|beb|bebe|bub|say|babe|yank|cinta|lov|luv|love|kangen|kgn|rindu|gemes|lucu+|makasih+|makasi|mksh|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
-    /(?<!\w)(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)/i,
+    /(?<!\w)(?:masih|beneran|serius|emang|km|kamu|kmu|you)\s+(?:masih\s+)?(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)|^\s*(?:masih\s+)?(?:sayang|cinta|love)\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b\s*\??\s*$/i,
     /(?<!\w)(?:sayang|cinta|love)\s+(?:sama\s+)?(?:aku|ak|aq|gue|gw|saya|me)(?:\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)|\s*\?)/i,
-    /(?<!\w)(?:kamu|km|kmu|you)\b.*?\b(?:masih\s+)?(?:sayang|cinta|love)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)/i,
+    /(?<!\w)(?:kamu|km|kmu|you)\s+(?:(?:masih|beneran|serius|emang|tetep|tetap|juga|jg)\s+){0,2}(?:sayang|cinta|love)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)(?:\s*(?:kan|kah|ga|gak|nggak|enggak|ya|yah|sih|right)){0,2}\s*(?:\?|$)/i,
     /(?<!\w)(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?<!\w)(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)/i,
     /(?<!\w)(?:janji|promise)\b.*?\b(?:tidak|tak|ga|gak|nggak|not)\b.*?\b(?:pergi|leave|putus|ninggalin)\b/i,
-    /(?<!\w)(?:km|kamu|kmu|you)\s+(?:masih\s+)?(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)|(?<!\w)(?:percaya|trust)\s+(?:aku|ak|aq|me|saya)\b(?:\s*(?:kan|ga|gak|nggak|\?|$))/i,
+    /(?<!\w)(?:knp|kenapa|mengapa)\b[^.?!]{0,40}?\b(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)(?:\s*(?:kan|kah|ga|gak|nggak|enggak|ya|yah|sih|right)){0,2}\s*(?:\?|$)|(?<!\w)(?:(?:km|kamu|kmu|you)\s+(?:masih\s+|beneran\s+|serius\s+)?)?(?<!\b(?:ga|gak|nggak|enggak|gk|g|tdk|tidak|tak|bukan|blm|belum|gabisa|don't|dont|not)\s+)(?<!\b(?:ga|gak|nggak|enggak|gk|g|tdk|tidak|tak)\s+(?:bisa|mau|pernah)\s+)(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)(?:\s*(?:kan|kah|ga|gak|nggak|enggak|ya|yah|sih|right)){0,2}\s*(?:\?|$)/i,
     /(?<!\w)(?:penting|importan)\b.*?\b(?:bagi|buat|for)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)/i,
     /(?<!\w)(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)\b/i
   ];
@@ -286,8 +286,9 @@
     return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
   }
 
-  function inspectParticipants(rawText) {
-    const records = extractRawRecords(rawText);
+  function inspectParticipants(rawText, options) {
+    const opts = options || {};
+    const records = Array.isArray(opts.rawRecords) ? opts.rawRecords : extractRawRecords(rawText);
     const counts = new Map();
     let backdatedCount = 0;
     let minTs = null;
@@ -321,7 +322,7 @@
     const startMs = opts.startDate ? new Date(`${opts.startDate}T00:00:00`).getTime() : null;
     const endMs = opts.endDate ? new Date(`${opts.endDate}T23:59:59.999`).getTime() : null;
 
-    const records = extractRawRecords(rawText);
+    const records = Array.isArray(opts.rawRecords) ? opts.rawRecords : extractRawRecords(rawText);
     const senderMap = new Map();
     const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const messages = [];
@@ -888,14 +889,22 @@
     }
 
     if (selectedKeys.includes("repetition_patterns")) {
-      const kw = { maaf: ["maaf", "maap", "sorry"], ya_udah: ["ya udah", "yaudah", "ok deh"], sibuk: ["sibuk", "bz"] };
+      const kw = {
+        maaf: /(?<!\w)(?:maaf|maap|sorry)(?!\w)/g,
+        ya_udah: /(?<!\w)(?:ya\s+udah|yaudah|ok\s+deh)(?!\w)/g,
+        sibuk: /(?<!\w)(?:sibuk|bz)(?!\w)/g
+      };
       const stats = {};
       let sumR = 0;
       for (const p of participants) {
-        const joined = textMsgs.filter((m) => m.sender === p).map((m) => m.content.toLowerCase()).join(" ");
+        const joined = textMsgs
+          .filter((m) => m.sender === p)
+          .map((m) => m.content.replace(/https?:\/\/\S+/gi, "").toLowerCase())
+          .join(" ");
         stats[p] = {};
-        for (const [k, list] of Object.entries(kw)) {
-          const c = list.reduce((acc, w) => acc + (joined.split(w).length - 1), 0);
+        for (const [k, re] of Object.entries(kw)) {
+          const matches = joined.match(re);
+          const c = matches ? matches.length : 0;
           stats[p][k] = c;
           sumR += c;
         }
@@ -1132,6 +1141,7 @@
 
   global.ChatAnalyzerWeb = {
     VARIABLE_CATALOG,
+    extractRawRecords,
     inspectParticipants,
     parseWhatsAppText,
     analyzeSelected,

@@ -14,12 +14,8 @@ import tempfile
 import unittest
 
 from chat_analyzer.analysis import (
-    Episode,
-    SegmentationAnomaly,
     SegmentationConfig,
     SegmentationResult,
-    SpeakerTransition,
-    Turn,
     segment_conversation,
 )
 from chat_analyzer.models import Message, MessageType

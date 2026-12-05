@@ -218,3 +218,103 @@ def test_server_security_and_anonymize_privacy():
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_server_get_root_404_413_host_cache_control_and_privacy_wrapper():
+    import http.client
+
+    sample_chat = (
+        "01/04/25 09.00 - Budi: Aku marah dan kesal sama Budi telp 081234567890 ya\n"
+        "01/04/25 09.01 - Ani: Aku juga kecewa dan marah sama kamu\n"
+        "01/04/25 09.02 - Ani: Maaf ya Budi aku salah, yuk baikan\n"
+    )
+    server = create_server(host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        base_url = f"http://127.0.0.1:{port}"
+        opener = build_opener(ProxyHandler({}))
+
+        # 1. GET / serves HTML UI
+        with opener.open(f"{base_url}/") as resp:
+            assert resp.status == 200
+            body = resp.read().decode("utf-8")
+            assert "<!DOCTYPE html>" in body
+
+        # 2. do_GET Host check rejects untrusted Host
+        bad_get_host = Request(
+            f"{base_url}/",
+            headers={"Host": "evil.example:8765"},
+            method="GET",
+        )
+        try:
+            opener.open(bad_get_host)
+            assert False, "Expected 403 on untrusted GET Host"
+        except HTTPError as err:
+            assert err.code == 403
+
+        # 3. 404 for missing export id
+        for endpoint in ("html", "docx"):
+            try:
+                opener.open(f"{base_url}/api/export/{endpoint}?id=missing_id_123")
+                assert False, f"Expected 404 for missing {endpoint} export id"
+            except HTTPError as err:
+                assert err.code == 404
+
+        # 4. 413 for oversized Content-Length
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            conn.putrequest("POST", "/api/inspect")
+            conn.putheader("Content-Type", "application/json")
+            conn.putheader("Content-Length", str(60 * 1024 * 1024))
+            conn.endheaders()
+            resp_413 = conn.getresponse()
+            assert resp_413.status == 413
+            resp_413.read()
+        finally:
+            conn.close()
+
+        # 5. PrivacyWrapper name_mapping + EvidenceConfig redaction when allowed_participants is omitted
+        anon_req = Request(
+            f"{base_url}/api/analyze",
+            data=json.dumps(
+                {
+                    "filename": "WhatsApp Chat with Budi.txt",
+                    "content": sample_chat,
+                    "selected_variables": [AnalysisKey.CONFLICT_REPAIR_RATIO],
+                    "anonymize": True,
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(anon_req) as resp:
+            assert resp.status == 200
+            data = json.loads(resp.read().decode("utf-8"))
+            rid = data["report_id"]
+            assert set(data["summary"]["participants"]) == {"A", "B"}
+            ev = data["results"][0]["findings"]["sample_evidence"]
+            assert ev
+            for item in ev:
+                assert "Budi" not in item["snippet"]
+                assert "Ani" not in item["snippet"]
+                assert "081234567890" not in item["snippet"]
+
+        # 6. Cache-Control: no-store on /api/export/*
+        with opener.open(f"{base_url}/api/export/html?id={rid}") as dl_html:
+            assert dl_html.status == 200
+            assert dl_html.headers.get("Cache-Control") == "no-store"
+
+        from chat_analyzer.reporting import DOCX_AVAILABLE
+
+        if DOCX_AVAILABLE:
+            with opener.open(f"{base_url}/api/export/docx?id={rid}") as dl_docx:
+                assert dl_docx.status == 200
+                assert dl_docx.headers.get("Cache-Control") == "no-store"
+                assert dl_docx.read(2) == b"PK"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)

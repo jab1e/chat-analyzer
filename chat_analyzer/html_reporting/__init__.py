@@ -48,7 +48,6 @@ def _markdown_to_html(markdown: str, results: List[AnalysisResult], language: st
     # Basic markdown to HTML conversion
     lines = markdown.split('\n')
     html_lines = []
-    in_code = False
 
     # Add HTML head with styling
     html_lines.append('''<!DOCTYPE html>
@@ -136,10 +135,6 @@ def _generate_emotion_svg(timeline_data: list) -> str:
 
     # Take first 12 months
     data = timeline_data[:12]
-    # Use max ratio (pos or neg) for 0-100% ratio-based scaling, not total_messages volume
-    max_val = max(
-        max(d.get('pos_ratio', 0), d.get('neg_ratio', 0)) for d in data
-    ) or 1
 
     svg_parts = []
     if timeline_data:

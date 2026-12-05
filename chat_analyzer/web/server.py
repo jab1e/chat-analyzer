@@ -15,6 +15,7 @@ import uuid
 import webbrowser
 
 from ..analysis import ChatAnalyzer
+from ..evidence import EvidenceConfig
 from ..models import VARIABLE_CATALOG
 from ..parsers import ChatParser
 from ..privacy import PrivacyWrapper
@@ -202,7 +203,7 @@ def run_analysis_pipeline(
             wrapper = PrivacyWrapper(tmp_path)
             anon_path = wrapper.anonymize()
             messages = parser.parse_file(anon_path)
-            sender_map = dict(getattr(wrapper, "mapping", {}) or {})
+            sender_map = dict(wrapper.build_evidence_anonymization_map() or getattr(wrapper, "name_mapping", {}) or {})
             parser.source_file = "[ANONYMIZED_SOURCE]"
             filter_stats = {"filtered_backdated": 0, "filtered_other_senders": 0, "total_filtered": 0}
         else:
@@ -230,7 +231,8 @@ def run_analysis_pipeline(
             parser.all_messages = messages
             parser.participants = set(m.sender for m in messages)
 
-    analyzer = ChatAnalyzer(messages, parser.participants, all_messages=parser.all_messages)
+    ev_cfg = EvidenceConfig(anonymization_map=sender_map) if (anonymize and sender_map) else None
+    analyzer = ChatAnalyzer(messages, parser.participants, all_messages=parser.all_messages, evidence_config=ev_cfg)
     results = analyzer.run_selected(selected_variables)
     if RESEARCH_STACK_AVAILABLE:
         results = enrich_results_with_research(results)
@@ -305,13 +307,18 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
         host = (self.headers.get("Host") or "").strip().lower()
         if not host:
             return True
-        hostname = host.split(":", 1)[0].strip("[]")
+        if host.startswith("["):
+            hostname = host[1:].split("]", 1)[0]
+        else:
+            hostname = host.split(":", 1)[0]
         return hostname in ("127.0.0.1", "localhost", "::1")
 
-    def _send_bytes(self, status: int, content_type: str, data: bytes, filename: Optional[str] = None) -> None:
+    def _send_bytes(self, status: int, content_type: str, data: bytes, filename: Optional[str] = None, no_store: bool = False) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
+        if no_store:
+            self.send_header("Cache-Control", "no-store")
         if filename:
             safe_name = re.sub(r'[\r\n"\\/]+', "_", filename).strip() or "download"
             self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
@@ -319,6 +326,9 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:
+        if not self._is_allowed_local_host():
+            self._send_json(403, {"error": "Host tidak diizinkan"})
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/":
             index_file = _STATIC_DIR / "index.html"
@@ -350,6 +360,7 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
                 "text/html; charset=utf-8",
                 cached["html"].encode("utf-8"),
                 filename=f"{cached['stem']}_report.html",
+                no_store=True,
             )
             return
 
@@ -372,6 +383,7 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 docx_bytes,
                 filename=f"{cached['stem']}_report.docx",
+                no_store=True,
             )
             return
 

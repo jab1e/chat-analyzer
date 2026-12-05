@@ -187,3 +187,45 @@ def test_python_emotional_situation_and_gasi_question(tmp_path):
 
     hum = analyzer.analyze_shared_humor_affection()
     assert hum.findings["reciprocal_laughter_count"] == 1
+
+
+def test_python_empirical_false_positive_regressions_and_wait_followup():
+    base = datetime(2025, 4, 5, 19, 0)
+    msgs = [
+        _mk_msg(0, "Budi", "g percaya aku", base),
+        _mk_msg(1, "Ani", "bawa cinta mau ya", base + timedelta(minutes=1)),
+        _mk_msg(2, "Budi", "kalo naspad e jatoh sayang ga?", base + timedelta(minutes=2)),
+        _mk_msg(3, "Ani", "km gpo kn sayang aku tinggal", base + timedelta(minutes=3)),
+        _mk_msg(4, "Budi", "sampe akhirnya aku nangis", base + timedelta(minutes=4)),
+        _mk_msg(
+            5,
+            "Ani",
+            "liat https://vt.tiktok.com/ZSBz12345/ sama https://www.instagram.com/reel/ABCbzXYZ/",
+            base + timedelta(minutes=5),
+        ),
+        _mk_msg(
+            6,
+            "Budi",
+            "link https://vt.tiktok.com/ZSBz99999/ dan https://www.instagram.com/reel/DEFbz111/",
+            base + timedelta(minutes=6),
+        ),
+        # Wait followup >= 5 and < 180 min by Budi
+        _mk_msg(7, "Budi", "halo lagi ngapain?", base + timedelta(minutes=20)),
+        _mk_msg(8, "Budi", "kok belum dibales?", base + timedelta(minutes=30)),
+    ]
+    analyzer = ChatAnalyzer(msgs, {"Budi", "Ani"}, all_messages=msgs)
+
+    val = analyzer.analyze_validation_seeking()
+    assert val.findings["Budi"]["count"] == 0
+    assert val.findings["Ani"]["count"] == 0
+
+    resp = analyzer.analyze_responsiveness_closeness()
+    assert resp.findings["capitalization_bids"] == 0
+
+    rep = analyzer.analyze_repetition()
+    assert rep.findings["Budi"].get("kamu_sibuk", 0) == 0
+    assert rep.findings["Ani"].get("kamu_sibuk", 0) == 0
+
+    dt = analyzer.analyze_after_read()
+    assert dt.findings["Budi"]["double_text_count"] >= 1
+    assert dt.findings["Budi"]["wait_followup_count"] == 1

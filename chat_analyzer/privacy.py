@@ -2,7 +2,7 @@
 
 from pathlib import Path
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 import unicodedata
 import uuid
 

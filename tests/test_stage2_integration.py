@@ -16,7 +16,7 @@ from chat_analyzer.analysis import (
 )
 from chat_analyzer.cli import main as cli_main
 from chat_analyzer.cli import privacy_cli
-from chat_analyzer.models import AnalysisKey, Message, MessageType
+from chat_analyzer.models import Message, MessageType
 from chat_analyzer.parsers import ChatParser
 from chat_analyzer.reporting import ReportGenerator
 

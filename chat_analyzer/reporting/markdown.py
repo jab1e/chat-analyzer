@@ -3,7 +3,7 @@
 from datetime import datetime
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from ..models import AnalysisKey, AnalysisResult
 from ..parsers import ChatParser

@@ -58,8 +58,7 @@ def test_validate_wellformed_datetime_valid_naive():
 def test_validate_wellformed_datetime_partial_tzinfo_raises():
     """tzinfo set but utcoffset() is None fails closed."""
     # Use unittest.mock to create a proper tzinfo subclass that returns None for utcoffset
-    from unittest.mock import patch
-    from datetime import tzinfo, timedelta
+    from datetime import tzinfo
 
     class MockTzinfo(tzinfo):
         def utcoffset(self, dt):
@@ -104,8 +103,7 @@ def test_is_actually_aware_naive():
 
 def test_is_actually_aware_partial_tzinfo():
     """tzinfo set but utcoffset() is None should return False (not actually aware)."""
-    from unittest.mock import patch
-    from datetime import tzinfo, timedelta
+    from datetime import tzinfo
 
     class MockTzinfo(tzinfo):
         def utcoffset(self, dt):
@@ -353,9 +351,7 @@ def test_compute_chronological_bounds_empty():
 
 def test_compute_chronological_bounds_preserves_original():
     """Original timestamp objects must not be overwritten or normalized."""
-    from chat_analyzer.temporal_primitives import to_utc_instant
     ts = datetime(2023, 6, 15, 10, 0, tzinfo=timezone(timedelta(hours=8)))
-    original_id = id(ts)
     timestamps = [ts]
     min_ts, max_ts, min_idx, max_idx = compute_chronological_bounds(timestamps)
     # The returned min_ts should be the original object (or an equal one)
@@ -459,8 +455,7 @@ def test_wall_clock_month_naive():
 
 
 def test_wall_clock_month_partial_tzinfo():
-    from unittest.mock import patch
-    from datetime import tzinfo, timedelta
+    from datetime import tzinfo
 
     class MockTzinfo(tzinfo):
         def utcoffset(self, dt):

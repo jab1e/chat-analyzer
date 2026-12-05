@@ -219,7 +219,7 @@
     <div class="toggle-row">
       <label><input type="checkbox" id="anonymizeToggle" checked /> Samarkan nama peserta menjadi A dan B</label>
     </div>
-    <div id="errStep2" class="error-box hidden"></div>
+    <div id="errStep2" class="error-box hidden" aria-live="polite"></div>
     <div class="nav-actions">
       <button type="button" class="btn-ghost" id="btnBackTo1">Kembali Pilih Variabel</button>
       <button type="button" class="btn-primary" id="btnProcess">Proses Analisis</button>
@@ -247,8 +247,8 @@
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261205m"></script>
-<script src="./exporters.js?v=20261205m"></script>
+<script src="./analyzer.js?v=20261205n"></script>
+<script src="./exporters.js?v=20261205n"></script>
 <script>
 (function () {
   function escHtml(val) {
@@ -259,7 +259,7 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
-  const { VARIABLE_CATALOG, inspectParticipants, parseWhatsAppText, analyzeSelected, buildSocialSummary } = window.ChatAnalyzerWeb;
+  const { VARIABLE_CATALOG, extractRawRecords, inspectParticipants, parseWhatsAppText, analyzeSelected, buildSocialSummary } = window.ChatAnalyzerWeb;
   const { generateStandaloneHtml, generateDocxBlob, generateShareCardPngBlob, buildEmotionSvg, buildLsmBars, buildBalanceMeter, buildResponsivenessMeter, bindChartTooltips } = window.ChatExporters;
 
   const step1 = document.getElementById("step1Panel");
@@ -282,7 +282,9 @@
   let lastResults = null;
   let lastSocial = null;
   let loadedRawText = "";
+  let cachedRawRecords = null;
   let loadedFileName = "";
+  let shareCardObjectUrl = null;
   const socialCard = document.getElementById("socialCard");
   const dyadVerifyBox = document.getElementById("dyadVerifyBox");
   const dyadNotice = document.getElementById("dyadNotice");
@@ -400,16 +402,24 @@
     if (fileEl.files && fileEl.files[0]) {
       const f = fileEl.files[0];
       loadedFileName = f.name;
-      fileStatus.textContent = `Sedang membaca chat: ${f.name} (${Math.round(f.size / 1024)} KB)...`;
+      cachedRawRecords = null;
+      const isLargeFile = f.size > 25 * 1024 * 1024;
+      fileStatus.textContent = isLargeFile
+        ? `Sedang membaca chat: ${f.name} (${Math.round(f.size / 1024)} KB) — file besar (>25 MB), mohon tunggu sebentar...`
+        : `Sedang membaca chat: ${f.name} (${Math.round(f.size / 1024)} KB)...`;
       dyadVerifyBox.classList.add("hidden");
       const reader = new FileReader();
       reader.onload = () => {
         loadedRawText = reader.result || "";
         setTimeout(() => {
-          fileStatus.textContent = `File siap: ${f.name} (${Math.round(f.size / 1024)} KB)`;
-          const info = inspectParticipants(loadedRawText);
+          fileStatus.textContent = isLargeFile
+            ? `File siap: ${f.name} (${Math.round(f.size / 1024)} KB) · Catatan: file >25 MB, pemrosesan di browser mungkin butuh beberapa detik.`
+            : `File siap: ${f.name} (${Math.round(f.size / 1024)} KB)`;
+          cachedRawRecords = extractRawRecords(loadedRawText);
+          const info = inspectParticipants(loadedRawText, { rawRecords: cachedRawRecords });
           if (!info.participants.length) {
             dyadVerifyBox.classList.add("hidden");
+            dateRangeBox.classList.add("hidden");
             err2.textContent = "Format header chat WhatsApp tidak terbaca di file ini. Pastikan file berformat export .txt WhatsApp.";
             err2.classList.remove("hidden");
             return;
@@ -483,7 +493,8 @@
           allowedParticipants: chosenSenders,
           dropBackdatedBlocks,
           startDate: startDateInput.value || null,
-          endDate: endDateInput.value || null
+          endDate: endDateInput.value || null,
+          rawRecords: cachedRawRecords
         });
         if (!parsed.messages.length) {
           err2.textContent = "Tidak ada pesan tersisa setelah penyaringan. Periksa pilihan peserta atau format file.";
@@ -519,15 +530,21 @@
             </div>
             <div style="text-align:center;">
               <img id="shareCardPreview" alt="Preview Kartu Shareable" style="width:100%;max-width:260px;border-radius:12px;border:1px solid var(--line);display:none;margin:0 auto 10px;" />
-              <div id="shareCardLoading" style="font-size:0.82rem;color:var(--muted);">Menyiapkan preview kartu...</div>
+              <div id="shareCardLoading" aria-live="polite" style="font-size:0.82rem;color:var(--muted);">Menyiapkan preview kartu...</div>
             </div>
           </div>
         `;
+        if (shareCardObjectUrl) {
+          URL.revokeObjectURL(shareCardObjectUrl);
+          shareCardObjectUrl = null;
+        }
         generateShareCardPngBlob(lastSocial).then((blob) => {
           const img = document.getElementById("shareCardPreview");
           const msg = document.getElementById("shareCardLoading");
           if (blob && img) {
-            img.src = URL.createObjectURL(blob);
+            if (shareCardObjectUrl) URL.revokeObjectURL(shareCardObjectUrl);
+            shareCardObjectUrl = URL.createObjectURL(blob);
+            img.src = shareCardObjectUrl;
             img.style.display = "block";
             if (msg) msg.style.display = "none";
           }

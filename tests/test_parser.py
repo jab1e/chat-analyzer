@@ -3,7 +3,7 @@
 import shutil
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 from chat_analyzer.analysis import ChatAnalyzer

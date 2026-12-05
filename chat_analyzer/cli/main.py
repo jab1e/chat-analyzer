@@ -12,7 +12,7 @@ import uuid
 from ..analysis import ChatAnalyzer
 from ..models import AnalysisKey
 from ..parsers import ChatParser
-from ..reporting import DOCX_AVAILABLE, HtmlReportGenerator, ReportGenerator, markdown_to_docx
+from ..reporting import DOCX_AVAILABLE, ReportGenerator, markdown_to_docx
 from ..web import run_web_server
 from ..research import (
     DeepResearcher,

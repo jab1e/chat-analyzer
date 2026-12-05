@@ -7,9 +7,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..models import LineDiagnostic, Message, MessageType, ParseReport
 from ..temporal_primitives import (
-    compute_compatible_delta,
-    is_actually_aware,
     compare_compatible_timestamps,
+    compute_compatible_delta,
 )
 
 
@@ -746,7 +745,6 @@ class ChatParser:
         # Optimization: only compare with the immediate predecessor instead of re-scanning all_messages every time
         prev_msg = self.all_messages[-1]
         if prev_msg.timezone_aware == new_msg.timezone_aware:
-            from ..temporal_primitives import compare_compatible_timestamps
             res = compare_compatible_timestamps(prev_msg.timestamp, new_msg.timestamp)
             if res is not None and res > 0:
                 warn = "timestamp_out_of_order"

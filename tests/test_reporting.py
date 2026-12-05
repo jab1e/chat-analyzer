@@ -31,6 +31,50 @@ class TestPythonDocxHandling(unittest.TestCase):
                 markdown_to_docx("# Test", out_path)
                 self.assertTrue(out_path.exists())
 
+    def test_markdown_to_docx_headings_lists_formatting_and_footer_page_field(self):
+        """Test markdown_to_docx renders headings h1-h3, lists, bold/italic, and PAGE footer."""
+        if not DOCX_AVAILABLE:
+            self.skipTest("python-docx not available")
+
+        import zipfile
+        from docx import Document
+
+        md = "\n".join(
+            [
+                "# Heading Satu",
+                "## Heading Dua",
+                "### Heading Tiga",
+                "- Bullet pertama",
+                "1. Nomor pertama",
+                "Teks **tebal** dan *miring* biasa.",
+            ]
+        )
+        with tempfile.TemporaryDirectory() as td:
+            out_path = Path(td) / "formatted.docx"
+            markdown_to_docx(md, out_path)
+            self.assertTrue(out_path.exists())
+
+            doc = Document(str(out_path))
+            texts_and_styles = [(p.text, p.style.name) for p in doc.paragraphs]
+            self.assertIn(("Heading Satu", "Heading 1"), texts_and_styles)
+            self.assertIn(("Heading Dua", "Heading 2"), texts_and_styles)
+            self.assertIn(("Heading Tiga", "Heading 3"), texts_and_styles)
+            self.assertIn(("Bullet pertama", "List Bullet"), texts_and_styles)
+            self.assertIn(("Nomor pertama", "List Number"), texts_and_styles)
+
+            rich_para = next(p for p in doc.paragraphs if "biasa." in p.text)
+            self.assertTrue(any(r.bold and r.text == "tebal" for r in rich_para.runs))
+            self.assertTrue(any(r.italic and r.text == "miring" for r in rich_para.runs))
+
+            with zipfile.ZipFile(out_path, "r") as zf:
+                footer_xml = "".join(
+                    zf.read(name).decode("utf-8", errors="ignore")
+                    for name in zf.namelist()
+                    if "footer" in name.lower()
+                )
+            self.assertIn("PAGE", footer_xml)
+            self.assertIn("Halaman", footer_xml)
+
 
 class TestOutputNaming(unittest.TestCase):
     """Test penamaan file output unik."""

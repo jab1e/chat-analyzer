@@ -305,6 +305,96 @@ def test_public_web_emotional_situation_and_calibration():
     assert res.returncode == 0, res.stderr
 
 
+def test_public_web_exporters_runtime():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    eval(fs.readFileSync('public_web/exporters.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const { generateStandaloneHtml, buildEmotionSvg, generateDocxBlob } = window.ChatExporters;
+    const chat = [
+      '05/03/25 19.00 - Budi: Halo sayang aku senang banget hari ini ❤️',
+      '05/03/25 19.05 - Ani: Aku juga senang! wkwkwk',
+      '06/04/25 20.00 - Budi: Aku lulus sidang alhamdulillah!',
+      '06/04/25 20.02 - Ani: Selamat ya keren banget ikut senang!'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, false);
+    const results = analyzeSelected(parsed, ['emotion_timeline', 'responsiveness_closeness', 'shared_humor_affection']);
+    const emoRes = results.find(r => r.key === 'emotion_timeline');
+    const svg = buildEmotionSvg(emoRes);
+    if (!svg.includes('<svg') || !svg.includes('</svg>')) {
+      throw new Error('buildEmotionSvg did not return valid SVG');
+    }
+    const summary = {
+      filename: 'chat.txt',
+      period: '05 Mar 2025 - 06 Apr 2025',
+      participants: parsed.participants,
+      total_messages: parsed.messages.length,
+      total_filtered: 0
+    };
+    const html = generateStandaloneHtml(summary, results);
+    if (!html.includes('<!DOCTYPE html>') || !html.includes('Jurnal Refleksi Chat')) {
+      throw new Error('generateStandaloneHtml missing expected HTML structure');
+    }
+    if (!html.includes('noopener noreferrer')) {
+      throw new Error('generateStandaloneHtml missing rel=noopener noreferrer on DOI links');
+    }
+    const blob = generateDocxBlob(summary, results);
+    blob.arrayBuffer().then(buf => {
+      const header = Buffer.from(buf).slice(0, 2).toString('ascii');
+      if (header !== 'PK') {
+        throw new Error('generateDocxBlob did not produce PK zip header: ' + header);
+      }
+    }).catch(err => {
+      console.error(err);
+      process.exit(1);
+    });
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
+def test_public_web_empirical_false_positive_regressions():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const chat = [
+      '05/04/25 19.00 - Budi: g percaya aku',
+      '05/04/25 19.01 - Ani: bawa cinta mau ya',
+      '05/04/25 19.02 - Budi: kalo naspad e jatoh sayang ga?',
+      '05/04/25 19.03 - Ani: km gpo kn sayang aku tinggal',
+      '05/04/25 19.04 - Budi: sampe akhirnya aku nangis',
+      '05/04/25 19.05 - Ani: liat deh https://vt.tiktok.com/ZSBz12345/ sama https://www.instagram.com/reel/ABCbzXYZ/',
+      '05/04/25 19.06 - Budi: link lagi https://vt.tiktok.com/ZSBz99999/ dan https://www.instagram.com/reel/DEFbz111/'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, false);
+    const res = analyzeSelected(parsed, ['validation_seeking', 'responsiveness_closeness', 'repetition_patterns']);
+    const byKey = Object.fromEntries(res.map(r => [r.key, r.findings]));
+    if (byKey.validation_seeking.total_validation_messages !== 0) {
+      throw new Error('Expected 0 validation_seeking false positives, got ' + JSON.stringify(byKey.validation_seeking));
+    }
+    if (byKey.responsiveness_closeness.capitalization_bids !== 0) {
+      throw new Error('Expected 0 capitalization_bids for sampe akhirnya aku nangis, got ' + byKey.responsiveness_closeness.capitalization_bids);
+    }
+    const budiVals = Object.values(byKey.repetition_patterns.Budi || {});
+    const aniVals = Object.values(byKey.repetition_patterns.Ani || {});
+    if (budiVals.some(v => v !== 0) || aniVals.some(v => v !== 0)) {
+      throw new Error('Expected 0 repetition hits from URLs, got ' + JSON.stringify(byKey.repetition_patterns));
+    }
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
 def test_public_web_js_syntax_if_node_available():
     node = shutil.which("node")
     if not node:

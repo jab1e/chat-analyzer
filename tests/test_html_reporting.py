@@ -15,7 +15,7 @@ from chat_analyzer.models import AnalysisKey
 from chat_analyzer.parsers import ChatParser
 from chat_analyzer.analysis import ChatAnalyzer
 from chat_analyzer.reporting import DOCX_AVAILABLE
-from chat_analyzer.html_reporting import generate_html_report, HTML_REPORT_AVAILABLE
+from chat_analyzer.html_reporting import generate_html_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PKG_DIR = REPO_ROOT / "chat_analyzer"
@@ -81,7 +81,6 @@ def test_html_cli_opt_in(tmp_path):
 def test_html_cli_output_path(tmp_path):
     """Test correct output path handling for HTML."""
     # File output: HTML goes to the given path
-    out_file = tmp_path / "report.html"
     out_path, result = _run_cli_html(tmp_path, extra_args=["--html"])
     assert out_path.exists()
     html_content = out_path.read_text(encoding="utf-8")

@@ -52,7 +52,7 @@
       posPts.push({ x, y: yp });
       negPts.push({ x, y: yn });
       if (monthly.length <= 10 || idx % Math.max(1, Math.floor(monthly.length / 6)) === 0 || idx === monthly.length - 1) {
-        xLabels.push(`<text x="${x.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#78716C">${esc(m.month)}</text>`);
+        xLabels.push(`<text x="${x.toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#57534E">${esc(m.month)}</text>`);
       }
       const hitX = Math.max(pl, x - stepW / 2);
       const hitW = (idx === 0 || idx === monthly.length - 1) ? stepW / 2 + 4 : stepW;
@@ -67,14 +67,14 @@
     const gridLines = [0, 0.5, 1].map((frac) => {
       const gy = baseY - frac * ph;
       const label = `${Math.round(frac * maxV * 100)}%`;
-      return `<line x1="${pl}" y1="${gy.toFixed(1)}" x2="${w - pr}" y2="${gy.toFixed(1)}" stroke="#E7E5E4" stroke-dasharray="${frac === 0 ? "" : "3 3"}" /><text x="${pl - 6}" y="${(gy + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#78716C">${label}</text>`;
+      return `<line x1="${pl}" y1="${gy.toFixed(1)}" x2="${w - pr}" y2="${gy.toFixed(1)}" stroke="#E7E5E4" stroke-dasharray="${frac === 0 ? "" : "3 3"}" /><text x="${pl - 6}" y="${(gy + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#57534E">${label}</text>`;
     }).join("");
 
     const uid = Math.random().toString(36).slice(2, 8);
     return `<div class="chart-card emotion-chart-box">
       <div class="chart-head-row">
         <h3>Tren Suasana Hangat vs Tegang</h3>
-        <div class="chart-tooltip">Sentuh / arahkan kursor ke grafik untuk detail bulan</div>
+        <div class="chart-tooltip" aria-live="polite">Sentuh / arahkan kursor ke grafik untuk detail bulan</div>
       </div>
       <svg viewBox="0 0 ${w} ${h}" class="chart-svg">
         <defs>
@@ -145,7 +145,7 @@
         <div class="bar-track" style="height:12px;"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:#15803D;"></div></div>
         <strong>${pct}%</strong>
       </div>
-      <div style="font-size:0.82rem;color:#78716C;margin-top:6px;">${esc(f.total_turned_toward)} dari ${esc(f.total_bids)} momen berbagi direspons utuh.</div>
+      <div style="font-size:0.82rem;color:#57534E;margin-top:6px;">${esc(f.total_turned_toward)} dari ${esc(f.total_bids)} momen berbagi direspons utuh.</div>
     </div>`;
   }
 
@@ -170,6 +170,12 @@
         hit.addEventListener("mouseenter", () => show(hit));
         hit.addEventListener("focus", () => show(hit));
         hit.addEventListener("touchstart", () => show(hit), { passive: true });
+        hit.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            show(hit);
+          }
+        });
       });
     });
   }
@@ -220,7 +226,7 @@
         <div class="rec-box"><strong>Bahan Refleksi:</strong> ${esc(r.recommendation)}</div>
         <details class="details-box">
           <summary>Dasar Ilmiah &amp; Referensi</summary>
-          <p class="cite-p">${esc(r.citation)} · DOI: <a href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener">${esc(r.doi)}</a></p>
+          <p class="cite-p">${esc(r.citation)} · DOI: <a href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener noreferrer">${esc(r.doi)}</a></p>
         </details>
         ${evHtml}
       </article>`;
@@ -235,8 +241,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Jurnal Refleksi Chat — ${esc(summary.filename)}</title>
 <style>
-  :root { --paper:#FAF9F6; --card:#FFFFFF; --ink:#1C1917; --ink2:#57534E; --muted:#78716C; --line:rgba(28,25,23,0.09); --accent:#B45309; --accent-bg:#FEF3C7; }
+  :root { --paper:#FAF9F6; --card:#FFFFFF; --ink:#1C1917; --ink2:#57534E; --muted:#57534E; --line:rgba(28,25,23,0.09); --accent:#B45309; --accent-bg:#FEF3C7; }
   * { box-sizing:border-box; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--paper); color:var(--ink); line-height:1.68; font-size:16px; }
   .wrap { max-width:720px; margin:0 auto; padding:32px 20px 64px; }
   .hero { padding-bottom:24px; border-bottom:1px solid var(--line); margin-bottom:24px; }
@@ -274,6 +281,7 @@
   .bib-card h2 { margin:0 0 12px; font-size:1.1rem; }
   .bib-card ol { margin:0; padding-left:20px; font-size:0.86rem; color:var(--ink2); }
   .bib-card li { margin-bottom:6px; }
+  @media (max-width: 520px) { .bar-row { grid-template-columns:1fr; gap:4px; } }
 </style>
 </head>
 <body>
@@ -422,6 +430,7 @@
       canvas.width = 1080;
       canvas.height = 1350;
       const ctx = canvas.getContext("2d");
+      if (!ctx) { resolve(null); return; }
 
       ctx.fillStyle = "#FAF9F6";
       ctx.fillRect(0, 0, 1080, 1350);
@@ -451,7 +460,7 @@
       let y = 242;
       for (const w of words) {
         const test = line ? `${line} ${w}` : w;
-        if (ctx.measureText(test).width > 880) {
+        if (ctx.measureText(test).width > 880 && line) {
           ctx.fillText(line, 96, y);
           line = w;
           y += 76;
@@ -467,9 +476,14 @@
       const subWords = String(socialSummary.subtitle || "").split(" ");
       line = "";
       y += 16;
+      const maxSubY = 590;
       for (const w of subWords) {
         const test = line ? `${line} ${w}` : w;
-        if (ctx.measureText(test).width > 880) {
+        if (ctx.measureText(test).width > 880 && line) {
+          if (y + 44 > maxSubY) {
+            line = `${line.slice(0, Math.max(0, line.length - 3))}...`;
+            break;
+          }
           ctx.fillText(line, 96, y);
           line = w;
           y += 44;
@@ -477,8 +491,8 @@
           line = test;
         }
       }
-      if (line) { ctx.fillText(line, 96, y, 888); y += 72; }
-      y = Math.min(y, 650);
+      if (line && y <= maxSubY + 44) { ctx.fillText(line, 96, y, 888); y += 72; }
+      y = Math.min(Math.max(y, 440), 660);
 
       // Highlight boxes (2x2 rounded cards)
       const items = socialSummary.highlights || [];
@@ -514,7 +528,7 @@
       ctx.fillStyle = "#57534E";
       ctx.font = "600 24px system-ui, -apple-system, sans-serif";
       ctx.fillText(`Periode: ${socialSummary.period}  ·  ${socialSummary.totalMessages} pesan dianalisis`, 96, 1206, 888);
-      ctx.fillStyle = "#78716C";
+      ctx.fillStyle = "#57534E";
       ctx.font = "400 22px system-ui, -apple-system, sans-serif";
       ctx.fillText("100% lokal tanpa nama & isi chat · jab1e.github.io/chat-analyzer", 96, 1248);
 

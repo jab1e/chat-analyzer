@@ -300,8 +300,6 @@ class RelationshipClassifier:
                 communication_implications=[]
             )
 
-        a, b = self.participants[0], self.participants[1]
-
         # Explicit mixed-awareness check (replaces broad TypeError masking)
         from ..temporal_primitives import detect_mixed_timezone
         mixed, reason = detect_mixed_timezone(self.messages)
