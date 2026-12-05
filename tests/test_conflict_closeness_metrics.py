@@ -136,13 +136,14 @@ def test_python_question_and_validation_without_question_mark(tmp_path):
                 "05/04/25 19.05 - Ani: nggak",
                 "05/04/25 19.06 - Budi: kamu masih sayang kan",
                 "05/04/25 19.07 - Ani: aku nggak tau kenapa dia gitu",
+                "05/04/25 19.08 - Budi: sayang km tau carefoor ga",
             ]
         ),
         encoding="utf-8",
     )
     parser = ChatParser()
     msgs = parser.parse_file(chat_file)
-    assert [m.is_question for m in msgs] == [True, False, True, False, True, False, True, False]
+    assert [m.is_question for m in msgs] == [True, False, True, False, True, False, True, False, True]
 
     analyzer = ChatAnalyzer(msgs, parser.participants, all_messages=msgs)
     val = analyzer.analyze_validation_seeking()

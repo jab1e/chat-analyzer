@@ -221,12 +221,13 @@ def test_public_web_question_without_question_mark():
       '05/04/25 19.04 - Budi: jadi pergi ga',
       '05/04/25 19.05 - Ani: nggak',
       '05/04/25 19.06 - Budi: kamu masih sayang kan',
-      '05/04/25 19.07 - Ani: aku nggak tau kenapa dia gitu'
+      '05/04/25 19.07 - Ani: aku nggak tau kenapa dia gitu',
+      '05/04/25 19.08 - Budi: sayang km tau carefoor ga'
     ].join('\\n');
     const parsed = parseWhatsAppText(chat, false);
     const flags = parsed.messages.map(m => m.isQuestion);
-    // Expected: [true, false, true, false, true, false, true, false]
-    const expected = [true, false, true, false, true, false, true, false];
+    // Expected: [true, false, true, false, true, false, true, false, true]
+    const expected = [true, false, true, false, true, false, true, false, true];
     if (JSON.stringify(flags) !== JSON.stringify(expected)) {
       throw new Error('Unexpected isQuestion flags: ' + JSON.stringify(flags));
     }

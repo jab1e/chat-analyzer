@@ -627,12 +627,13 @@ class ChatAnalyzer:
 
     def analyze_validation_seeking(self) -> AnalysisResult:
         validation_patterns = [
-            r'(?:sayang|cinta|love).*?\b(?:kan|yah|ya|ga|gak|nggak|right)\b(?:\s*\?|\s*$)',
-            r'(?:kamu|you).*?(?:sayang|cinta|love).*?(?:aku|me|saya)',
-            r'(?:beneran|benar|betul).*?\b(?:kan|yah|ga|gak|sih)\b(?:\s*\?|\s*$)',
-            r'(?:janji|promise).*?(?:tidak|not).*?(?:pergi|leave|putus)',
-            r'(?:percaya|trust).*?(?:aku|me|saya)',
-            r'(?:penting|importan).*?(?:bagi|for).*?(?:aku|me|saya)',
+            r'(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)',
+            r'(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b',
+            r'(?:kamu|km|kmu|you).*?(?:masih\s+)?(?:sayang|cinta|love).*?(?:aku|ak|aq|me|saya)',
+            r'(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)',
+            r'(?:janji|promise).*?(?:tidak|tak|ga|gak|nggak|not).*?(?:pergi|leave|putus|ninggalin)',
+            r'(?:percaya|trust).*?(?:aku|ak|aq|me|saya)',
+            r'(?:penting|importan).*?(?:bagi|buat|for).*?(?:aku|ak|aq|me|saya)',
         ]
 
         findings = {}

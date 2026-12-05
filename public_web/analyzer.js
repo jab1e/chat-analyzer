@@ -161,12 +161,13 @@
   const HUMOR_RE = /(?<!\w)(?:ha(?:ha)+h?|wk(?:wk)+w?k?|he(?:he)+h?|xi(?:xi)+|kwkw+)(?!\w)|😂|🤣|😆/i;
   const AFFECTION_RE = /(?<!\w)(?:sayang|cinta|love|kangen|makasih|terima\s+kasih|semangat|peluk|hug|miss\s+you)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
-    /(?:sayang|cinta|love).*?\b(?:kan|yah|ya|ga|gak|nggak|right)\b(?:\s*\?|\s*$)/i,
-    /(?:kamu|you).*?(?:sayang|cinta|love).*?(?:aku|me|saya)/i,
-    /(?:beneran|benar|betul).*?\b(?:kan|yah|ga|gak|sih)\b(?:\s*\?|\s*$)/i,
-    /(?:janji|promise).*?(?:tidak|not).*?(?:pergi|leave|putus)/i,
-    /(?:percaya|trust).*?(?:aku|me|saya)/i,
-    /(?:penting|importan).*?(?:bagi|for).*?(?:aku|me|saya)/i
+    /(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)/i,
+    /(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b/i,
+    /(?:kamu|km|kmu|you).*?(?:masih\s+)?(?:sayang|cinta|love).*?(?:aku|ak|aq|me|saya)/i,
+    /(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)/i,
+    /(?:janji|promise).*?(?:tidak|tak|ga|gak|nggak|not).*?(?:pergi|leave|putus|ninggalin)/i,
+    /(?:percaya|trust).*?(?:aku|ak|aq|me|saya)/i,
+    /(?:penting|importan).*?(?:bagi|buat|for).*?(?:aku|ak|aq|me|saya)/i
   ];
   const NON_QUESTION_IDIOM_RE = /^(?:apa\s+adanya|kapan[\s-]+kapan|siapa\s+(?:saja|aja|pun)|mana\s+aja)\b/i;
   const QUESTION_START_RE = /^(?:apakah|apa|siapa|kapan|di\s*mana|dimana|ke\s*mana|kemana|dari\s*mana|mengapa|kenapa|knp|bagaimana|gimana|gmn|berapa|brp|ngapain|kok|what|who|when|where|why|how|which)\b/i;
