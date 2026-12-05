@@ -37,8 +37,13 @@ _POSITIVE_LEXICAL_PATTERNS = (
     r"bahagia",
     r"syukur",
     r"cinta",
-    r"sayang",
+    r"sayang+",
+    r"syg+",
+    r"sygku",
+    r"lov",
+    r"luv",
     r"love",
+    r"lucu+",
     r"happy",
     r"great",
     r"good",
@@ -46,8 +51,9 @@ _POSITIVE_LEXICAL_PATTERNS = (
     r"keren",
     r"bagus",
     r"hebat",
-    r"makasih",
+    r"makasih+",
     r"makasi",
+    r"mksh",
     r"mksih",
     r"thanks",
     r"tq",
@@ -57,6 +63,8 @@ _POSITIVE_LEXICAL_PATTERNS = (
     r"gemes",
     r"rindu",
     r"kangen",
+    r"kgn",
+    r"semangat",
     r"hati-?hati",
     r"ati2",
     r"kabarin\s+ya",
@@ -80,7 +88,7 @@ _NEGATIVE_LEXICAL_PATTERNS = (
     r"benci",
     r"munyak",
     r"bete",
-    r"bt",
+    r"bt(?!\s+(?:apa|makan|beli|besok|aku|ak|km|kamu|dia|itu|ini|yg|yang|klo|kalau|bikin|bayar|cari|ngapain)\b)",
     r"kesel",
     r"kesal",
     r"ngambek",
@@ -121,7 +129,9 @@ _NEG_LEXICAL_RE = re.compile(
 )
 
 _POS_EMOJI_RE = re.compile(r"(?:\u2764\ufe0f?|😊|😍|🥰|😘)")
-_NEG_EMOJI_RE = re.compile(r"(?:😭|😢|😡|😤|💔|😞|😔)")
+_NEG_EMOJI_RE = re.compile(r"(?:😢|😡|😤|💔|😞|😔)")
+_DRAMATIC_EMOJI_RE = re.compile(r"😭")
+_CASUAL_EXCLAMATION_RE = re.compile(r"(?<!\w)(?:anjing|anjir|njir|bejir|goblok|tolol|bodoh|bangsat|fuck|shit|damn)(?!\w)", re.IGNORECASE)
 
 _NEGATION_WORDS = frozenset({
     "tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk",
@@ -166,6 +176,8 @@ def _extract_lexical_signals(text: str) -> Tuple[int, int]:
         _count_unnegated_lexical_matches(normalized, _NEG_LEXICAL_RE)
         + len(_NEG_EMOJI_RE.findall(normalized))
     )
+    if neg_hits > 0:
+        neg_hits += len(_DRAMATIC_EMOJI_RE.findall(normalized))
     return pos_hits, neg_hits
 
 
@@ -661,14 +673,14 @@ class ChatAnalyzer:
 
     def analyze_validation_seeking(self) -> AnalysisResult:
         validation_patterns = [
-            r'(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)',
-            r'(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b',
-            r'(?:kamu|km|kmu|you).*?(?:masih\s+)?(?:sayang|cinta|love).*?(?:aku|ak|aq|me|saya)',
-            r'(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)',
-            r'(?:janji|promise).*?(?:tidak|tak|ga|gak|nggak|not).*?(?:pergi|leave|putus|ninggalin)',
-            r'(?:percaya|trust).*?(?:aku|ak|aq|me|saya)',
-            r'(?:penting|importan).*?(?:bagi|buat|for).*?(?:aku|ak|aq|me|saya)',
-            r'(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)',
+            r'(?<!\w)(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)',
+            r'(?<!\w)(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b',
+            r'(?<!\w)(?:kamu|km|kmu|you)\b.*?\b(?:masih\s+)?(?:sayang|cinta|love)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)',
+            r'(?<!\w)(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?<!\w)(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)',
+            r'(?<!\w)(?:janji|promise)\b.*?\b(?:tidak|tak|ga|gak|nggak|not)\b.*?\b(?:pergi|leave|putus|ninggalin)\b',
+            r'(?<!\w)(?:km|kamu|kmu|you)\s+(?:masih\s+)?(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)|(?<!\w)(?:percaya|trust)\s+(?:aku|ak|aq|me|saya)\b(?:\s*(?:kan|ga|gak|nggak|\?|$))',
+            r'(?<!\w)(?:penting|importan)\b.*?\b(?:bagi|buat|for)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)',
+            r'(?<!\w)(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)\b',
         ]
 
         findings = {}
@@ -1090,27 +1102,28 @@ class ChatAnalyzer:
         """Hitung Linguistic Style Matching (LSM) berbasis kata fungsi (Gonzales et al., 2010; Ireland & Henderson, 2014)."""
         function_categories: Dict[str, Tuple[str, ...]] = {
             "personal_pronouns": (
-                "aku", "saya", "gue", "gw", "kamu", "kau", "lu", "lo",
-                "kita", "kami", "mereka", "dia", "i", "me", "my", "you", "your", "we", "our", "they",
+                "aku", "ak", "aq", "sy", "saya", "gue", "gw", "kamu", "km", "kmu", "kau", "lu", "lo",
+                "kita", "kami", "mereka", "mrk", "dia", "dy", "kln", "i", "me", "my", "you", "your", "we", "our", "they",
             ),
             "impersonal_pronouns": (
-                "ini", "itu", "yang", "apa", "siapa", "it", "that", "this", "what", "which",
+                "ini", "ni", "itu", "tu", "yang", "yg", "apa", "siapa", "it", "that", "this", "what", "which",
             ),
             "prepositions": (
-                "di", "ke", "dari", "untuk", "buat", "pada", "sama", "dengan", "tentang",
+                "di", "ke", "dari", "dr", "untuk", "utk", "buat", "bt", "pada", "pd", "sama", "sm", "ama", "dengan", "tentang",
                 "in", "on", "at", "to", "for", "from", "with", "about",
             ),
             "conjunctions": (
-                "dan", "atau", "tapi", "tetapi", "karena", "soalnya", "kalau", "kalo",
-                "jadi", "terus", "trus", "and", "or", "but", "because", "so", "if",
+                "dan", "atau", "tapi", "tp", "tetapi", "karena", "krn", "soalnya", "slnya", "kalau", "kalo", "klo", "kl",
+                "jadi", "jd", "terus", "trs", "trus", "and", "or", "but", "because", "so", "if",
             ),
             "negations": (
-                "tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan",
+                "tidak", "tdk", "tak", "ga", "gak", "gk", "ngga", "nggak", "enggak", "bukan", "jangan", "jgn",
                 "belum", "blm", "no", "not", "never", "dont", "don't",
             ),
             "quantifiers_adverbs": (
                 "banget", "bgt", "sangat", "sekali", "semua", "banyak", "sedikit",
-                "cuma", "hanya", "lagi", "masih", "sudah", "udah", "very", "really", "too", "all", "some", "just",
+                "cuma", "hanya", "lagi", "lg", "masih", "sudah", "udah", "udh", "uda", "dh",
+                "juga", "jg", "aja", "aj", "dlu", "skrg", "nnti", "very", "really", "too", "all", "some", "just",
             ),
         }
 
@@ -1204,19 +1217,24 @@ class ChatAnalyzer:
     def analyze_conflict_repair_ratio(self) -> AnalysisResult:
         """Hitung rasio afek positif:negatif, episode konflik, repair attempts, dan rebound (Gottman & Levenson, 2004; Meunier & Bumberry, 2017)."""
         repair_re = re.compile(
-            r"(?<!\w)(?:maaf|maap|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|"
+            r"(?<!\w)(?:maaf+|maap+|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|"
             r"jangan\s+marah|jgn\s+marah|jangan\s+ngambek|jgn\s+ngambek|damai|baikan|peluk|sini\s+peluk|"
-            r"ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa|ga\s+papa|nggak\s+papa|gpp)(?!\w)",
+            r"ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa|ga\s+papa|nggak\s+papa|gpp+)(?!\w)",
             re.IGNORECASE,
         )
 
         external_stressor_re = re.compile(
             r"(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|"
-            r"kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error)(?!\w)",
+            r"kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error|"
+            r"perut|kepala|badan|demam|batuk|pilek|flu|ngantuk|lapar|laper|obat|dokter|haid|mens|pms|pegel|pegal|mandi|bangun)(?!\w)",
             re.IGNORECASE,
         )
         relational_you_re = re.compile(
-            r"(?<!\w)(?:kamu|kau|lu|lo|kmu|you|kita|kalian)(?!\w)",
+            r"(?<!\w)(?:kamu|km|kau|lu|lo|kmu|you|kita|kalian)(?!\w)",
+            re.IGNORECASE,
+        )
+        humor_like_re = re.compile(
+            r"(?<!\w)(?:w[wk]{3,}|ha(?:ha)+h?|he(?:he)+h?|hi(?:hi)+h?|awok(?:awok)+|ngakak+|syg+|sayang+|lov|luv|lucu+)(?!\w)|😂|🤣|😆",
             re.IGNORECASE,
         )
 
@@ -1225,6 +1243,7 @@ class ChatAnalyzer:
         neg_msgs = 0
         neutral_msgs = 0
         external_stress_msgs = 0
+        dramatic_playful_msgs = 0
         per_sender: Dict[str, Dict[str, int]] = defaultdict(lambda: {"positive": 0, "negative": 0, "neutral": 0, "repair_attempts": 0})
         sentiments: List[int] = []  # +1 pos, -1 neg, 0 neutral
 
@@ -1235,7 +1254,12 @@ class ChatAnalyzer:
                 per_sender[m.sender]["positive"] += 1
                 sentiments.append(1)
             elif n > p:
-                if external_stressor_re.search(m.content) and not relational_you_re.search(m.content):
+                if _CASUAL_EXCLAMATION_RE.search(m.content) and humor_like_re.search(m.content) and not relational_you_re.search(m.content):
+                    dramatic_playful_msgs += 1
+                    neutral_msgs += 1
+                    per_sender[m.sender]["neutral"] += 1
+                    sentiments.append(0)
+                elif external_stressor_re.search(m.content) and not relational_you_re.search(m.content):
                     external_stress_msgs += 1
                     neutral_msgs += 1
                     per_sender[m.sender]["neutral"] += 1
@@ -1245,6 +1269,8 @@ class ChatAnalyzer:
                     per_sender[m.sender]["negative"] += 1
                     sentiments.append(-1)
             else:
+                if _DRAMATIC_EMOJI_RE.search(m.content):
+                    dramatic_playful_msgs += 1
                 neutral_msgs += 1
                 per_sender[m.sender]["neutral"] += 1
                 sentiments.append(0)
@@ -1318,6 +1344,9 @@ class ChatAnalyzer:
             "positive_messages": pos_msgs,
             "negative_messages": neg_msgs,
             "neutral_messages": neutral_msgs,
+            "relational_friction_messages": neg_msgs,
+            "external_stress_messages": external_stress_msgs,
+            "dramatic_playful_messages": dramatic_playful_msgs,
             "positive_negative_ratio": ratio,
             "gottman_reference_stable": 5.0,
             "gottman_reference_distressed": 0.8,
@@ -1545,11 +1574,11 @@ class ChatAnalyzer:
     def analyze_shared_humor_affection(self) -> AnalysisResult:
         """Hitung tawa berbalas (shared laughter) dan ekspresi afeksi hangat (Hall, 2017; Coyne et al., 2011)."""
         humor_re = re.compile(
-            r"(?<!\w)(?:ha(?:ha)+h?|wk(?:wk)+w?k?|he(?:he)+h?|xi(?:xi)+|kwkw+)(?!\w)|😂|🤣|😆",
+            r"(?<!\w)(?:w[wk]{3,}|ha(?:ha)+h?|he(?:he)+h?|hi(?:hi)+h?|xi(?:xi)+|kwkw+|awok(?:awok)+|ngakak+)(?!\w)|😂|🤣|😆",
             re.IGNORECASE,
         )
         affection_re = re.compile(
-            r"(?<!\w)(?:sayang|syng|syg|ayang|ay|beb|say|babe|yank|cinta|love|kangen|kgn|rindu|gemes|makasih|makasi|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗",
+            r"(?<!\w)(?:sayang+|syng+|syg+|sygku|ayang|ay|beb|bebe|bub|say|babe|yank|cinta|lov|luv|love|kangen|kgn|rindu|gemes|lucu+|makasih+|makasi|mksh|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗",
             re.IGNORECASE,
         )
         text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]

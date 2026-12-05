@@ -112,6 +112,13 @@
     const pPos = (pos / total * 100).toFixed(1);
     const pNeu = (neu / total * 100).toFixed(1);
     const pNeg = (neg / total * 100).toFixed(1);
+    const ctxPills = [];
+    if (f.relational_friction_messages != null) ctxPills.push(`Gesekan relasional: ${esc(f.relational_friction_messages)}`);
+    if (f.external_stress_messages) ctxPills.push(`Curhat fisik/luar: ${esc(f.external_stress_messages)}`);
+    if (f.dramatic_playful_messages) ctxPills.push(`Ekspresi dramatis/bercanda: ${esc(f.dramatic_playful_messages)}`);
+    const ctxLine = ctxPills.length
+      ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(28,25,23,0.08);font-size:0.78rem;color:#57534E;">Peta Situasi: ${ctxPills.join(" · ")}</div>`
+      : "";
     return `<div class="chart-card">
       <h3>Proporsi Nada Pesan</h3>
       <div class="seg-track">
@@ -124,6 +131,7 @@
         <span><i class="dot" style="background:#D6D3D1"></i>Netral ${neu} (${pNeu}%)</span>
         <span><i class="dot" style="background:#B45309"></i>Tegang ${neg} (${pNeg}%)</span>
       </div>
+      ${ctxLine}
     </div>`;
   }
 

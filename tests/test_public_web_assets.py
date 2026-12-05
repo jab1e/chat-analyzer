@@ -165,7 +165,7 @@ def test_public_web_parser_edge_cases():
     if (parsed.messages[0].content !== 'Halo pagi') throw new Error('System line leaked into content: ' + parsed.messages[0].content);
     if (!parsed.messages[2].isMedia) throw new Error('Deleted message not marked isMedia');
     const dt = analyzeSelected(parsed, ['double_text'])[0];
-    if (dt.headline_metric !== '2x') throw new Error('Expected 2x double_text sequences, got ' + dt.headline_metric);
+    if (dt.findings.total_burst_sequences !== 2) throw new Error('Expected 2 burst sequences, got ' + JSON.stringify(dt.findings));
     """
     res = subprocess.run([node, "-e", script], capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
@@ -186,8 +186,8 @@ def test_public_web_validation_and_moment_evidence():
       '05/04/25 21.05 - Budi: wkwkwk makasih ya',
       '05/04/25 21.06 - Ani: hahaha sama-sama',
       '05/04/25 21.10 - Budi: Lagi ngapain?',
-      '05/04/25 21.12 - Budi: Kok diem?',
-      '05/04/25 21.15 - Ani: ok'
+      '05/04/25 21.16 - Budi: Kok diem?',
+      '05/04/25 21.20 - Ani: ok'
     ].join('\\n');
     const parsed = parseWhatsAppText(chat, true);
     const res = analyzeSelected(parsed, ['validation_seeking', 'shared_humor_affection', 'double_text', 'demand_withdraw_dry_text']);
@@ -262,6 +262,42 @@ def test_public_web_social_slang_lexicon():
     if (byKey.demand_withdraw_dry_text.total_dry_texts < 1) throw new Error('yaudah not detected as dry text');
     if (byKey.shared_humor_affection.affection_messages < 3) throw new Error('slang affection not detected: ' + byKey.shared_humor_affection.affection_messages);
     if (byKey.conflict_repair_ratio.negative_messages < 2) throw new Error('ngeselin/bete not detected: ' + byKey.conflict_repair_ratio.negative_messages);
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
+def test_public_web_emotional_situation_and_calibration():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const chat = [
+      '05/04/25 19.00 - Budi: wkkw lucu bgt syg 😭',
+      '05/04/25 19.01 - Ani: awokawok lov u bub',
+      '05/04/25 19.02 - Budi: bt besok makan apa ya',
+      '05/04/25 19.03 - Ani: Perut sakit banget abis makan pedes',
+      '05/04/25 19.04 - Budi: ini bukan gasi yg km cari https://example.com',
+      '05/04/25 19.05 - Ani: kamu nya to sayangku cintaku',
+      '05/04/25 19.06 - Budi: km percaya ga be pas aku kls 11 pernah kerja',
+      '05/04/25 19.07 - Ani: Aku marah dan kesal sama kamu sekarang https://bad.example.com',
+      '05/04/25 19.08 - Ani: Serius aku kecewa banget sama kamu',
+      '05/04/25 19.15 - Ani: Kok belum dibales sih?'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, false);
+    if (!parsed.messages[4].isQuestion) throw new Error('gasi question not detected');
+    const res = analyzeSelected(parsed, ['conflict_repair_ratio', 'validation_seeking', 'shared_humor_affection', 'double_text']);
+    const byKey = Object.fromEntries(res.map(r => [r.key, r.findings]));
+    if (byKey.conflict_repair_ratio.negative_messages !== 2) throw new Error('Expected 2 relational negative msgs, got ' + byKey.conflict_repair_ratio.negative_messages);
+    if (byKey.conflict_repair_ratio.external_stress_messages !== 1) throw new Error('Expected 1 physical/external stress msg');
+    if (byKey.conflict_repair_ratio.top_tense_words.includes('https')) throw new Error('https leaked into top_tense_words');
+    if (byKey.validation_seeking.total_validation_messages !== 0) throw new Error('False positive in validation_seeking: ' + byKey.validation_seeking.total_validation_messages);
+    if (byKey.shared_humor_affection.reciprocal_laughter_count !== 1) throw new Error('wkkw/awokawok not detected');
+    if (byKey.double_text.total_wait_followup !== 1) throw new Error('Expected 1 wait_followup (>=5m), got ' + byKey.double_text.total_wait_followup);
     """
     res = subprocess.run([node, "-e", script], capture_output=True, text=True)
     assert res.returncode == 0, res.stderr

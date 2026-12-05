@@ -145,34 +145,37 @@
     }
   ];
 
-  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang|love|happy|great|good|mantap|keren|bagus|hebat|makasih|makasi|mksih|thanks|tq|ty|senyum|tawa|gemes|rindu|kangen|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan|ha(?:ha)+h?|wk(?:wk)+w?k?)(?!\w)/gi;
-  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|bete|bt|kesel|kesal|ngambek|pundung|ngeselin|nyebelin|sebel|sebal|terserah|serah|males|malas|badmood|bad\s+mood|overthinking|ovt|cuek|jutek|read\s+doang|sibuk\s+terus|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
+  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang+|syg+|sygku|lov|luv|lucu+|gemes|rindu|kangen|kgn|happy|great|good|mantap|keren|bagus|hebat|makasih+|makasi|mksh|mksih|thanks|tq|ty|senyum|tawa|semangat|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)/gi;
+  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|bete|bt(?!\s+(?:apa|makan|beli|besok|aku|ak|km|kamu|dia|itu|ini|yg|yang|klo|kalau|bikin|bayar|cari|ngapain)\b)|kesel|kesal|ngambek|pundung|ngeselin|nyebelin|sebel|sebal|terserah|serah|males|malas|badmood|bad\s+mood|overthinking|ovt|cuek|jutek|read\s+doang|sibuk\s+terus|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
   const POS_EMOJI_RE = /(?:\u2764\ufe0f?|😊|😍|🥰|😘)/g;
-  const NEG_EMOJI_RE = /(?:😭|😢|😡|😤|💔|😞|😔)/g;
+  const NEG_EMOJI_RE = /(?:😢|😡|😤|💔|😞|😔)/g;
+  const DRAMATIC_EMOJI_RE = /😭/g;
+  const CASUAL_EXCLAMATION_RE = /(?<!\w)(?:anjing|anjir|njir|bejir|goblok|tolol|bodoh|bangsat|fuck|shit|damn)(?!\w)/i;
   const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont", "didn't", "didnt", "isn't", "isnt", "wasn't", "wasnt", "won't", "wont"]);
-  const EXTERNAL_STRESSOR_RE = /(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error)(?!\w)/i;
-  const RELATIONAL_YOU_RE = /(?<!\w)(?:kamu|kau|lu|lo|kmu|you|kita|kalian)(?!\w)/i;
-  const REPAIR_RE = /(?<!\w)(?:maaf|maap|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|jangan\s+marah|jgn\s+marah|jangan\s+ngambek|jgn\s+ngambek|damai|baikan|peluk|sini\s+peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa|ga\s+papa|nggak\s+papa|gpp)(?!\w)/i;
+  const EXTERNAL_STRESSOR_RE = /(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error|perut|kepala|badan|demam|batuk|pilek|flu|ngantuk|lapar|laper|obat|dokter|haid|mens|pms|pegel|pegal|mandi|bangun)(?!\w)/i;
+  const RELATIONAL_YOU_RE = /(?<!\w)(?:kamu|km|kau|lu|lo|kmu|you|kita|kalian)(?!\w)/i;
+  const REPAIR_RE = /(?<!\w)(?:maaf+|maap+|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|jangan\s+marah|jgn\s+marah|jangan\s+ngambek|jgn\s+ngambek|damai|baikan|peluk|sini\s+peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa|ga\s+papa|nggak\s+papa|gpp+)(?!\w)/i;
   const DISCLOSURE_RE = /(?<!\w)(?:aku\s+(?:merasa|rasa|lagi|sedih|senang|capek|takut|khawatir|kangen|bingung|stress)|hari\s+ini\s+aku|cerita\s+dong|jujur\s+aku|i\s+feel|i'?m\s+(?:sad|happy|tired|worried|stressed)|miss\s+you|kangen\s+kamu)(?!\w)/i;
   const LOW_EFFORT_RE = /^(?:ok|oke|y|ya|oh|hm+|hmm+|sip|k)\.?$/i;
   const DRY_TEXT_RE = /^(?:y|ya|oh|o|oo+|ok|oke|oke\s+deh|hm+|hmm+|sip|sip\s+deh|k|iya|iya\s+deh|gt|oh\s+gitu|o\s+gt|emg|gpp|ywdh|yaudah|ydh|yowes|terserah|serah)\.?$/i;
   const CAPITALIZATION_RE = /(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|alhamdulillah|yeay|yay|akhirnya|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)/i;
   const CELEBRATION_RE = /(?<!\w)(?:selamat|congrats|keren|hebat|bangga|ikut\s+senang|ikut\s+seneng|mantap|proud|awesome|yay)(?!\w)|🎉|🥳|👏|❤️/i;
-  const HUMOR_RE = /(?<!\w)(?:ha(?:ha)+h?|wk(?:wk)+w?k?|he(?:he)+h?|xi(?:xi)+|kwkw+)(?!\w)|😂|🤣|😆/i;
-  const AFFECTION_RE = /(?<!\w)(?:sayang|syng|syg|ayang|ay|beb|say|babe|yank|cinta|love|kangen|kgn|rindu|gemes|makasih|makasi|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗/i;
+  const HUMOR_RE = /(?<!\w)(?:w[wk]{3,}|ha(?:ha)+h?|he(?:he)+h?|hi(?:hi)+h?|xi(?:xi)+|kwkw+|awok(?:awok)+|ngakak+)(?!\w)|😂|🤣|😆/i;
+  const AFFECTION_RE = /(?<!\w)(?:sayang+|syng+|syg+|sygku|ayang|ay|beb|bebe|bub|say|babe|yank|cinta|lov|luv|love|kangen|kgn|rindu|gemes|lucu+|makasih+|makasi|mksh|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
-    /(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)/i,
-    /(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b/i,
-    /(?:kamu|km|kmu|you).*?(?:masih\s+)?(?:sayang|cinta|love).*?(?:aku|ak|aq|me|saya)/i,
-    /(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)/i,
-    /(?:janji|promise).*?(?:tidak|tak|ga|gak|nggak|not).*?(?:pergi|leave|putus|ninggalin)/i,
-    /(?:percaya|trust).*?(?:aku|ak|aq|me|saya)/i,
-    /(?:penting|importan).*?(?:bagi|buat|for).*?(?:aku|ak|aq|me|saya)/i,
-    /(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)/i
+    /(?<!\w)(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)/i,
+    /(?<!\w)(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b/i,
+    /(?<!\w)(?:kamu|km|kmu|you)\b.*?\b(?:masih\s+)?(?:sayang|cinta|love)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)/i,
+    /(?<!\w)(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?<!\w)(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)/i,
+    /(?<!\w)(?:janji|promise)\b.*?\b(?:tidak|tak|ga|gak|nggak|not)\b.*?\b(?:pergi|leave|putus|ninggalin)\b/i,
+    /(?<!\w)(?:km|kamu|kmu|you)\s+(?:masih\s+)?(?:percaya|trust)\s+(?:sama\s+|ke\s+)?(?:aku|ak|aq|me|saya)(?!\w)|(?<!\w)(?:percaya|trust)\s+(?:aku|ak|aq|me|saya)\b(?:\s*(?:kan|ga|gak|nggak|\?|$))/i,
+    /(?<!\w)(?:penting|importan)\b.*?\b(?:bagi|buat|for)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)/i,
+    /(?<!\w)(?:kita\s+ini\s+apa|sebenernya\s+kita|status\s+kita)\b/i
   ];
   const NON_QUESTION_IDIOM_RE = /^(?:apa\s+adanya|kapan[\s-]+kapan|siapa\s+(?:saja|aja|pun)|mana\s+aja)\b/i;
   const QUESTION_START_RE = /^(?:apakah|apa|siapa|kapan|di\s*mana|dimana|ke\s*mana|kemana|dari\s*mana|mengapa|kenapa|knp|bagaimana|gimana|gmn|berapa|brp|ngapain|kok|what|who|when|where|why|how|which)\b/i;
   const QUESTION_POLAR_RE = /\b(?:udah|sudah|masih|jadi|bisa|mau|boleh|ada|suka|kangen|sayang|beneran|serius|pernah|lagi|nyampe|sampai)\b.+\b(?:ga|gak|nggak|enggak|tdk|tidak|belum|blm|kan|tah)\s*$/i;
+  const QUESTION_GASI_RE = /\S+\s+(?:gasi|gasih|ga\s+sih|gak\s+sih|nggak\s+sih|bukan\s+sih|iyakah)\b/i;
   const QUESTION_KAH_RE = /\b[a-z]{3,}kah\s*$/i;
   const QUESTION_PHRASE_RE = /\b(?:lagi\s+apa|apa\s+kabar|gimana\s+tadi|gimana\s+kabarmu|udah\s+nyampe|sudah\s+sampai)\b|\b(?:kamu|kmu|lu|lo|kalian)\s+(?:lagi\s+|mau\s+|udah\s+)?(?:dimana|di\s*mana|kemana|ke\s*mana|ngapain|kenapa|knp|gimana|gmn)\b|\b(?:lagi|mau)\s+(?:dimana|di\s*mana|kemana|ke\s*mana|ngapain)\s*$/i;
 
@@ -184,7 +187,7 @@
     if (!cleaned) return false;
     if (cleaned.includes("?")) return true;
     if (NON_QUESTION_IDIOM_RE.test(cleaned)) return false;
-    return QUESTION_START_RE.test(cleaned) || QUESTION_POLAR_RE.test(cleaned) || QUESTION_KAH_RE.test(cleaned) || QUESTION_PHRASE_RE.test(cleaned);
+    return QUESTION_START_RE.test(cleaned) || QUESTION_POLAR_RE.test(cleaned) || QUESTION_GASI_RE.test(cleaned) || QUESTION_KAH_RE.test(cleaned) || QUESTION_PHRASE_RE.test(cleaned);
   }
   const SYSTEM_PATTERNS = [
     /end-to-end encrypted/i,
@@ -420,8 +423,10 @@
       return count;
     };
     const pos = countUnnegated(POS_WORDS_RE) + (text.match(POS_EMOJI_RE) || []).length;
-    const neg = countUnnegated(NEG_WORDS_RE) + (text.match(NEG_EMOJI_RE) || []).length;
-    return { pos, neg };
+    const rawNeg = countUnnegated(NEG_WORDS_RE) + (text.match(NEG_EMOJI_RE) || []).length;
+    const dramatic = (text.match(DRAMATIC_EMOJI_RE) || []).length;
+    const neg = rawNeg > 0 ? rawNeg + dramatic : 0;
+    return { pos, neg, dramatic };
   }
 
   function analyzeSelected(parsed, selectedKeys) {
@@ -459,14 +464,21 @@
     }
 
     if (selectedKeys.includes("conflict_repair_ratio")) {
-      let pos = 0, neg = 0, neu = 0, externalStress = 0;
+      let pos = 0, neg = 0, neu = 0, externalStress = 0, dramaticPlayful = 0;
       const sentiments = [];
       for (const m of textMsgs) {
         const s = countLexicalSentiment(m.content);
-        if (s.pos > s.neg) { pos++; sentiments.push(1); }
-        else if (s.neg > s.pos) {
+        if (s.pos > s.neg) {
+          pos++;
+          sentiments.push(1);
+        } else if (s.neg > s.pos) {
+          const isCasualSwear = CASUAL_EXCLAMATION_RE.test(m.content) && (HUMOR_RE.test(m.content) || AFFECTION_RE.test(m.content)) && !RELATIONAL_YOU_RE.test(m.content);
           const isExternalCurhat = EXTERNAL_STRESSOR_RE.test(m.content) && !RELATIONAL_YOU_RE.test(m.content);
-          if (isExternalCurhat) {
+          if (isCasualSwear) {
+            dramaticPlayful++;
+            neu++;
+            sentiments.push(0);
+          } else if (isExternalCurhat) {
             externalStress++;
             neu++;
             sentiments.push(0);
@@ -474,8 +486,11 @@
             neg++;
             sentiments.push(-1);
           }
+        } else {
+          if (s.dramatic > 0) dramaticPlayful++;
+          neu++;
+          sentiments.push(0);
         }
-        else { neu++; sentiments.push(0); }
       }
       const ratio = neg > 0 ? +(pos / neg).toFixed(2) : (pos > 0 ? pos : 0);
       const episodes = [];
@@ -529,7 +544,7 @@
         "Malam (18-23)": { warm: 0, tense: 0 },
         "Larut Malam (23-05)": { warm: 0, tense: 0 }
       };
-      const stopWords = new Set(["yang","dan","di","ke","dari","ini","itu","aku","kamu","kita","gue","lu","ya","ga","gak","nggak","yg","nya","aja","kok","sih","deh","nih","dong","tapi","kalau","kalo","udah","lagi","sama","buat","untuk","juga","ada","bisa","mau","tau","tahu","apa","kenapa","the","and","you","for","that","with","not","have","are"]);
+      const stopWords = new Set(["yang","dan","di","ke","dari","ini","itu","aku","kamu","kita","gue","lu","ya","ga","gak","nggak","enggak","yg","nya","aja","kok","sih","deh","nih","dong","tapi","kalau","kalo","udah","lagi","sama","buat","untuk","juga","ada","bisa","mau","tau","tahu","apa","kenapa","banget","gitu","jadi","atau","kaya","kayak","emang","bukan","tidak","cuma","terus","malah","padahal","https","http","www","com","the","and","you","for","that","with","not","have","are"]);
       const tenseWordCounts = new Map();
       for (let idx = 0; idx < textMsgs.length; idx++) {
         const m = textMsgs[idx];
@@ -538,7 +553,8 @@
         if (sentiments[idx] === 1) windows[win].warm++;
         if (sentiments[idx] === -1) {
           windows[win].tense++;
-          const toks = m.content.toLowerCase().match(/[a-z]{4,}/g) || [];
+          const noUrls = m.content.toLowerCase().replace(/https?:\/\/\S+/g, "");
+          const toks = noUrls.match(/[a-z]{4,}/g) || [];
           for (const t of toks) {
             if (!stopWords.has(t)) tenseWordCounts.set(t, (tenseWordCounts.get(t) || 0) + 1);
           }
@@ -568,8 +584,11 @@
       if (topTenseWords.length >= 2) {
         extraStory += ` Kata yang sering ikut muncul pas lagi kesel antara lain: ${topTenseWords.join(", ")}.`;
       }
-      if (externalStress > 0) {
-        extraStory += ` Selain itu, ada ${externalStress} pesan bernada lelah yang kelihatannya lagi curhat soal kerjaan, macet, atau kesibukan luar, jadi nggak ikut dihitung sebagai ketegangan di antara kalian.`;
+      if (externalStress > 0 || dramaticPlayful > 0) {
+        const partsCtx = [];
+        if (externalStress > 0) partsCtx.push(`${externalStress} curhat fisik/kesibukan luar`);
+        if (dramaticPlayful > 0) partsCtx.push(`${dramaticPlayful} ekspresi dramatis/bercanda (seperti 😭 atau candaan)`);
+        extraStory += ` Supaya nggak salah baca situasi, sistem memisahkan ${partsCtx.join(" dan ")} dari hitungan gesekan relasional (${neg} pesan).`;
       }
 
       const insightText = neg === 0 && pos > 0
@@ -580,7 +599,7 @@
             : `Serunya, nggak ada rangkaian konflik panjang yang kebaca di sini; kalau pun ada kesel sesekali, biasanya cepat reda.`) + extraStory;
       byKey.conflict_repair_ratio = wrap(
         "conflict_repair_ratio",
-        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, external_stress_messages: externalStress, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
+        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, relational_friction_messages: neg, external_stress_messages: externalStress, dramatic_playful_messages: dramaticPlayful, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
         neg === 0 ? (pos > 0 ? "Adem (0 tegang)" : "0 : 0") : `${ratio} : 1`,
         "Rasio Hangat vs Tegang",
         tone,
@@ -592,12 +611,12 @@
 
     if (selectedKeys.includes("linguistic_style_matching")) {
       const cats = {
-        personal_pronouns: new Set(["aku","saya","gue","gw","kamu","kau","lu","lo","kita","kami","mereka","dia","i","me","my","you","your","we","our","they"]),
-        impersonal_pronouns: new Set(["ini","itu","yang","apa","siapa","it","that","this","what","which"]),
-        prepositions: new Set(["di","ke","dari","untuk","buat","pada","sama","dengan","tentang","in","on","at","to","for","from","with","about"]),
-        conjunctions: new Set(["dan","atau","tapi","tetapi","karena","soalnya","kalau","kalo","jadi","terus","trus","and","or","but","because","so","if"]),
-        negations: new Set(["tidak","tak","ga","gak","nggak","enggak","tdk","bukan","jangan","belum","blm","no","not","never","dont","don't"]),
-        quantifiers_adverbs: new Set(["banget","bgt","sangat","sekali","semua","banyak","sedikit","cuma","hanya","lagi","masih","sudah","udah","very","really","too","all","some","just"])
+        personal_pronouns: new Set(["aku","ak","aq","sy","saya","gue","gw","kamu","km","kmu","kau","lu","lo","kita","kami","mereka","mrk","dia","dy","kln","i","me","my","you","your","we","our","they"]),
+        impersonal_pronouns: new Set(["ini","ni","itu","tu","yang","yg","apa","siapa","it","that","this","what","which"]),
+        prepositions: new Set(["di","ke","dari","dr","untuk","utk","buat","bt","pada","pd","sama","sm","ama","dengan","tentang","in","on","at","to","for","from","with","about"]),
+        conjunctions: new Set(["dan","atau","tapi","tp","tetapi","karena","krn","soalnya","slnya","kalau","kalo","klo","kl","jadi","jd","terus","trs","trus","and","or","but","because","so","if"]),
+        negations: new Set(["tidak","tdk","tak","ga","gak","gk","ngga","nggak","enggak","bukan","jangan","jgn","belum","blm","no","not","never","dont","don't"]),
+        quantifiers_adverbs: new Set(["banget","bgt","sangat","sekali","semua","banyak","sedikit","cuma","hanya","lagi","lg","masih","sudah","udah","udh","uda","dh","juga","jg","aja","aj","dlu","skrg","nnti","very","really","too","all","some","just"])
       };
       const tokensBySender = {};
       for (const m of textMsgs) {
@@ -893,39 +912,50 @@
     }
 
     if (selectedKeys.includes("double_text")) {
-      const dt = {};
-      let sumD = 0;
+      const waitFollowup = {};
+      const burstSeqs = {};
+      let sumWait = 0, sumBurst = 0;
       const evidence = [];
-      for (const p of participants) dt[p] = 0;
+      for (const p of participants) { waitFollowup[p] = 0; burstSeqs[p] = 0; }
       let seqStart = 0;
       for (let i = 1; i <= messages.length; i++) {
         const sameSender = i < messages.length && messages[i].sender === messages[seqStart].sender;
         const gapMins = sameSender ? (messages[i].timestamp - messages[i - 1].timestamp) / 60000 : -1;
-        if (!sameSender || gapMins < 0 || gapMins >= 30) {
+        if (!sameSender || gapMins < 0 || gapMins >= 180) {
           if (i - seqStart >= 2) {
+            let maxGap = 0;
+            for (let k = seqStart + 1; k < i; k++) {
+              const g = (messages[k].timestamp - messages[k - 1].timestamp) / 60000;
+              if (g > maxGap) maxGap = g;
+            }
             const s = messages[seqStart].sender;
-            dt[s] = (dt[s] || 0) + 1;
-            sumD++;
-            if (evidence.length < 5) {
-              const firstMsg = messages[seqStart];
-              evidence.push({
-                sender: s,
-                timestamp: formatEvidenceTimestamp(firstMsg.timestamp),
-                snippet: redactSnippet(`${firstMsg.content.slice(0, 100)} (${i - seqStart} pesan beruntun)`, parsed)
-              });
+            if (maxGap >= 5) {
+              waitFollowup[s] = (waitFollowup[s] || 0) + 1;
+              sumWait++;
+              if (evidence.length < 5) {
+                const firstMsg = messages[seqStart];
+                evidence.push({
+                  sender: s,
+                  timestamp: formatEvidenceTimestamp(firstMsg.timestamp),
+                  snippet: redactSnippet(`${firstMsg.content.slice(0, 100)} (${i - seqStart} pesan, jeda ${Math.round(maxGap)} mnt)`, parsed)
+                });
+              }
+            } else {
+              burstSeqs[s] = (burstSeqs[s] || 0) + 1;
+              sumBurst++;
             }
           }
           seqStart = i;
         }
       }
-      const parts = participants.map((p) => `${p} ${dt[p]}x`).join(" · ");
+      const waitParts = participants.map((p) => `${p} ${waitFollowup[p]}x`).join(" · ");
       byKey.double_text = wrap(
         "double_text",
-        dt,
-        `${sumD}x`,
-        "Pesan Susulan",
+        { wait_followup: waitFollowup, burst_sequences: burstSeqs, total_wait_followup: sumWait, total_burst_sequences: sumBurst },
+        `${sumWait}x`,
+        "Susulan (Jeda >= 5 mnt)",
         "neutral",
-        `Mengirim pesan susulan sebelum dibalas (<30 menit) tercatat ${parts}. Biasanya ini muncul karena kepikiran cerita baru, atau sekadar pengen cepat nyambung lagi.`,
+        `Mengirim chat susulan setelah menunggu minimal 5 menit tanpa balasan tercatat: ${waitParts} (di luar ${sumBurst} rangkaian bubble ketik cepat < 5 menit yang memang gaya ngetik biasa).`,
         "Waktu nggak bisa langsung balas, sinyal singkat seperti apa yang paling bikin kalian sama-sama tenang?",
         evidence
       );

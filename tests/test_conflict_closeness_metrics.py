@@ -148,3 +148,40 @@ def test_python_question_and_validation_without_question_mark(tmp_path):
     analyzer = ChatAnalyzer(msgs, parser.participants, all_messages=msgs)
     val = analyzer.analyze_validation_seeking()
     assert val.findings["Budi"]["count"] == 1
+
+
+def test_python_emotional_situation_and_gasi_question(tmp_path):
+    from chat_analyzer.parsers import ChatParser
+
+    chat_file = tmp_path / "calibrated.txt"
+    chat_file.write_text(
+        "\n".join(
+            [
+                "05/04/25 19.00 - Budi: wkkw lucu bgt syg 😭",
+                "05/04/25 19.01 - Ani: awokawok lov u bub",
+                "05/04/25 19.02 - Budi: bt besok makan apa ya",
+                "05/04/25 19.03 - Ani: Perut sakit banget abis makan pedes",
+                "05/04/25 19.04 - Budi: ini bukan gasi yg km cari",
+                "05/04/25 19.05 - Ani: kamu nya to sayangku cintaku",
+                "05/04/25 19.06 - Budi: km percaya ga be pas aku kls 11 pernah kerja",
+                "05/04/25 19.07 - Ani: Aku marah dan kesal sama kamu",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    parser = ChatParser()
+    msgs = parser.parse_file(chat_file)
+    assert msgs[4].is_question is True
+
+    analyzer = ChatAnalyzer(msgs, parser.participants, all_messages=msgs)
+    crr = analyzer.analyze_conflict_repair_ratio()
+    assert crr.findings["negative_messages"] == 1
+    assert crr.findings["external_stress_messages"] == 1
+    assert crr.findings["dramatic_playful_messages"] >= 0
+
+    val = analyzer.analyze_validation_seeking()
+    assert val.findings["Budi"]["count"] == 0
+    assert val.findings["Ani"]["count"] == 0
+
+    hum = analyzer.analyze_shared_humor_affection()
+    assert hum.findings["reciprocal_laughter_count"] == 1
