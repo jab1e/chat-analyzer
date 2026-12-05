@@ -119,3 +119,31 @@ def test_demand_withdraw_and_shared_humor_and_capitalization():
     assert humor.findings["humor_messages"] == 2
     assert humor.findings["reciprocal_laughter_count"] == 1
     assert humor.findings["affection_messages"] >= 2
+
+
+def test_python_question_and_validation_without_question_mark(tmp_path):
+    from chat_analyzer.parsers import ChatParser
+
+    chat_file = tmp_path / "questions.txt"
+    chat_file.write_text(
+        "\n".join(
+            [
+                "05/04/25 19.00 - Budi: udah makan blm",
+                "05/04/25 19.01 - Ani: belum",
+                "05/04/25 19.02 - Budi: kamu lagi dimana",
+                "05/04/25 19.03 - Ani: lagi di rumah aja, apa adanya kok",
+                "05/04/25 19.04 - Budi: jadi pergi ga",
+                "05/04/25 19.05 - Ani: nggak",
+                "05/04/25 19.06 - Budi: kamu masih sayang kan",
+                "05/04/25 19.07 - Ani: aku nggak tau kenapa dia gitu",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    parser = ChatParser()
+    msgs = parser.parse_file(chat_file)
+    assert [m.is_question for m in msgs] == [True, False, True, False, True, False, True, False]
+
+    analyzer = ChatAnalyzer(msgs, parser.participants, all_messages=msgs)
+    val = analyzer.analyze_validation_seeking()
+    assert val.findings["Budi"]["count"] == 1

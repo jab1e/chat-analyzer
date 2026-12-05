@@ -161,13 +161,29 @@
   const HUMOR_RE = /(?<!\w)(?:ha(?:ha)+h?|wk(?:wk)+w?k?|he(?:he)+h?|xi(?:xi)+|kwkw+)(?!\w)|😂|🤣|😆/i;
   const AFFECTION_RE = /(?<!\w)(?:sayang|cinta|love|kangen|makasih|terima\s+kasih|semangat|peluk|hug|miss\s+you)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
-    /(?:sayang|cinta|love).*?(?:kan\?|yah\?|right\?)/i,
+    /(?:sayang|cinta|love).*?\b(?:kan|yah|ya|ga|gak|nggak|right)\b(?:\s*\?|\s*$)/i,
     /(?:kamu|you).*?(?:sayang|cinta|love).*?(?:aku|me|saya)/i,
-    /(?:benar|betul|ya).*?(?:kan|yah|right)\?/i,
+    /(?:beneran|benar|betul).*?\b(?:kan|yah|ga|gak|sih)\b(?:\s*\?|\s*$)/i,
     /(?:janji|promise).*?(?:tidak|not).*?(?:pergi|leave|putus)/i,
     /(?:percaya|trust).*?(?:aku|me|saya)/i,
     /(?:penting|importan).*?(?:bagi|for).*?(?:aku|me|saya)/i
   ];
+  const NON_QUESTION_IDIOM_RE = /^(?:apa\s+adanya|kapan[\s-]+kapan|siapa\s+(?:saja|aja|pun)|mana\s+aja)\b/i;
+  const QUESTION_START_RE = /^(?:apakah|apa|siapa|kapan|di\s*mana|dimana|ke\s*mana|kemana|dari\s*mana|mengapa|kenapa|knp|bagaimana|gimana|gmn|berapa|brp|ngapain|kok|what|who|when|where|why|how|which)\b/i;
+  const QUESTION_POLAR_RE = /\b(?:udah|sudah|masih|jadi|bisa|mau|boleh|ada|suka|kangen|sayang|beneran|serius|pernah|lagi|nyampe|sampai)\b.+\b(?:ga|gak|nggak|enggak|tdk|tidak|belum|blm|kan|tah)\s*$/i;
+  const QUESTION_KAH_RE = /\b[a-z]{3,}kah\s*$/i;
+  const QUESTION_PHRASE_RE = /\b(?:lagi\s+apa|apa\s+kabar|gimana\s+tadi|gimana\s+kabarmu|udah\s+nyampe|sudah\s+sampai)\b|\b(?:kamu|kmu|lu|lo|kalian)\s+(?:lagi\s+|mau\s+|udah\s+)?(?:dimana|di\s*mana|kemana|ke\s*mana|ngapain|kenapa|knp|gimana|gmn)\b|\b(?:lagi|mau)\s+(?:dimana|di\s*mana|kemana|ke\s*mana|ngapain)\s*$/i;
+
+  function isQuestionText(content) {
+    const cleaned = String(content || "")
+      .replace(/https?:\/\/\S+/gi, "")
+      .replace(/@\w+/g, "")
+      .trim();
+    if (!cleaned) return false;
+    if (cleaned.includes("?")) return true;
+    if (NON_QUESTION_IDIOM_RE.test(cleaned)) return false;
+    return QUESTION_START_RE.test(cleaned) || QUESTION_POLAR_RE.test(cleaned) || QUESTION_KAH_RE.test(cleaned) || QUESTION_PHRASE_RE.test(cleaned);
+  }
   const SYSTEM_PATTERNS = [
     /end-to-end encrypted/i,
     /terenkripsi secara end-to-end/i,
@@ -338,7 +354,7 @@
         sender: senderName,
         content: r.content,
         isMedia: r.isMedia,
-        isQuestion: !r.isMedia && r.content.includes("?"),
+        isQuestion: !r.isMedia && isQuestionText(r.content),
         wordCount: words.length,
         charCount: r.content.length
       });

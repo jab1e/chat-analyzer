@@ -789,12 +789,20 @@ class ChatParser:
 
     def _is_question(self, content: str) -> bool:
         cleaned = re.sub(r"https?://\S+", "", content)
-        cleaned = re.sub(r"@\w+", "", cleaned)
+        cleaned = re.sub(r"@\w+", "", cleaned).strip()
+        if not cleaned:
+            return False
+        if "?" in cleaned:
+            return True
+        if re.match(r"^(?:apa\s+adanya|kapan[\s-]+kapan|siapa\s+(?:saja|aja|pun)|mana\s+aja)\b", cleaned, re.IGNORECASE):
+            return False
 
         question_patterns = [
-            r"\?$",
-            r"^(apa|siapa|kapan|dimana|mengapa|kenapa|bagaimana|berapa)\b",
-            r"^(what|who|when|where|why|how|which)\b",
-            r"(kah|ya|tidak)\?$",
+            r"^(?:apakah|apa|siapa|kapan|di\s*mana|dimana|ke\s*mana|kemana|dari\s*mana|mengapa|kenapa|knp|bagaimana|gimana|gmn|berapa|brp|ngapain|kok|what|who|when|where|why|how|which)\b",
+            r"\b(?:udah|sudah|masih|jadi|bisa|mau|boleh|ada|suka|kangen|sayang|beneran|serius|pernah|lagi|nyampe|sampai)\b.+\b(?:ga|gak|nggak|enggak|tdk|tidak|belum|blm|kan|tah)\s*$",
+            r"\b[a-z]{3,}kah\s*$",
+            r"\b(?:lagi\s+apa|apa\s+kabar|gimana\s+tadi|gimana\s+kabarmu|udah\s+nyampe|sudah\s+sampai)\b",
+            r"\b(?:kamu|kmu|lu|lo|kalian)\s+(?:lagi\s+|mau\s+|udah\s+)?(?:dimana|di\s*mana|kemana|ke\s*mana|ngapain|kenapa|knp|gimana|gmn)\b",
+            r"\b(?:lagi|mau)\s+(?:dimana|di\s*mana|kemana|ke\s*mana|ngapain)\s*$",
         ]
-        return any(re.search(p, cleaned.strip(), re.IGNORECASE) for p in question_patterns)
+        return any(re.search(p, cleaned, re.IGNORECASE) for p in question_patterns)

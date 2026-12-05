@@ -204,6 +204,41 @@ def test_public_web_validation_and_moment_evidence():
     assert res.returncode == 0, res.stderr
 
 
+def test_public_web_question_without_question_mark():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const chat = [
+      '05/04/25 19.00 - Budi: udah makan blm',
+      '05/04/25 19.01 - Ani: belum',
+      '05/04/25 19.02 - Budi: kamu lagi dimana',
+      '05/04/25 19.03 - Ani: lagi di rumah aja, apa adanya kok',
+      '05/04/25 19.04 - Budi: jadi pergi ga',
+      '05/04/25 19.05 - Ani: nggak',
+      '05/04/25 19.06 - Budi: kamu masih sayang kan',
+      '05/04/25 19.07 - Ani: aku nggak tau kenapa dia gitu'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, false);
+    const flags = parsed.messages.map(m => m.isQuestion);
+    // Expected: [true, false, true, false, true, false, true, false]
+    const expected = [true, false, true, false, true, false, true, false];
+    if (JSON.stringify(flags) !== JSON.stringify(expected)) {
+      throw new Error('Unexpected isQuestion flags: ' + JSON.stringify(flags));
+    }
+    const res = analyzeSelected(parsed, ['validation_seeking'])[0];
+    if (res.findings.total_validation_messages !== 1) {
+      throw new Error('Expected 1 validation message without ?, got ' + res.findings.total_validation_messages);
+    }
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
 def test_public_web_js_syntax_if_node_available():
     node = shutil.which("node")
     if not node:

@@ -627,12 +627,12 @@ class ChatAnalyzer:
 
     def analyze_validation_seeking(self) -> AnalysisResult:
         validation_patterns = [
-            r'(sayang|cinta|love).*?(kan\?|yah\?|right\?)',
-            r'(kamu|you).*?(sayang|cinta|love).*?(aku|me|saya)',
-            r'(benar|betul|ya).*?(kan|yah|right)\?',
-            r'(janji|promise).*?(tidak|not).*?(pergi|leave|putus)',
-            r'(percaya|trust).*?(aku|me|saya)',
-            r'(penting|importan).*?(bagi|for).*?(aku|me|saya)',
+            r'(?:sayang|cinta|love).*?\b(?:kan|yah|ya|ga|gak|nggak|right)\b(?:\s*\?|\s*$)',
+            r'(?:kamu|you).*?(?:sayang|cinta|love).*?(?:aku|me|saya)',
+            r'(?:beneran|benar|betul).*?\b(?:kan|yah|ga|gak|sih)\b(?:\s*\?|\s*$)',
+            r'(?:janji|promise).*?(?:tidak|not).*?(?:pergi|leave|putus)',
+            r'(?:percaya|trust).*?(?:aku|me|saya)',
+            r'(?:penting|importan).*?(?:bagi|for).*?(?:aku|me|saya)',
         ]
 
         findings = {}
