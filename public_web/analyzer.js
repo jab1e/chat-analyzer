@@ -164,7 +164,7 @@
   const AFFECTION_RE = /(?<!\w)(?:sayang+|syng+|syg+|sygku|ayang|ay|beb|bebe|bub|say|babe|yank|cinta|lov|luv|love|kangen|kgn|rindu|gemes|lucu+|makasih+|makasi|mksh|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
     /(?<!\w)(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)/i,
-    /(?<!\w)(?:sayang|cinta|love)\s+(?:aku|ak|aq|gue|gw|saya|me|sama\s+(?:aku|ak|aq|gue|gw|saya))\b/i,
+    /(?<!\w)(?:sayang|cinta|love)\s+(?:sama\s+)?(?:aku|ak|aq|gue|gw|saya|me)(?:\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)|\s*\?)/i,
     /(?<!\w)(?:kamu|km|kmu|you)\b.*?\b(?:masih\s+)?(?:sayang|cinta|love)\b.*?(?<!\w)(?:aku|ak|aq|me|saya)(?!\w)/i,
     /(?<!\w)(?:beneran|serius)\s+(?:kan|yah|ya|ga|gak|nggak|sih)\b(?:\s*\?|\s*$)|(?<!\w)(?:benar|betul)\s+(?:kan|yah)\b(?:\s*\?|\s*$)/i,
     /(?<!\w)(?:janji|promise)\b.*?\b(?:tidak|tak|ga|gak|nggak|not)\b.*?\b(?:pergi|leave|putus|ninggalin)\b/i,

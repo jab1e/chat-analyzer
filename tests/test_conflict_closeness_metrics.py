@@ -164,6 +164,8 @@ def test_python_emotional_situation_and_gasi_question(tmp_path):
                 "05/04/25 19.04 - Budi: ini bukan gasi yg km cari",
                 "05/04/25 19.05 - Ani: kamu nya to sayangku cintaku",
                 "05/04/25 19.06 - Budi: km percaya ga be pas aku kls 11 pernah kerja",
+                "05/04/25 19.06 - Budi: sayang aku dh di jogja",
+                "05/04/25 19.06 - Budi: sayang aku dh sempro",
                 "05/04/25 19.07 - Ani: Aku marah dan kesal sama kamu",
             ]
         ),

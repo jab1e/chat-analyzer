@@ -284,6 +284,8 @@ def test_public_web_emotional_situation_and_calibration():
       '05/04/25 19.04 - Budi: ini bukan gasi yg km cari https://example.com',
       '05/04/25 19.05 - Ani: kamu nya to sayangku cintaku',
       '05/04/25 19.06 - Budi: km percaya ga be pas aku kls 11 pernah kerja',
+      '05/04/25 19.06 - Budi: sayang aku dh di jogja',
+      '05/04/25 19.06 - Budi: sayang aku dh sempro',
       '05/04/25 19.07 - Ani: Aku marah dan kesal sama kamu sekarang https://bad.example.com',
       '05/04/25 19.08 - Ani: Serius aku kecewa banget sama kamu',
       '05/04/25 19.15 - Ani: Kok belum dibales sih?'
