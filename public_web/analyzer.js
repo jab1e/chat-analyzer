@@ -573,11 +573,11 @@
       }
 
       const insightText = neg === 0 && pos > 0
-        ? `Suasana obrolan kalian adem banget. Tercatat ada ${pos} pesan bernada hangat tanpa penanda ketegangan yang muncul. Kalian kelihatan nyaman menikmati obrolan ringan sehari-hari tanpa banyak gesekan.${extraStory}`
-        : `Di obrolan kalian, setiap 1 momen tegang diimbangi sekitar ${ratio} momen hangat (${pos} positif vs ${neg} negatif). ` +
+        ? `Ada ${pos} pesan bernada hangat di obrolan kalian tanpa satu pun penanda ketegangan yang nyangkut. Kalian kelihatan nyaman menikmati obrolan ringan sehari-hari tanpa banyak gesekan.${extraStory}`
+        : `Bayangin obrolan kalian seperti tabungan kecil: setiap 1 momen yang agak tegang diimbangi sekitar ${ratio} momen hangat (${pos} positif vs ${neg} negatif). ` +
           (totalEps > 0
-            ? `Dari ${totalEps} momen pas suasana lagi agak panas, ${repairRate}% di antaranya langsung disusul upaya buat baikan, entah itu ada yang nurunin gengsi duluan buat minta maaf atau mencairkan suasana. Ini tanda bagus kalau kalian nggak betah lama-lama diem-dieman.`
-            : `Serunya, nggak ada rangkaian konflik panjang yang kebaca di sini. Kalau pun ada kesel sesekali, biasanya cepet lewat.`) + extraStory;
+            ? `Dari ${totalEps} momen pas suasana sempat memanas, ${repairRate}% di antaranya langsung disusul langkah buat baikan—tanda kalian sama-sama nggak betah lama-lama diem-dieman.`
+            : `Serunya, nggak ada rangkaian konflik panjang yang kebaca di sini; kalau pun ada kesel sesekali, biasanya cepat reda.`) + extraStory;
       byKey.conflict_repair_ratio = wrap(
         "conflict_repair_ratio",
         { positive_messages: pos, negative_messages: neg, neutral_messages: neu, external_stress_messages: externalStress, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
@@ -585,7 +585,7 @@
         "Rasio Hangat vs Tegang",
         tone,
         insightText,
-        "Riset Gottman nemuin kalau hubungan yang awet biasanya punya 'tabungan' momen hangat sekitar 5:1. Jadi kalau lagi ada beda pendapat, kasih jeda buat cooling down dulu, lalu coba akui perasaan pasangan tanpa nyari siapa yang menang argumen.",
+        "Riset Gottman nemuin kalau hubungan yang awet biasanya punya 'tabungan' momen hangat sekitar 5:1. Waktu lagi beda pendapat, hal kecil apa yang biasanya paling cepat bikin suasana kalian mencair lagi?",
         evidence
       );
     }
@@ -632,10 +632,10 @@
         const overall = +(sum / Object.keys(cats).length).toFixed(3);
         const tone = overall >= 0.85 ? "good" : overall >= 0.70 ? "warm" : "caution";
         const descLevel = overall >= 0.85
-          ? `Skor keselarasan gaya bahasa kalian tembus ${Math.round(overall * 100)}%, tinggi banget! Tanpa sadar, kalian sering pakai ritme kata-kata kecil yang mirip pas lagi chat. Ini semacam 'frekuensi tak terlihat' yang muncul waktu dua orang beneran lagi nyimak satu sama lain.`
+          ? `Tanpa sadar, dua orang yang beneran nyimak sering menyamakan kata-kata kecil—dari 'aku-kamu', 'tapi', sampai 'banget'. Skor keselarasan kalian tembus ${Math.round(overall * 100)}%, semacam frekuensi tak terlihat yang bikin obrolan terasa mengalir.`
           : overall >= 0.70
-          ? `Skor keselarasan gaya bahasa kalian ada di ${Math.round(overall * 100)}%. Ritme bahasa kalian udah cukup nyambung dan sejalan, walau masing-masing tetap punya gaya khas sendiri pas bercerita.`
-          : `Skor keselarasan gaya bahasa kalian di angka ${Math.round(overall * 100)}%. Gaya ngetik kalian cukup kontras (misalnya satu orang suka detail panjang, satunya lagi super ringkas), dan itu hal yang wajar banget di awal-awal atau karena kebiasaan ngetik yang beda.`;
+          ? `Skor keselarasan gaya bahasa kalian ada di ${Math.round(overall * 100)}%. Ritme kata-kata kecil kalian cukup sejalan, sambil tetap menyisakan ciri khas gaya ngetik masing-masing.`
+          : `Skor keselarasan gaya bahasa kalian di angka ${Math.round(overall * 100)}%. Gaya ngetik kalian cukup kontras—misalnya satu orang suka bercerita panjang, satunya lagi ringkas—dan itu wajar banget karena kebiasaan ngetik tiap orang memang beda.`;
         byKey.linguistic_style_matching = wrap(
           "linguistic_style_matching",
           { available: true, overall_lsm: overall, category_scores: catScores },
@@ -643,7 +643,7 @@
           `Skor LSM (${overall.toFixed(2)})`,
           tone,
           descLevel,
-          "Sinkronisasi bahasa yang tinggi biasanya muncul saat kedua pihak lagi fokus menyimak. Kalau suatu waktu terasa agak berjarak, coba aja ajak ngobrol santai tanpa distraksi."
+          "Sinkronisasi bahasa muncul saat dua orang sama-sama hadir menyimak. Kebiasaan ngetik atau kata apa yang tanpa sadar paling sering ketularan dari pasanganmu?"
         );
       }
     }
@@ -694,9 +694,9 @@
         "Merespons Cerita & Tanya",
         tone,
         (bids > 0
-          ? `Dari ${bids} momen ketika salah satu dari kalian mulai cerita soal perasaan atau lempar pertanyaan, ${turned} di antaranya (${pct}%) langsung disambut dengan balasan yang utuh dan nyambung. Obrolan kalian nggak cuma mentok di basa-basi 'udah makan belum?', tapi ada rasa hadir buat nangkep isi kepala masing-masing.`
-          : "Belum banyak momen curhat emosi atau pertanyaan pribadi yang kebaca di potongan chat ini. Bisa jadi kalian lebih sering bahas hal-hal teknis atau langsung ngobrol lewat telepon.") + capStory,
-        "Riset di Asia Tenggara (De Netto et al., 2026) nunjukin kalau ngerayain kabar baik pasangan sama pentingnya dengan nemenin pas lagi susah. Sekadar nanggapin antusias udah bikin rasa aman makin kuat.",
+          ? `Bukan cuma soal 'udah makan belum?', tapi saat salah satu mulai cerita isi kepala atau lempar pertanyaan (${bids}x), ${turned} di antaranya (${pct}%) langsung disambut dengan balasan yang utuh dan nyambung.`
+          : "Belum banyak momen curhat emosi atau pertanyaan pribadi yang kebaca di potongan chat ini. Bisa jadi kalian lebih sering bahas hal teknis di chat atau langsung ngobrol lewat telepon.") + capStory,
+        "Riset di Asia Tenggara (De Netto et al., 2026) nunjukin kalau ikut ngerayain kabar baik pasangan sama pentingnya dengan nemenin pas lagi susah. Kapan terakhir kali kalian ngerayain kemenangan kecil bareng?",
         evidence
       );
     }
@@ -724,8 +724,8 @@
         `${monthly.length} bln`,
         "Rentang Terpantau",
         "neutral",
-        `Suasana obrolan kalian dipetakan sepanjang ${monthly.length} bulan biar kelihatan kapan ritmenya terasa paling adem dan kapan mulai agak berat. Naik-turun di grafik itu wajar banget, karena tiap hubungan pasti punya musimnya sendiri.`,
-        "Coba lihat grafik di bawah bareng pasangan sambil santai: kira-kira apa yang bikin bulan tertentu terasa lebih ringan dan hangat?"
+        `Setiap hubungan punya musimnya sendiri—ada bulan yang ringan dan penuh tawa, ada juga bulan yang penuh ujian. Grafik di bawah memetakan naik-turun suasana kalian sepanjang ${monthly.length} bulan.`,
+        "Coba lihat grafik di bawah bareng pasangan: di bulan mana kalian merasa paling dekat, dan apa yang waktu itu bikin obrolan terasa lebih ringan?"
       );
     }
 
@@ -754,9 +754,9 @@
         "Permintaan Kepastian",
         total <= 3 ? "good" : "warm",
         total > 0
-          ? `Tercatat ada ${total} pesan yang bernada minta kepastian perasaan atau rasa aman. Nggak apa-apa kok, sesekali butuh ditenangin lewat chat itu manusiawi banget, apalagi kalau lagi capek atau kangen.`
+          ? `Kadang di tengah hari yang capek atau jarak yang jauh, muncul ${total} pesan yang diam-diam minta kepastian rasa aman. Sesekali butuh ditenangin lewat chat itu manusiawi banget, bukan tanda lemah.`
           : "Nggak muncul pola pertanyaan berulang yang minta kepastian perasaan. Kalian kelihatan cukup tenang dan yakin satu sama lain.",
-        "Kalau suatu saat kebutuhan kepastian ini mulai sering muncul, coba obrolin bareng dengan jujur soal apa yang lagi bikin cemas tanpa saling menyalahkan.",
+        "Kalau rasa cemas itu lagi muncul, hal sederhana apa dari pasangan yang biasanya paling cepat bikin hati tenang?",
         evidence
       );
     }
@@ -777,9 +777,9 @@
         "Sesi Obrolan Baru",
         "neutral",
         totalInit > 0
-          ? `Setelah jeda hening minimal 4 jam (misalnya habis tidur atau sibuk seharian), pembuka obrolan tercatat: ${summary}. Dari sini kelihatan siapa yang paling sering nyapa duluan atau ngabarin duluan.`
+          ? `Setelah jeda hening minimal 4 jam—misalnya habis tidur atau sibuk seharian—pembuka obrolan tercatat: ${summary}. Sering kali ritme ini cuma mengikuti jam kerja atau jadwal bangun tidur yang beda.`
           : "Belum ada jeda panjang (>= 4 jam) di file chat ini, jadi kelihatan kalian hampir terus terhubung sepanjang waktu.",
-        "Kalau angkanya agak timpang, tenang dulu. Sering kali itu cuma soal jam kerja atau jadwal bangun tidur yang beda, bukan soal siapa yang lebih peduli."
+        "Kalau salah satu lebih sering nyapa duluan, apakah itu soal jadwal yang beda atau ada yang lagi nunggu disapa lebih dulu?"
       );
     }
 
@@ -821,9 +821,9 @@
         badgeLabel,
         "neutral",
         parts.length
-          ? `${parts.join(", ")}. Kalau nilai tengahnya (median) di bawah 1 menit, berarti kebanyakan obrolan kalian emang jalan live dan saling sahut-sahutan, sementara angka rata-rata ikut nyatet jeda pas lagi sibuk kerja atau tidur.`
+          ? `${parts.join(", ")}. Angka median nunjukin ritme kalian pas lagi aktif ngobrol berdua, sementara rata-rata ikut nampung jeda pas lagi sibuk atau istirahat.`
           : "Data waktu balas belum cukup untuk dihitung.",
-        "Angka median lebih jujur nggambarin kebiasaan harian kalian saat lagi aktif chat, sedangkan rata-rata nunjukin ritme termasuk jeda sibuk."
+        "Apakah kalian berdua udah sama-sama nyaman dengan ekspektasi jam balas sekarang, terutama pas lagi jam sibuk?"
       );
     }
 
@@ -842,8 +842,8 @@
         `${textMsgs.length}`,
         "Pesan Teks",
         "neutral",
-        `Kebiasaan ngetik kalian tercatat: ${parts.join(", ")}. Ada tipe yang suka langsung ngirim satu paragraf utuh, ada juga yang lebih suka ngirim pesan kepotong-potong tapi cepat.`,
-        "Gaya ngetik panjang vs singkat itu soal selera masing-masing aja, yang penting maksud dan rasanya tetap saling sampai."
+        `Ada yang suka merangkum cerita dalam satu paragraf utuh, ada juga yang lebih nyaman memecahnya jadi beberapa chat singkat (${parts.join(", ")}).`,
+        "Gaya ngetik panjang vs pendek cuma soal kebiasaan—mana yang paling bikin kamu merasa didengerin saat lagi cerita?"
       );
     }
 
@@ -863,8 +863,8 @@
         `${sumQ}`,
         "Total Pertanyaan",
         "neutral",
-        `Tercatat ada ${parts.join(" dan ")}. Pertanyaan kecil di chat sering jadi cara paling simpel buat nunjukin kalau kita masih penasaran sama hari-harinya pasangan.`,
-        "Sesekali selipin pertanyaan terbuka kayak 'tadi bagian paling seru hari ini apa?' biar obrolan nggak cuma muter di rutinitas."
+        `Rasa ingin tahu adalah cara paling sederhana buat bilang 'aku masih tertarik sama harimu'. Di sini tercatat ${parts.join(" dan ")}.`,
+        "Selain tanya rutinitas harian, pertanyaan kecil apa yang paling pengen kamu denger dari pasangan minggu ini?"
       );
     }
 
@@ -887,8 +887,8 @@
         `${sumR}x`,
         "Frasa Berulang",
         "neutral",
-        `Tercatat ada ${sumR} kali kemunculan kata kunci berulang seperti permintaan maaf, rasa pasrah ('yaudah'), atau kabar sibuk. Kadang pola kata yang sering keulang ngasih petunjuk soal suasana hati yang lagi sering dirasain.`,
-        "Kalau kata 'yaudah' muncul berkali-kali pas lagi bahas sesuatu, bisa jadi sebenernya masih ada isi kepala yang belum sempet diobrolin tuntas."
+        `Kata-kata yang terus berulang—seperti minta maaf, 'yaudah', atau kabar sibuk (${sumR}x)—sering jadi jejak suasana hati yang nggak sempat terucap panjang.`,
+        "Kalau kata 'yaudah' muncul berkali-kali pas lagi bahas sesuatu, kira-kira ada hal apa yang sebenarnya masih mengganjal tapi belum sempat diobrolin?"
       );
     }
 
@@ -925,8 +925,8 @@
         `${sumD}x`,
         "Pesan Susulan",
         "neutral",
-        `Kebiasaan ngirim chat susulan tanpa jeda balasan (<30 menit) tercatat: ${parts}. Biasanya ini muncul waktu seseorang lagi kepikiran hal baru buat diceritain atau lagi nungguin kepastian.`,
-        "Double-text sesekali itu lucu dan wajar kok. Tapi kalau sering bikin cemas, ngobrolin ekspektasi jam balas bisa bikin kalian sama-sama lebih tenang.",
+        `Mengirim pesan susulan sebelum dibalas (<30 menit) tercatat ${parts}. Biasanya ini muncul karena kepikiran cerita baru, atau sekadar pengen cepat nyambung lagi.`,
+        "Waktu nggak bisa langsung balas, sinyal singkat seperti apa yang paling bikin kalian sama-sama tenang?",
         evidence
       );
     }
@@ -989,8 +989,8 @@
         `${dryPct}%`,
         "Porsi Dry Text",
         tone,
-        `Sekitar ${dryPct}% pesan di chat ini berupa balasan super singkat kayak 'y', 'oh', atau 'ok' (${dryParts}). Selain itu, kebaca ${dwEpisodes} momen kejar-tarik (satu pihak ngirim pertanyaan beruntun atau lagi kesel, lalu dibalas singkat atau jeda diam cukup lama).`,
-        "Balasan singkat nggak selalu berarti cuek ya, kadang cuma lagi capek atau habis energi sosial. Kalau lagi nggak sanggup bahas panjang, bilang aja 'aku lagi capek, nanti malem kita obrolin ya' biar pasangan nggak overthinking.",
+        `Sekitar ${dryPct}% balasan di sini berupa pesan super singkat seperti 'y', 'oh', atau 'ok' (${dryParts}), ditambah ${dwEpisodes} momen kejar-tarik.`,
+        "Saat energi sosial lagi habis, kalimat jujur pendek apa yang bisa kalian sepakati (misalnya 'aku lagi capek, bahas nanti ya') supaya nggak ada yang salah sangka?",
         evidence
       );
     }
@@ -1026,8 +1026,8 @@
         `${reciprocal}x`,
         "Tawa Berbalas",
         tone,
-        `Kalian punya ${humorMsgs} pesan bernada bercanda atau ketawa (${humorPct}%), dengan ${reciprocal} momen ketawa bareng yang langsung disambut balik. Ditambah lagi ada ${affMsgs} pesan bernada afeksi hangat yang nyelip di obrolan harian.`,
-        "Meta-analisis ribuan pasangan (Hall, 2017) nemuin kalau bercanda dan ketawa bareng adalah salah satu penjaga kepuasan hubungan paling kuat. Pertahankan selera humor receh kalian berdua.",
+        `Di sela obrolan harian, kalian punya ${humorMsgs} pesan bercanda (${humorPct}%), ${reciprocal} momen tawa yang langsung disambut balik, plus ${affMsgs} ungkapan hangat.`,
+        "Meta-analisis Hall (2017) nemuin kalau tawa bersama adalah penjaga kepuasan hubungan paling kuat. Lelucon receh atau panggilan sayang apa yang paling khas 'kalian banget'?",
         evidence
       );
     }
@@ -1064,7 +1064,7 @@
     }
 
     const highlights = [];
-    if (conflict) highlights.push({ label: "Rasio Hangat vs Tegang", value: `${conflict.positive_negative_ratio} : 1` });
+    if (conflict) highlights.push({ label: "Rasio Hangat vs Tegang", value: conflict.negative_messages === 0 ? (conflict.positive_messages > 0 ? "Adem" : "0 : 0") : `${conflict.positive_negative_ratio} : 1` });
     if (lsm && lsm.available) highlights.push({ label: "Sefrekuensi (LSM)", value: `${Math.round(lsm.overall_lsm * 100)}%` });
     if (humor) highlights.push({ label: "Tawa Berbalas", value: `${humor.reciprocal_laughter_count}x` });
     if (resp) highlights.push({ label: "Responsif ke Cerita", value: `${resp.overall_responsiveness_pct}%` });
