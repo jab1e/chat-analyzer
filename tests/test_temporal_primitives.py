@@ -32,6 +32,8 @@ import pytest
 
 
 class TestMessage:
+    __test__ = False
+
     def __init__(self, timestamp: datetime):
         self.timestamp = timestamp
 

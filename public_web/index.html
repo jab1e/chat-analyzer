@@ -11,7 +11,7 @@
     --soft: #F5F5F4;
     --ink: #1C1917;
     --ink2: #57534E;
-    --muted: #78716C;
+    --muted: #57534E;
     --line: rgba(28, 25, 23, 0.09);
     --accent: #B45309;
     --accent-hover: #92400E;
@@ -20,6 +20,7 @@
     --good-soft: #DCFCE7;
   }
   * { box-sizing: border-box; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   body {
     margin: 0;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -119,6 +120,8 @@
     .panel, .result-card { padding: 18px; }
     .metric-box { text-align: left; width: 100%; }
     .btn-primary, .btn-secondary { width: 100%; justify-content: center; }
+    .bar-row { grid-template-columns: 1fr auto; gap: 6px; }
+    .bar-row .bar-track { grid-column: 1 / -1; order: 3; }
   }
   @media print { .no-print { display: none; } }
 </style>
@@ -139,7 +142,7 @@
   </header>
 
   <nav class="stepper no-print" aria-label="Langkah analisis">
-    <button type="button" class="step-pill active" id="navStep1"><span class="step-num">1</span> Pilih Variabel</button>
+    <button type="button" class="step-pill active" id="navStep1" aria-current="step"><span class="step-num">1</span> Pilih Variabel</button>
     <button type="button" class="step-pill" id="navStep2"><span class="step-num">2</span> Unggah Chat</button>
     <button type="button" class="step-pill" id="navStep3"><span class="step-num">3</span> Hasil Refleksi</button>
   </nav>
@@ -157,9 +160,9 @@
       <button type="button" class="btn-ghost" id="btnToggleCite">Tampilkan Sumber Ilmiah</button>
     </div>
     <div id="variablesContainer"></div>
-    <div id="errStep1" class="error-box hidden"></div>
+    <div id="errStep1" class="error-box hidden" aria-live="polite"></div>
     <div class="nav-actions">
-      <span id="selectedCount" style="font-size:0.88rem;color:var(--ink2);"></span>
+      <span id="selectedCount" style="font-size:0.88rem;color:var(--ink2);" aria-live="polite"></span>
       <button type="button" class="btn-primary" id="btnToStep2">
         Lanjut Unggah Chat
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -185,8 +188,8 @@
       </ol>
     </details>
     <div class="dropzone">
-      <input type="file" id="chatFile" accept=".txt" />
-      <div id="fileStatus" style="margin-top:10px;font-size:0.88rem;color:var(--ink2);">Belum ada file dipilih.</div>
+      <input type="file" id="chatFile" accept=".txt" aria-label="Pilih file export chat WhatsApp (.txt)" />
+      <div id="fileStatus" style="margin-top:10px;font-size:0.88rem;color:var(--ink2);" aria-live="polite">Belum ada file dipilih.</div>
     </div>
     <div id="dyadVerifyBox" class="hidden" style="margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);">
       <div style="font-weight:700;font-size:0.95rem;margin-bottom:4px;">Verifikasi 2 Peserta Utama</div>
@@ -312,6 +315,8 @@
     [nav1, nav2, nav3].forEach((el, idx) => {
       el.classList.toggle("active", idx + 1 === n);
       el.classList.toggle("done", idx + 1 < n);
+      if (idx + 1 === n) el.setAttribute("aria-current", "step");
+      else el.removeAttribute("aria-current");
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -490,7 +495,7 @@
         const end = parsed.messages[parsed.messages.length - 1].timestamp.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
         lastSummary = {
           filename: anonymize ? "[Nama Disamarkan]" : loadedFileName,
-          stem: loadedFileName.replace(/\.txt$/i, "") || "chat_analysis",
+          stem: anonymize ? "refleksi_chat" : (loadedFileName.replace(/\.txt$/i, "") || "chat_analysis"),
           period: `${start} – ${end}`,
           total_messages: parsed.messages.length,
           participants: parsed.participants,

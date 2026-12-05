@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import re
 import tempfile
 import threading
 from typing import Any, Dict, List, Optional, Tuple
@@ -22,8 +23,38 @@ from ..research import RESEARCH_STACK_AVAILABLE, enrich_results_with_research
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _MAX_CACHE = 10
+_MAX_BODY_BYTES = 50 * 1024 * 1024  # 50 MB limit to prevent memory DoS
 _CACHE_LOCK = threading.Lock()
 _REPORT_CACHE: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+
+
+def _sanitize_stem(stem: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", (stem or "").strip()).strip("._-")
+    return (cleaned or "chat_analysis")[:80]
+
+
+def _redact_evidence_snippets(results: List[Any], sender_map: Dict[str, str]) -> None:
+    """Redact original sender names, phone numbers, and emails from sample_evidence snippets."""
+    names = sorted((k for k in sender_map if k), key=len, reverse=True)
+    lower_map = {k.lower(): v for k, v in sender_map.items() if k}
+    name_re = re.compile("|".join(re.escape(n) for n in names), re.IGNORECASE) if names else None
+    phone_re = re.compile(r"(?<!\d)(?:\+?\d[\d\s-]{7,15}\d)(?!\d)")
+    email_re = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+    for r in results:
+        findings = getattr(r, "findings", None)
+        if not isinstance(findings, dict):
+            continue
+        ev_list = findings.get("sample_evidence")
+        if not isinstance(ev_list, list):
+            continue
+        for item in ev_list:
+            if isinstance(item, dict) and isinstance(item.get("snippet"), str):
+                txt = item["snippet"]
+                if name_re:
+                    txt = name_re.sub(lambda m: lower_map.get(m.group(0).lower(), "[PESERTA]"), txt)
+                txt = email_re.sub("[EMAIL]", txt)
+                txt = phone_re.sub("[NOMOR]", txt)
+                item["snippet"] = txt
 
 
 def _cache_report(report_id: str, payload: Dict[str, Any]) -> None:
@@ -84,7 +115,7 @@ def filter_dyad_messages(
             continue
         kept.append(msg)
 
-    kept.sort(key=lambda m: m.timestamp)
+    kept.sort(key=lambda m: (m.timestamp.replace(tzinfo=None) if m.timestamp.tzinfo else m.timestamp))
     return kept, {
         "filtered_backdated": filtered_backdated,
         "filtered_other_senders": filtered_other_senders,
@@ -98,7 +129,8 @@ def inspect_chat_participants(*, filename: str, content: str) -> Dict[str, Any]:
     if not content or not content.strip():
         raise ValueError("Isi file chat kosong.")
     with tempfile.TemporaryDirectory() as tmpdir:
-        tmp_path = Path(tmpdir) / (Path(filename).name or "chat.txt")
+        safe_fname = _sanitize_stem(Path(filename).stem) + ".txt"
+        tmp_path = Path(tmpdir) / safe_fname
         tmp_path.write_text(content, encoding="utf-8")
         parser = ChatParser()
         messages = parser.parse_file(tmp_path)
@@ -159,8 +191,10 @@ def run_analysis_pipeline(
     if not selected_variables:
         raise ValueError("Pilih minimal satu variabel analisis terlebih dahulu.")
 
+    sender_map: Dict[str, str] = {}
     with tempfile.TemporaryDirectory() as tmpdir:
-        tmp_path = Path(tmpdir) / (Path(filename).name or "chat.txt")
+        safe_fname = _sanitize_stem(Path(filename).stem) + ".txt"
+        tmp_path = Path(tmpdir) / safe_fname
         tmp_path.write_text(content, encoding="utf-8")
 
         parser = ChatParser()
@@ -168,6 +202,7 @@ def run_analysis_pipeline(
             wrapper = PrivacyWrapper(tmp_path)
             anon_path = wrapper.anonymize()
             messages = parser.parse_file(anon_path)
+            sender_map = dict(getattr(wrapper, "mapping", {}) or {})
             parser.source_file = "[ANONYMIZED_SOURCE]"
             filter_stats = {"filtered_backdated": 0, "filtered_other_senders": 0, "total_filtered": 0}
         else:
@@ -182,7 +217,6 @@ def run_analysis_pipeline(
             if not messages:
                 raise ValueError("Tidak ada pesan yang tersisa setelah disaring (periksa rentang tanggal atau peserta).")
             if anonymize:
-                sender_map: Dict[str, str] = {}
                 letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
                 for m in messages:
                     if m.sender not in sender_map:
@@ -191,7 +225,7 @@ def run_analysis_pipeline(
                     m.sender = sender_map[m.sender]
                 parser.source_file = "[ANONYMIZED_SOURCE]"
             else:
-                parser.source_file = Path(filename).name or "chat.txt"
+                parser.source_file = safe_fname
             parser.messages = messages
             parser.all_messages = messages
             parser.participants = set(m.sender for m in messages)
@@ -200,12 +234,14 @@ def run_analysis_pipeline(
     results = analyzer.run_selected(selected_variables)
     if RESEARCH_STACK_AVAILABLE:
         results = enrich_results_with_research(results)
+    if anonymize:
+        _redact_evidence_snippets(results, sender_map)
 
     html_report = HtmlReportGenerator(results, parser).generate()
     md_report = ReportGenerator(results, parser).generate()
 
     report_id = uuid.uuid4().hex[:12]
-    stem = Path(filename).stem or "chat_analysis"
+    stem = "chat_anonim" if anonymize else _sanitize_stem(Path(safe_fname).stem)
     _cache_report(
         report_id,
         {
@@ -260,12 +296,20 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _is_allowed_local_host(self) -> bool:
+        host = (self.headers.get("Host") or "").strip().lower()
+        if not host:
+            return True
+        hostname = host.split(":", 1)[0].strip("[]")
+        return hostname in ("127.0.0.1", "localhost", "::1")
+
     def _send_bytes(self, status: int, content_type: str, data: bytes, filename: Optional[str] = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         if filename:
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            safe_name = re.sub(r'[\r\n"\\/]+', "_", filename).strip() or "download"
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
         self.end_headers()
         self.wfile.write(data)
 
@@ -329,13 +373,27 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Endpoint tidak ditemukan"})
 
     def do_POST(self) -> None:
+        if not self._is_allowed_local_host():
+            self._send_json(403, {"error": "Host tidak diizinkan"})
+            return
         parsed = urlparse(self.path)
         if parsed.path not in ("/api/analyze", "/api/inspect"):
             self._send_json(404, {"error": "Endpoint tidak ditemukan"})
             return
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            self._send_json(415, {"error": "Content-Type harus application/json"})
+            return
 
         try:
-            length = int(self.headers.get("Content-Length", "0"))
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._send_json(400, {"error": "Content-Length tidak valid"})
+                return
+            if length < 0 or length > _MAX_BODY_BYTES:
+                self._send_json(413, {"error": "Ukuran payload melebihi batas maksimum 50 MB."})
+                return
             raw_body = self.rfile.read(length).decode("utf-8")
             payload = json.loads(raw_body)
             if parsed.path == "/api/inspect":
@@ -359,8 +417,8 @@ class ChatAnalyzerHandler(BaseHTTPRequestHandler):
             self._send_json(200, result)
         except ValueError as exc:
             self._send_json(400, {"error": str(exc)})
-        except Exception as exc:
-            self._send_json(500, {"error": f"Gagal memproses analisis: {exc}"})
+        except Exception:
+            self._send_json(500, {"error": "Terjadi kesalahan internal saat memproses analisis."})
 
 
 def create_server(host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:

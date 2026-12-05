@@ -2,6 +2,7 @@
 
 import json
 import threading
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
 from chat_analyzer.models import AnalysisKey
@@ -119,6 +120,100 @@ def test_date_range_filtering_in_inspect_and_analyze():
             assert data["summary"]["total_messages"] == 2
             assert data["summary"]["filter_stats"]["filtered_by_date"] == 4
             assert data["summary"]["filter_stats"]["total_filtered"] == 4
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_server_security_and_anonymize_privacy():
+    sample_chat = """01/04/25 09.00 - Budi: Aku marah dan kesal sama Budi telp 081234567890 ya
+01/04/25 09.01 - Ani: Aku juga kecewa dan marah sama kamu
+01/04/25 09.02 - Ani: Maaf ya Budi aku salah, yuk baikan
+"""
+    server = create_server(host="127.0.0.1", port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        base_url = f"http://127.0.0.1:{port}"
+        opener = build_opener(ProxyHandler({}))
+
+        # 1. Reject non-JSON Content-Type
+        bad_ctype = Request(
+            f"{base_url}/api/inspect",
+            data=b"{}",
+            headers={"Content-Type": "text/plain"},
+            method="POST",
+        )
+        try:
+            opener.open(bad_ctype)
+            assert False, "Expected 415"
+        except HTTPError as err:
+            assert err.code == 415
+
+        # 2. Reject untrusted Host header (DNS rebinding guard)
+        bad_host = Request(
+            f"{base_url}/api/inspect",
+            data=b"{}",
+            headers={"Content-Type": "application/json", "Host": "evil.example:8765"},
+            method="POST",
+        )
+        try:
+            opener.open(bad_host)
+            assert False, "Expected 403"
+        except HTTPError as err:
+            assert err.code == 403
+
+        # 3. Anonymized export hides contact name in filename and redacts PII in sample_evidence
+        anon_req = Request(
+            f"{base_url}/api/analyze",
+            data=json.dumps(
+                {
+                    "filename": "WhatsApp Chat with Budi.txt",
+                    "content": sample_chat,
+                    "selected_variables": [AnalysisKey.CONFLICT_REPAIR_RATIO],
+                    "anonymize": True,
+                    "allowed_participants": ["Ani", "Budi"],
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(anon_req) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            rid = data["report_id"]
+            ev = data["results"][0]["findings"]["sample_evidence"]
+            assert ev and "Budi" not in ev[0]["snippet"]
+            assert "081234567890" not in ev[0]["snippet"]
+
+        with opener.open(f"{base_url}/api/export/html?id={rid}") as dl:
+            cd = dl.headers.get("Content-Disposition", "")
+            assert "chat_anonim_report.html" in cd
+            assert "Budi" not in cd
+
+        # 4. Header injection attempt in non-anonymized filename is sanitized
+        inj_req = Request(
+            f"{base_url}/api/analyze",
+            data=json.dumps(
+                {
+                    "filename": 'evil"\r\nX-Injected: 1.txt',
+                    "content": sample_chat,
+                    "selected_variables": [AnalysisKey.CONFLICT_REPAIR_RATIO],
+                    "anonymize": False,
+                    "allowed_participants": ["Ani", "Budi"],
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with opener.open(inj_req) as resp:
+            rid2 = json.loads(resp.read().decode("utf-8"))["report_id"]
+        with opener.open(f"{base_url}/api/export/html?id={rid2}") as dl2:
+            assert dl2.headers.get("X-Injected") is None
+            cd2 = dl2.headers.get("Content-Disposition", "")
+            assert "\r" not in cd2 and "\n" not in cd2
     finally:
         server.shutdown()
         server.server_close()

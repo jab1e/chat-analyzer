@@ -88,8 +88,8 @@ def markdown_to_docx(markdown: str, out_path: Path):
                     run.italic = True
                 else:
                     run = p.add_run(part)
-            run.font.name = 'Times New Roman'
-            run.font.size = Pt(12)
+                run.font.name = 'Times New Roman'
+                run.font.size = Pt(12)
 
     if '_REFERENCE_MAP' in markdown or '**A**' in markdown or '**B**' in markdown:
         p = doc.add_paragraph()
@@ -100,13 +100,20 @@ def markdown_to_docx(markdown: str, out_path: Path):
         section = doc.sections[0]
         footer = section.footer
         p = footer.add_paragraph()
+        p.add_run("Halaman ")
         run = p.add_run()
         fldChar1 = OxmlElement('w:fldChar')
         fldChar1.set(qn('w:fldCharType'), 'begin')
-        run._r.append(fldChar1)
-        run.text = "Halaman "
+        instrText = OxmlElement('w:instrText')
+        instrText.set(qn('xml:space'), 'preserve')
+        instrText.text = "PAGE"
+        fldChar_sep = OxmlElement('w:fldChar')
+        fldChar_sep.set(qn('w:fldCharType'), 'separate')
         fldChar2 = OxmlElement('w:fldChar')
         fldChar2.set(qn('w:fldCharType'), 'end')
+        run._r.append(fldChar1)
+        run._r.append(instrText)
+        run._r.append(fldChar_sep)
         run._r.append(fldChar2)
     except Exception:
         pass

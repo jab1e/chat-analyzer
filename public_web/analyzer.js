@@ -28,8 +28,8 @@
       name: "Hadir Nggak Pas Pasangan Lagi Cerita?",
       category: "Keakraban & Sinkronisasi",
       description: "Nggak cuma 'udah makan belum?', ini ngelihat seberapa nyambung pasangan nangkep cerita atau keluhan kecilmu.",
-      citation: "Sels, Ceulemans, & Kuppens (2018); Reis & Shaver (1988)",
-      doi: "10.1002/ejsp.2547",
+      citation: "Reis & Shaver (1988); Gable et al. (2004); De Netto et al. (2026)",
+      doi: "10.1037/0022-3514.87.2.228",
       default_enabled: true,
       focus_conflict_closeness: true
     },
@@ -149,7 +149,7 @@
   const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
   const POS_EMOJI_RE = /(?:\u2764\ufe0f?|😊|😍|🥰|😘)/g;
   const NEG_EMOJI_RE = /(?:😭|😢|😡|😤|💔|😞|😔)/g;
-  const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont"]);
+  const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont", "didn't", "didnt", "isn't", "isnt", "wasn't", "wasnt", "won't", "wont"]);
   const EXTERNAL_STRESSOR_RE = /(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error)(?!\w)/i;
   const RELATIONAL_YOU_RE = /(?<!\w)(?:kamu|kau|lu|lo|kmu|you|kita|kalian)(?!\w)/i;
   const REPAIR_RE = /(?<!\w)(?:maaf|maap|sorry|minta\s+maaf|salahku|aku\s+salah|jangan\s+marah|damai|peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa)(?!\w)/i;
@@ -181,7 +181,16 @@
     /^<Media tidak disertakan>$/i,
     /^image omitted$/i,
     /^video omitted$/i,
-    /^sticker omitted$/i
+    /^audio omitted$/i,
+    /^sticker omitted$/i,
+    /^document omitted$/i,
+    /^GIF omitted$/i,
+    /^<attached:.*>$/i,
+    /\(file attached\)$/i,
+    /^This message was deleted$/i,
+    /^You deleted this message$/i,
+    /^Pesan ini telah dihapus$/i,
+    /^Anda telah menghapus pesan ini$/i
   ];
 
   function extractRawRecords(rawText) {
@@ -192,14 +201,18 @@
 
     const headerBracket = /^\[(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*(AM|PM))?\]\s+([^:]+):\s*(.*)$/i;
     const headerDash = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*(AM|PM))?\s+-\s+([^:]+):\s*(.*)$/i;
+    const systemBracket = /^\[(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:AM|PM))?\]\s+/i;
+    const systemDash = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4}),?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:AM|PM))?\s+-\s+/i;
 
     const rawRecords = [];
     let firstGt12 = false;
     let secondGt12 = false;
+    let lastWasSystem = false;
 
     for (const line of lines) {
       const m = line.match(headerBracket) || line.match(headerDash);
       if (m) {
+        lastWasSystem = false;
         const p1 = parseInt(m[1], 10);
         const p2 = parseInt(m[2], 10);
         if (p1 > 12) firstGt12 = true;
@@ -208,14 +221,18 @@
         const year = yearRaw < 100 ? 2000 + yearRaw : yearRaw;
         let hour = parseInt(m[4], 10);
         const minute = parseInt(m[5], 10);
+        const second = m[6] ? parseInt(m[6], 10) : 0;
         const ampm = m[7] || "";
         const sender = m[8].trim();
         const content = m[9];
+        if (ampm && (hour < 1 || hour > 12)) { lastWasSystem = true; continue; }
         if (ampm.toUpperCase() === "PM" && hour < 12) hour += 12;
         if (ampm.toUpperCase() === "AM" && hour === 12) hour = 0;
 
-        rawRecords.push({ p1, p2, year, hour, minute, sender, content });
-      } else if (rawRecords.length > 0 && line.trim() !== "") {
+        rawRecords.push({ p1, p2, year, hour, minute, second, sender, content });
+      } else if (systemBracket.test(line) || systemDash.test(line)) {
+        lastWasSystem = true;
+      } else if (!lastWasSystem && rawRecords.length > 0 && line.trim() !== "") {
         rawRecords[rawRecords.length - 1].content += "\n" + line;
       }
     }
@@ -230,8 +247,8 @@
       const isMedia = MEDIA_PATTERNS.some((re) => re.test(r.content.trim()));
       const day = useMonthFirst ? r.p2 : r.p1;
       const month = (useMonthFirst ? r.p1 : r.p2) - 1;
-      const ts = new Date(r.year, month, day, r.hour, r.minute, 0);
-      if (Number.isNaN(ts.getTime())) continue;
+      const ts = new Date(r.year, month, day, r.hour, r.minute, r.second);
+      if (Number.isNaN(ts.getTime()) || ts.getFullYear() !== r.year || ts.getMonth() !== month || ts.getDate() !== day) continue;
 
       const tsMs = ts.getTime();
       const isBackdated = normalized.length >= 3 && runningMaxMs !== null && (runningMaxMs - tsMs) > oneDayMs;
@@ -332,6 +349,8 @@
     return {
       messages,
       participants,
+      anonymize,
+      senderMap: anonymize ? Object.fromEntries(senderMap.entries()) : {},
       filterStats: {
         filteredBackdatedCount,
         filteredOtherSendersCount,
@@ -339,6 +358,22 @@
         totalFiltered: filteredBackdatedCount + filteredOtherSendersCount
       }
     };
+  }
+
+  function redactSnippet(text, parsed) {
+    if (!parsed || !parsed.anonymize) return text;
+    let out = String(text || "");
+    const map = parsed.senderMap || {};
+    const names = Object.keys(map).filter(Boolean).sort((a, b) => b.length - a.length);
+    if (names.length) {
+      const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      const nameRe = new RegExp(escaped.join("|"), "gi");
+      const lowerMap = Object.fromEntries(names.map((n) => [n.toLowerCase(), map[n]]));
+      out = out.replace(nameRe, (m) => lowerMap[m.toLowerCase()] || "[PESERTA]");
+    }
+    out = out.replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g, "[EMAIL]");
+    out = out.replace(/(?<!\d)(?:\+?\d[\d\s-]{7,15}\d)(?!\d)/g, "[NOMOR]");
+    return out;
   }
 
   function countLexicalSentiment(text) {
@@ -443,7 +478,7 @@
               evidence.push({
                 sender: textMsgs[startIdx].sender,
                 timestamp: textMsgs[startIdx].timestamp.toISOString().slice(0, 16).replace("T", " "),
-                snippet: textMsgs[startIdx].content.slice(0, 95),
+                snippet: redactSnippet(textMsgs[startIdx].content.slice(0, 95), parsed),
                 repair_detected: hasRepair
               });
             }
@@ -517,7 +552,7 @@
       byKey.conflict_repair_ratio = wrap(
         "conflict_repair_ratio",
         { positive_messages: pos, negative_messages: neg, neutral_messages: neu, external_stress_messages: externalStress, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
-        `${ratio} : 1`,
+        neg === 0 ? (pos > 0 ? "Adem (0 tegang)" : "0 : 0") : `${ratio} : 1`,
         "Rasio Hangat vs Tegang",
         tone,
         insightText,
@@ -613,7 +648,7 @@
           }
           if (ok) turned++;
           else if (evidence.length < 4 && DISCLOSURE_RE.test(m.content)) {
-            evidence.push({ sender: m.sender, timestamp: m.timestamp.toISOString().slice(0, 16).replace("T", " "), snippet: m.content.slice(0, 95) });
+            evidence.push({ sender: m.sender, timestamp: m.timestamp.toISOString().slice(0, 16).replace("T", " "), snippet: redactSnippet(m.content.slice(0, 95), parsed) });
           }
         }
       }
@@ -693,7 +728,7 @@
       for (const p of participants) init[p] = 0;
       for (let i = 1; i < messages.length; i++) {
         const gapHrs = (messages[i].timestamp - messages[i - 1].timestamp) / 3600000;
-        if (gapHrs >= 6) init[messages[i].sender] = (init[messages[i].sender] || 0) + 1;
+        if (gapHrs >= 4) init[messages[i].sender] = (init[messages[i].sender] || 0) + 1;
       }
       const totalInit = Object.values(init).reduce((a, b) => a + b, 0);
       const summary = participants.map((p) => `${p} ${init[p]}x (${totalInit ? ((init[p] / totalInit) * 100).toFixed(0) : 0}%)`).join(" · ");
@@ -823,10 +858,17 @@
       const dt = {};
       let sumD = 0;
       for (const p of participants) dt[p] = 0;
-      for (let i = 1; i < messages.length; i++) {
-        if (messages[i].sender === messages[i - 1].sender) {
-          const gapMins = (messages[i].timestamp - messages[i - 1].timestamp) / 60000;
-          if (gapMins >= 15) { dt[messages[i].sender] = (dt[messages[i].sender] || 0) + 1; sumD++; }
+      let seqStart = 0;
+      for (let i = 1; i <= messages.length; i++) {
+        const sameSender = i < messages.length && messages[i].sender === messages[seqStart].sender;
+        const gapMins = sameSender ? (messages[i].timestamp - messages[i - 1].timestamp) / 60000 : -1;
+        if (!sameSender || gapMins < 0 || gapMins >= 30) {
+          if (i - seqStart >= 2) {
+            const s = messages[seqStart].sender;
+            dt[s] = (dt[s] || 0) + 1;
+            sumD++;
+          }
+          seqStart = i;
         }
       }
       const parts = participants.map((p) => `${p} ${dt[p]}x`).join(" · ");

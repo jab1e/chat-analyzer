@@ -32,7 +32,9 @@
   function buildEmotionSvg(timelineResult) {
     if (!timelineResult || !timelineResult.findings || !Array.isArray(timelineResult.findings.monthly_data)) return "";
     const monthly = timelineResult.findings.monthly_data;
-    if (monthly.length < 2) return "";
+    if (monthly.length < 2) {
+      return `<div class="chart-card"><h3>Tren Suasana Hangat vs Tegang</h3><p style="margin:0;font-size:0.86rem;color:#57534E;">Minimal butuh 2 bulan chat untuk menggambar grafik tren bulanan.</p></div>`;
+    }
     const w = 640, h = 215, pl = 44, pr = 18, pt = 20, pb = 32;
     const pw = w - pl - pr, ph = h - pt - pb;
     const baseY = pt + ph;
@@ -54,7 +56,7 @@
       }
       const hitX = Math.max(pl, x - stepW / 2);
       const hitW = (idx === 0 || idx === monthly.length - 1) ? stepW / 2 + 4 : stepW;
-      hits.push(`<rect class="chart-hit" x="${hitX.toFixed(1)}" y="${pt}" width="${hitW.toFixed(1)}" height="${ph}" fill="transparent" data-x="${x.toFixed(1)}" data-yp="${yp.toFixed(1)}" data-yn="${yn.toFixed(1)}" data-month="${esc(m.month)}" data-pos="${((m.positive_rate || 0) * 100).toFixed(1)}" data-neg="${((m.negative_rate || 0) * 100).toFixed(1)}" data-total="${esc(m.total || 0)}" />`);
+      hits.push(`<rect class="chart-hit" tabindex="0" role="button" aria-label="${esc(m.month)}: Hangat ${((m.positive_rate || 0) * 100).toFixed(1)}%, Tegang ${((m.negative_rate || 0) * 100).toFixed(1)}%" x="${hitX.toFixed(1)}" y="${pt}" width="${hitW.toFixed(1)}" height="${ph}" fill="transparent" data-x="${x.toFixed(1)}" data-yp="${yp.toFixed(1)}" data-yn="${yn.toFixed(1)}" data-month="${esc(m.month)}" data-pos="${((m.positive_rate || 0) * 100).toFixed(1)}" data-neg="${((m.negative_rate || 0) * 100).toFixed(1)}" data-total="${esc(m.total || 0)}" />`);
     });
 
     const posLine = catmullRomToBezierPath(posPts, pt, baseY);
@@ -158,6 +160,7 @@
       };
       box.querySelectorAll(".chart-hit").forEach((hit) => {
         hit.addEventListener("mouseenter", () => show(hit));
+        hit.addEventListener("focus", () => show(hit));
         hit.addEventListener("touchstart", () => show(hit), { passive: true });
       });
     });
@@ -166,6 +169,10 @@
   function buildLsmBars(lsmResult) {
     if (!lsmResult || !lsmResult.findings || !lsmResult.findings.available) return "";
     const cats = lsmResult.findings.category_scores || {};
+    const entries = Object.entries(cats);
+    if (!entries.length) {
+      return `<div class="chart-card"><h3>Keselarasan Gaya Bahasa (LSM)</h3><p style="margin:0;font-size:0.86rem;color:#57534E;">Belum cukup data kata fungsi untuk menghitung rincian per kategori.</p></div>`;
+    }
     const labels = {
       personal_pronouns: "Kata Ganti Orang",
       impersonal_pronouns: "Kata Tunjuk",
@@ -174,7 +181,7 @@
       negations: "Kata Negasi",
       quantifiers_adverbs: "Penekanan & Keterangan"
     };
-    const rows = Object.entries(cats).map(([k, v]) => {
+    const rows = entries.map(([k, v]) => {
       const pct = Math.max(0, Math.min(100, Number(v) * 100));
       return `<div class="bar-row"><span>${esc(labels[k] || k)}</span><div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div><strong>${Math.round(pct)}%</strong></div>`;
     });
@@ -462,7 +469,8 @@
           line = test;
         }
       }
-      if (line) { ctx.fillText(line, 96, y); y += 72; }
+      if (line) { ctx.fillText(line, 96, y, 888); y += 72; }
+      y = Math.min(y, 650);
 
       // Highlight boxes (2x2 rounded cards)
       const items = socialSummary.highlights || [];
@@ -478,13 +486,13 @@
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = "#78716C";
+        ctx.fillStyle = "#57534E";
         ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-        ctx.fillText(String(item.label || "").slice(0, 26), bx + 28, by + 58);
+        ctx.fillText(String(item.label || "").slice(0, 26), bx + 28, by + 58, 368);
 
         ctx.fillStyle = "#B45309";
         ctx.font = "800 54px system-ui, -apple-system, sans-serif";
-        ctx.fillText(String(item.value || ""), bx + 28, by + 136);
+        ctx.fillText(String(item.value || "—"), bx + 28, by + 136, 368);
       });
 
       // Privacy-safe footer
@@ -497,7 +505,7 @@
 
       ctx.fillStyle = "#57534E";
       ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-      ctx.fillText(`Periode: ${socialSummary.period}  ·  ${socialSummary.totalMessages} pesan dianalisis`, 96, 1206);
+      ctx.fillText(`Periode: ${socialSummary.period}  ·  ${socialSummary.totalMessages} pesan dianalisis`, 96, 1206, 888);
       ctx.fillStyle = "#78716C";
       ctx.font = "400 22px system-ui, -apple-system, sans-serif";
       ctx.fillText("100% lokal tanpa nama & isi chat · jab1e.github.io/chat-analyzer", 96, 1248);

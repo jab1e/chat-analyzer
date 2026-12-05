@@ -494,7 +494,7 @@ class ChatAnalyzer:
             else:
                 ratio = avg_a / avg_b
                 if ratio > 3:
-                    insight = f"{a} menulis {avg_a:.0f} kata/pesan, {b} hanya {avg_b:.0f} kata (ratio {ratio:.1f}x). Indikasi over-explaining atau over-sharing dari {a}."
+                    insight = f"{a} menulis {avg_a:.0f} kata/pesan, sementara {b} {avg_b:.0f} kata/pesan (rasio {ratio:.1f}x)—{a} cenderung bertutur lebih panjang atau rinci."
                 elif ratio < 0.33:
                     insight = f"{b} menulis {avg_b:.0f} kata/pesan, {a} hanya {avg_a:.0f} kata (ratio {1/ratio:.1f}x)."
                 else:
@@ -683,7 +683,7 @@ class ChatAnalyzer:
             description="Kebutuhan berulang akan konfirmasi cinta/perhatian/komitmen (indikasi pola komunikasi, bukan diagnosis psikologis)",
             findings=findings,
             insight=insight,
-            recommendation="Butuh validasi itu wajar. Butuh validasi *sangat sering* (setiap hari/chat) = kecenderungan pencarian validasi tinggi yang bisa merefleksikan ketidakpastian relasional. Coba catat: saat butuh validasi, apa yang sebenarnya dirasakan? Ketidakpastian status? Ketakutan ditinggal? Tidak dihargai? Tangani akarnya, bukan hanya gejalanya. (Riggs, 2010: trauma emosional masa kanak-kanak → pola pencarian validasi berlebihan dewasa)",
+            recommendation="Butuh kepastian itu manusiawi, terutama saat lelah atau sedang ada hal yang belum jelas. Jika pola ini muncul berulang, catat topik atau situasi yang paling sering memicunya agar bisa dibicarakan langsung secara tenang (bukan sebagai diagnosis klinis atau ukuran trauma).",
         ))
 
     def analyze_after_read(self) -> AnalysisResult:
@@ -755,7 +755,7 @@ class ChatAnalyzer:
             description="Mengirim pesan lanjutan <30 menit setelah pesan sendiri, tanpa respons lawan",
             findings=findings,
             insight=insight,
-            recommendation="Kirim satu pesan. Tunggu. Jika tidak dibalas dalam waktu wajar (beberapa jam), itu *sudah* jawabannya. Mengirim lanjutan hanya menambah tekanan dan menurunkan nilai diri sendiri. (Navarro et al., 2021: double-text sering respons terhadap breadcrumbing—lawannya memberi cukup perhatian tapi tidak komitmen)",
+            recommendation="Jika balasan sering tertunda dan memicu cemas, beri jeda lalu bicarakan ekspektasi ritme chat secara terbuka. Mengirim pesan berturut-turut bisa terasa menekan bagi kedua pihak, dan teks saja tidak cukup untuk menyimpulkan niat pasangan.",
         ))
 
     def analyze_emotion_timeline(self) -> AnalysisResult:
@@ -1173,10 +1173,21 @@ class ChatAnalyzer:
             re.IGNORECASE,
         )
 
+        external_stressor_re = re.compile(
+            r"(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|"
+            r"kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error)(?!\w)",
+            re.IGNORECASE,
+        )
+        relational_you_re = re.compile(
+            r"(?<!\w)(?:kamu|kau|lu|lo|kmu|you|kita|kalian)(?!\w)",
+            re.IGNORECASE,
+        )
+
         text_msgs = [m for m in self.messages if m.message_type == MessageType.TEXT]
         pos_msgs = 0
         neg_msgs = 0
         neutral_msgs = 0
+        external_stress_msgs = 0
         per_sender: Dict[str, Dict[str, int]] = defaultdict(lambda: {"positive": 0, "negative": 0, "neutral": 0, "repair_attempts": 0})
         sentiments: List[int] = []  # +1 pos, -1 neg, 0 neutral
 
@@ -1187,9 +1198,15 @@ class ChatAnalyzer:
                 per_sender[m.sender]["positive"] += 1
                 sentiments.append(1)
             elif n > p:
-                neg_msgs += 1
-                per_sender[m.sender]["negative"] += 1
-                sentiments.append(-1)
+                if external_stressor_re.search(m.content) and not relational_you_re.search(m.content):
+                    external_stress_msgs += 1
+                    neutral_msgs += 1
+                    per_sender[m.sender]["neutral"] += 1
+                    sentiments.append(0)
+                else:
+                    neg_msgs += 1
+                    per_sender[m.sender]["negative"] += 1
+                    sentiments.append(-1)
             else:
                 neutral_msgs += 1
                 per_sender[m.sender]["neutral"] += 1

@@ -118,6 +118,59 @@ def test_public_web_date_range_filtering():
     assert res.returncode == 0, res.stderr
 
 
+def test_public_web_anonymize_redacts_evidence():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const chat = [
+      '01/04/25 09.00 - Budi: Aku marah dan kesal sama Budi hubungi 081234567890 aja',
+      '01/04/25 09.01 - Ani: Aku kecewa dan marah banget nih',
+      '01/04/25 09.02 - Ani: Maaf ya Budi aku salah'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, true);
+    const res = analyzeSelected(parsed, ['conflict_repair_ratio'])[0];
+    const snip = res.sample_evidence[0].snippet;
+    if (snip.includes('Budi') || snip.includes('081234567890')) {
+      throw new Error('PII leaked into anonymized snippet: ' + snip);
+    }
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
+def test_public_web_parser_edge_cases():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const chat = [
+      '01/04/25 09.00.45 - Budi: Halo pagi',
+      '01/04/25 09.01.00 - Pesan dan panggilan terenkripsi secara end-to-end.',
+      '01/04/25 09.05.00 - Budi: Lanjut ya',
+      '01/04/25 09.06.00 - Ani: Pesan ini telah dihapus',
+      '01/04/25 09.10.00 - Ani: Pagi juga!'
+    ].join('\\n');
+    const parsed = parseWhatsAppText(chat, false);
+    if (parsed.messages.length !== 4) throw new Error('Expected 4 messages, got ' + parsed.messages.length);
+    if (parsed.messages[0].timestamp.getSeconds() !== 45) throw new Error('Seconds discarded');
+    if (parsed.messages[0].content !== 'Halo pagi') throw new Error('System line leaked into content: ' + parsed.messages[0].content);
+    if (!parsed.messages[2].isMedia) throw new Error('Deleted message not marked isMedia');
+    const dt = analyzeSelected(parsed, ['double_text'])[0];
+    if (dt.headline_metric !== '2x') throw new Error('Expected 2x double_text sequences, got ' + dt.headline_metric);
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
 def test_public_web_js_syntax_if_node_available():
     node = shutil.which("node")
     if not node:

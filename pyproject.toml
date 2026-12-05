@@ -17,6 +17,9 @@ dev = ["pytest"]
 [tool.setuptools.packages.find]
 include = ["chat_analyzer*"]
 
+[tool.setuptools.package-data]
+"chat_analyzer.web" = ["static/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

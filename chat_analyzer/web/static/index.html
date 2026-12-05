@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Chat Analyzer — Jurnal Refleksi Konflik & Keakraban</title>
 <style>
-  :root { --paper:#FAF9F6; --card:#FFFFFF; --soft:#F5F5F4; --ink:#1C1917; --ink2:#57534E; --muted:#78716C; --line:rgba(28,25,23,0.09); --accent:#B45309; --good:#15803D; --good-soft:#DCFCE7; }
+  :root { --paper:#FAF9F6; --card:#FFFFFF; --soft:#F5F5F4; --ink:#1C1917; --ink2:#57534E; --muted:#57534E; --line:rgba(28,25,23,0.09); --accent:#B45309; --good:#15803D; --good-soft:#DCFCE7; }
   * { box-sizing:border-box; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--paper); color:var(--ink); font-size:16px; line-height:1.65; }
   .wrap { max-width:720px; margin:0 auto; padding:28px 20px 72px; }
   .header { padding-bottom:20px; border-bottom:1px solid var(--line); margin-bottom:24px; }
@@ -49,8 +50,8 @@
     <p>100% berjalan lokal di perangkat Anda. Pilih variabel ilmiah terlebih dahulu, unggah export WhatsApp (.txt), lalu unduh laporan HTML atau DOCX.</p>
   </header>
 
-  <nav class="stepper">
-    <button type="button" class="step-pill active" id="navStep1"><span class="step-num">1</span> Pilih Variabel</button>
+  <nav class="stepper" aria-label="Langkah analisis">
+    <button type="button" class="step-pill active" id="navStep1" aria-current="step"><span class="step-num">1</span> Pilih Variabel</button>
     <button type="button" class="step-pill" id="navStep2"><span class="step-num">2</span> Unggah Chat</button>
     <button type="button" class="step-pill" id="navStep3"><span class="step-num">3</span> Hasil Refleksi</button>
   </nav>
@@ -63,9 +64,9 @@
       <button type="button" class="btn-ghost" id="btnNone">Kosongkan</button>
     </div>
     <div id="variablesContainer">Memuat daftar variabel...</div>
-    <div id="errStep1" class="error-box hidden"></div>
+    <div id="errStep1" class="error-box hidden" aria-live="polite"></div>
     <div class="nav-actions">
-      <span id="selectedCount" style="font-size:0.88rem;color:var(--ink2);"></span>
+      <span id="selectedCount" style="font-size:0.88rem;color:var(--ink2);" aria-live="polite"></span>
       <button type="button" class="btn-primary" id="btnToStep2">Lanjut Unggah Chat</button>
     </div>
   </section>
@@ -73,8 +74,8 @@
   <section id="step2Panel" class="panel hidden">
     <h2 style="margin:0 0 8px;">Unggah file Export Chat WhatsApp (.txt)</h2>
     <div class="dropzone">
-      <input type="file" id="chatFile" accept=".txt" />
-      <div id="fileStatus" style="margin-top:8px;font-size:0.88rem;color:var(--ink2);">Belum ada file dipilih.</div>
+      <input type="file" id="chatFile" accept=".txt" aria-label="Pilih file export chat WhatsApp (.txt)" />
+      <div id="fileStatus" style="margin-top:8px;font-size:0.88rem;color:var(--ink2);" aria-live="polite">Belum ada file dipilih.</div>
     </div>
     <div id="dyadVerifyBox" class="hidden" style="margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);">
       <div style="font-weight:700;font-size:0.95rem;margin-bottom:4px;">Verifikasi 2 Peserta Utama</div>
@@ -160,6 +161,8 @@
     [nav1, nav2, nav3].forEach((el, idx) => {
       el.classList.toggle('active', idx + 1 === n);
       el.classList.toggle('done', idx + 1 < n);
+      if (idx + 1 === n) el.setAttribute('aria-current', 'step');
+      else el.removeAttribute('aria-current');
     });
   }
   function updateCount() { countEl.textContent = `${document.querySelectorAll('.var-cb:checked').length} variabel dipilih`; }
@@ -202,6 +205,12 @@
   };
   document.getElementById('btnBackTo1').onclick = () => goToStep(1);
   document.getElementById('btnEditVars').onclick = () => goToStep(1);
+  nav1.onclick = () => goToStep(1);
+  nav2.onclick = () => {
+    err1.classList.add('hidden');
+    if (!document.querySelectorAll('.var-cb:checked').length) { err1.textContent = 'Pilih minimal 1 variabel.'; err1.classList.remove('hidden'); return; }
+    goToStep(2);
+  };
   let loadedRawText = '';
   let detectedMinDate = '';
   let detectedMaxDate = '';
