@@ -309,8 +309,8 @@
   </section>
 </div>
 
-<script src="./analyzer.js?v=20261205n"></script>
-<script src="./exporters.js?v=20261205n"></script>
+<script src="./analyzer.js?v=20261206a"></script>
+<script src="./exporters.js?v=20261206a"></script>
 <script>
 (function () {
   function escHtml(val) {
@@ -343,6 +343,7 @@
   let lastSummary = null;
   let lastResults = null;
   let lastSocial = null;
+  let lastPngTheme = "paper";
   let loadedRawText = "";
   let cachedRawRecords = null;
   let loadedFileName = "";
@@ -578,10 +579,14 @@
         lastSocial = buildSocialSummary(lastSummary, results);
 
         socialCard.classList.remove("hidden");
+        const funFactHtml = lastSocial.funFact
+          ? `<div style="margin:0 0 14px;padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:#92400E;font-size:0.86rem;font-weight:500;">${escHtml(lastSocial.funFact)}</div>`
+          : "";
         socialCard.innerHTML = `
-          <div style="font-size:0.78rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Julukan Gaya Obrolan</div>
+          <div style="font-size:0.78rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Chat Wrapped · Julukan Gaya Obrolan</div>
           <h3 style="margin:0 0 6px;font-size:1.35rem;">${escHtml(lastSocial.archetype)}</h3>
-          <p style="margin:0 0 14px;color:var(--ink2);font-size:0.94rem;">${escHtml(lastSocial.subtitle)}</p>
+          <p style="margin:0 0 12px;color:var(--ink2);font-size:0.94rem;">${escHtml(lastSocial.subtitle)}</p>
+          ${funFactHtml}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start;">
             <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;">
               <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Pertanyaan Seru buat Dibahas Bareng</div>
@@ -593,24 +598,42 @@
             <div style="text-align:center;">
               <img id="shareCardPreview" alt="Preview Kartu Shareable" style="width:100%;max-width:260px;border-radius:12px;border:1px solid var(--line);display:none;margin:0 auto 10px;" />
               <div id="shareCardLoading" aria-live="polite" style="font-size:0.82rem;color:var(--muted);">Menyiapkan preview kartu...</div>
+              <div style="display:flex;justify-content:center;gap:6px;margin-top:8px;" class="no-print">
+                <button type="button" class="btn-ghost" id="btnThemePaper" style="min-height:36px;padding:6px 10px;font-size:0.78rem;">Warm Paper</button>
+                <button type="button" class="btn-ghost" id="btnThemeWrapped" style="min-height:36px;padding:6px 10px;font-size:0.78rem;">Wrapped Gelap</button>
+              </div>
             </div>
           </div>
         `;
-        if (shareCardObjectUrl) {
-          URL.revokeObjectURL(shareCardObjectUrl);
-          shareCardObjectUrl = null;
-        }
-        generateShareCardPngBlob(lastSocial).then((blob) => {
-          const img = document.getElementById("shareCardPreview");
-          const msg = document.getElementById("shareCardLoading");
-          if (blob && img) {
-            if (shareCardObjectUrl) URL.revokeObjectURL(shareCardObjectUrl);
-            shareCardObjectUrl = URL.createObjectURL(blob);
-            img.src = shareCardObjectUrl;
-            img.style.display = "block";
-            if (msg) msg.style.display = "none";
+        function renderSharePreview() {
+          if (shareCardObjectUrl) {
+            URL.revokeObjectURL(shareCardObjectUrl);
+            shareCardObjectUrl = null;
           }
-        });
+          generateShareCardPngBlob(lastSocial, lastPngTheme).then((blob) => {
+            const img = document.getElementById("shareCardPreview");
+            const msg = document.getElementById("shareCardLoading");
+            if (blob && img) {
+              if (shareCardObjectUrl) URL.revokeObjectURL(shareCardObjectUrl);
+              shareCardObjectUrl = URL.createObjectURL(blob);
+              img.src = shareCardObjectUrl;
+              img.style.display = "block";
+              if (msg) msg.style.display = "none";
+            }
+          });
+        }
+        renderSharePreview();
+        const btnThemePaper = document.getElementById("btnThemePaper");
+        const btnThemeWrapped = document.getElementById("btnThemeWrapped");
+        if (btnThemePaper && btnThemeWrapped) {
+          const syncThemeBtns = () => {
+            btnThemePaper.style.borderColor = lastPngTheme === "paper" ? "var(--accent)" : "var(--line)";
+            btnThemeWrapped.style.borderColor = lastPngTheme === "wrapped" ? "var(--accent)" : "var(--line)";
+          };
+          syncThemeBtns();
+          btnThemePaper.onclick = () => { lastPngTheme = "paper"; syncThemeBtns(); renderSharePreview(); };
+          btnThemeWrapped.onclick = () => { lastPngTheme = "wrapped"; syncThemeBtns(); renderSharePreview(); };
+        }
         const btnCopy = document.getElementById("btnCopyPrompts");
         if (btnCopy) {
           btnCopy.onclick = () => {
@@ -694,7 +717,7 @@
 
   document.getElementById("btnDlPng").onclick = async () => {
     if (!lastSocial || !lastSummary) return;
-    const blob = await generateShareCardPngBlob(lastSocial);
+    const blob = await generateShareCardPngBlob(lastSocial, lastPngTheme);
     if (blob) triggerDownload(blob, `${lastSummary.stem}_kartu_share.png`);
   };
   document.getElementById("btnDlHtml").onclick = () => {

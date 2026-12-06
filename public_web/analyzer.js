@@ -1081,37 +1081,61 @@
     const resp = byKey.responsiveness_closeness && byKey.responsiveness_closeness.findings;
     const humor = byKey.shared_humor_affection && byKey.shared_humor_affection.findings;
     const dw = byKey.demand_withdraw_dry_text && byKey.demand_withdraw_dry_text.findings;
+    const dt = byKey.double_text && byKey.double_text.findings;
     const rt = byKey.response_time;
+    const rtVals = rt && rt.findings ? Object.values(rt.findings) : [];
+    const isFastReply = rtVals.length > 0 && rtVals.every((v) => Number(v.median_minutes || 0) <= 2);
 
-    let archetype = "Duo Cerita Sehari-hari";
-    let subtitle = "Punya ritme obrolan khas yang terus tumbuh bareng waktu.";
-    if (humor && humor.reciprocal_laughter_count >= 10 && conflict && conflict.positive_negative_ratio >= 4) {
-      archetype = "Duo Penuh Humor & Adem";
-      subtitle = "Ketawa bareng jalan terus dan tabungan momen hangatnya jauh lebih banyak daripada tegangnya.";
-    } else if (conflict && conflict.positive_negative_ratio >= 5 && lsm && lsm.overall_lsm >= 0.85) {
-      archetype = "Duo Sefrekuensi & Adem";
-      subtitle = "Gaya ngetiknya nyambung banget dan tabungan momen hangatnya jauh lebih banyak daripada tegangnya.";
-    } else if (conflict && conflict.repair_attempt_rate_pct !== null && conflict.repair_attempt_rate_pct >= 70) {
-      archetype = "Jago Cooling Down & Baikan";
-      subtitle = "Boleh sesekali beda pendapat, tapi selalu ada yang cepet nurunin gengsi buat baikan.";
-    } else if (resp && resp.overall_responsiveness_pct >= 75) {
-      archetype = "Selalu Hadir Pas Dibutuhin";
-      subtitle = "Paling peka nangkep cerita dan keluhan kecil pasangan tanpa cuma lewat basa-basi.";
+    let archetype = "Partner Cerita Paling Konsisten";
+    let subtitle = "Punya ritme obrolan sendiri yang pelan-pelan tumbuh bareng waktu dan rutinitas harian.";
+    if (humor && humor.reciprocal_laughter_count >= 10 && conflict && conflict.positive_negative_ratio >= 3) {
+      archetype = "Grup Komedi Berdua";
+      subtitle = "Apa aja diketik, ujung-ujungnya tetap ketawa bareng. Tabungan momen hangat kalian jauh di atas tegangnya.";
+    } else if (lsm && lsm.overall_lsm >= 0.85 && conflict && conflict.positive_negative_ratio >= 4) {
+      archetype = "Satu Otak, Dua HP";
+      subtitle = "Tanpa janjian, pilihan kata dan ritme ngetik kalian nyambung terus—kayak ngobrol sama versi lain diri sendiri.";
+    } else if (conflict && conflict.repair_attempt_rate_pct !== null && conflict.repair_attempt_rate_pct >= 65) {
+      archetype = "Berantem Bentar, Baikan Secepat Kilat";
+      subtitle = "Boleh sesekali beda pendapat, tapi nggak betah lama-lama diem-dieman—selalu ada yang cepat mencairkan suasana.";
+    } else if (conflict && conflict.peak_warm_window && conflict.peak_warm_window.includes("Larut")) {
+      archetype = "Penghuni Jam Larut Malam";
+      subtitle = "Dunia udah tidur, tapi obrolan kalian baru mulai seru-serunya. Jam larut malam jadi ruang cerita paling jujur.";
+    } else if (isFastReply && resp && resp.overall_responsiveness_pct >= 75) {
+      archetype = "Tim Fast-Reply Tanpa Gengsi";
+      subtitle = "Sekali bunyi notifikasi, langsung sahut-sahutan. Nggak pake drama nunggu lama atau sok jual mahal.";
+    } else if (resp && resp.overall_responsiveness_pct >= 80) {
+      archetype = "Safe Space Paling Nyaman";
+      subtitle = "Cerita sekecil apa pun selalu disambut utuh. Obrolan kalian bukan cuma basa-basi, tapi tempat pulang paling aman.";
+    } else if (dt && dt.total_burst_sequences >= 200) {
+      archetype = "Tim Spam Bubble Sejati";
+      subtitle = "Chat kalian jalan kayak ngobrol langsung—nyambung lewat rentetan bubble cepat tanpa nunggu satu paragraf kelar.";
     } else if (lsm && lsm.overall_lsm >= 0.8) {
-      archetype = "Satu Frekuensi Tanpa Sadar";
-      subtitle = "Ritme kata-kata kecil kalian mirip banget, tanda dua orang yang beneran nyimak.";
+      archetype = "Satu Frekuensi Tanpa Briefing";
+      subtitle = "Ritme kata-kata kecil kalian mirip banget, tanda dua orang yang beneran nyimak setiap detail cerita.";
+    } else if (dw && dw.overall_dry_text_pct >= 15) {
+      archetype = "Hemat Energi, Tapi Tetap Ada";
+      subtitle = "Nggak selalu banyak kata di layar, kadang cukup 'ok' atau 'sip' buat bilang aku masih di sini.";
     }
 
     const highlights = [];
-    if (conflict) highlights.push({ label: "Rasio Hangat vs Tegang", value: conflict.negative_messages === 0 ? (conflict.positive_messages > 0 ? "Adem" : "0 : 0") : `${conflict.positive_negative_ratio} : 1` });
-    if (lsm && lsm.available) highlights.push({ label: "Sefrekuensi (LSM)", value: `${Math.round(lsm.overall_lsm * 100)}%` });
-    if (humor) highlights.push({ label: "Tawa Berbalas", value: `${humor.reciprocal_laughter_count}x` });
-    if (resp) highlights.push({ label: "Responsif ke Cerita", value: `${resp.overall_responsiveness_pct}%` });
+    if (conflict) highlights.push({ label: "Rasio Hangat", value: conflict.negative_messages === 0 ? (conflict.positive_messages > 0 ? "Adem" : "0 : 0") : `${conflict.positive_negative_ratio} : 1` });
+    if (lsm && lsm.available) highlights.push({ label: "Sefrekuensi", value: `${Math.round(lsm.overall_lsm * 100)}%` });
+    if (humor) highlights.push({ label: "Ketawa Bareng", value: `${humor.reciprocal_laughter_count}x` });
+    if (resp) highlights.push({ label: "Responsif Cerita", value: `${resp.overall_responsiveness_pct}%` });
     if (dw && highlights.length < 4) highlights.push({ label: "Porsi Dry Text", value: `${dw.overall_dry_text_pct}%` });
-    if (rt && highlights.length < 4) highlights.push({ label: rt.headline_label, value: rt.headline_metric });
+    if (rt && highlights.length < 4) highlights.push({ label: "Kecepatan Nyaut", value: rt.headline_metric });
     if (highlights.length < 2) {
       highlights.push({ label: "Total Pesan", value: String(summary.total_messages || 0) });
       highlights.push({ label: "Periode", value: summary.period || "-" });
+    }
+
+    let funFact = "";
+    if (conflict && conflict.dramatic_playful_messages >= 20) {
+      funFact = `Plot twist: ${conflict.dramatic_playful_messages} pesan pakai 😭 ternyata cuma ekspresi dramatis/bercanda.`;
+    } else if (conflict && conflict.peak_warm_window) {
+      funFact = `Jam favorit ngobrol hangat: ${conflict.peak_warm_window}.`;
+    } else if (dt && dt.total_wait_followup > 0) {
+      funFact = `Ada ${dt.total_wait_followup}x pesan susulan setelah nunggu balasan ≥ 5 menit.`;
     }
 
     const prompts = [];
@@ -1132,6 +1156,7 @@
     return {
       archetype,
       subtitle,
+      funFact,
       period: summary.period || "",
       totalMessages: summary.total_messages || 0,
       highlights: highlights.slice(0, 4),
