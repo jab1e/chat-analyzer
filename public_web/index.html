@@ -583,13 +583,13 @@
           ? `<div style="margin:0 0 14px;padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:#92400E;font-size:0.86rem;font-weight:500;">${escHtml(lastSocial.funFact)}</div>`
           : "";
         socialCard.innerHTML = `
-          <div style="font-size:0.78rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Chat Wrapped · Julukan Gaya Obrolan</div>
+          <div style="font-size:0.78rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Wrapped Obrolan · Vibes Chat</div>
           <h3 style="margin:0 0 6px;font-size:1.35rem;">${escHtml(lastSocial.archetype)}</h3>
           <p style="margin:0 0 12px;color:var(--ink2);font-size:0.94rem;">${escHtml(lastSocial.subtitle)}</p>
           ${funFactHtml}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;align-items:start;">
             <div style="background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;">
-              <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Pertanyaan Seru buat Dibahas Bareng</div>
+              <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Gas Diskusi Yuk</div>
               <ul style="margin:0;padding-left:18px;font-size:0.9rem;color:var(--ink2);">
                 ${lastSocial.prompts.map((q) => `<li style="margin-bottom:6px;">${escHtml(q)}</li>`).join("")}
               </ul>

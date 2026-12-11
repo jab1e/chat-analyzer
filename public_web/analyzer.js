@@ -1079,34 +1079,34 @@
     const isFastReply = rtVals.length > 0 && rtVals.every((v) => v.median_minutes != null && Number(v.median_minutes) <= 2);
 
     let archetype = "Snapshot pola chat";
-    let subtitle = "Ringkasan pola hitungan dari teks ini saja; bukan penilaian kedekatan atau kualitas hubungan.";
+    let subtitle = "Ini cuma angka dari teks chat kalian, bukan penilaian hubungan atau kedekatan beneran.";
     if (humor && humor.reciprocal_laughter_count >= 10) {
-      archetype = "Pola tawa tertulis terdeteksi";
-      subtitle = "Ada beberapa pesan tawa tertulis berurutan menurut aturan hitung. Periksa konteks; ini bukan penilaian suasana hati.";
+      archetype = "Lagi bucin level wkwk";
+      subtitle = "Banyak banget kiriman tawa berantai yang kebaca. Cedekutin konteks — ini cuma angka, bukan bukti bucin ya.";
     } else if (lsm && lsm.overall_lsm >= 0.85 && conflict && conflict.positive_negative_ratio !== null && conflict.positive_negative_ratio >= 4) {
-      archetype = "Kategori kata terpilih serupa";
-      subtitle = "Kategori kata fungsi yang dipilih memiliki proporsi serupa; ini hanya hasil perbandingan frekuensi.";
+      archetype = "Kata-katanya matching parah";
+      subtitle = "Gaya bahasa kalian mirip — tapi ini cuma angka dari hitungan kata, bukan bukti kalian jodoh.";
     } else if (conflict && conflict.repair_attempt_rate_pct !== null && conflict.repair_attempt_rate_pct >= 65) {
-      archetype = "Frasa tindak lanjut terdeteksi";
-      subtitle = "Aturan teks menemukan frasa yang ditandai setelah rangkaian pesan; ini tidak membuktikan permintaan maaf atau rekonsiliasi berhasil.";
+      archetype = "Kalian tukang minta maaf ya?";
+      subtitle = "Banyak kiriman yang ditandai kayak pola minta maaf atau baikan — konteksnya belum dicek, ya.";
     } else if (conflict && conflict.peak_warm_window && conflict.peak_warm_window.includes("Larut")) {
-      archetype = "Penanda positif lebih sering malam hari";
-      subtitle = "Hitungan kecocokan leksikal paling tinggi ada di kelompok jam malam; jumlah dan konteks pesan tetap perlu ditinjau.";
+      archetype = "Chat malem emang vibes-nya oke";
+      subtitle = "Angka positif paling tinggi muncul di jam-jam malam. Tapi tetap cuma angka, bukan bukti.";
     } else if (isFastReply && resp && resp.overall_responsiveness_pct >= 75) {
-      archetype = "Jeda balasan terukur singkat";
-      subtitle = "Median jeda berbalas yang terukur singkat; ini tidak menjelaskan alasan atau kecocokan respons.";
+      archetype = "Responnya gegas abis";
+      subtitle = "Median jeda chat你们 kecil. Cepat bukan berarti deep, tapi ya lumayan.";
     } else if (resp && resp.overall_responsiveness_pct >= 80) {
-      archetype = "Balasan dalam jendela aturan";
-      subtitle = "Banyak pesan berbagi diikuti pesan lain dalam jendela hitung; makna dan kecocokannya belum dinilai.";
+      archetype = "Saling respon parah kalian";
+      subtitle = "Banyak kiriman yang langsung dibalas. Ini cuma angka pola, bukan bukti kedekatan.";
     } else if (dt && dt.total_burst_sequences >= 200) {
-      archetype = "Rangkaian pesan berurutan";
-      subtitle = "Ada banyak rangkaian beberapa pesan dari pengirim yang sama sebelum balasan; ini hanya pola urutan.";
+      archetype = "Kiriman nge-burst kayak notifikasi";
+      subtitle = "Banyak banget rangkaian chat beruntun. Gaya ngetik aja, bukan bukti semangat.";
     } else if (lsm && lsm.overall_lsm >= 0.8) {
-      archetype = "Proporsi kategori kata serupa";
-      subtitle = "Kategori kata terpilih memiliki frekuensi relatif serupa; tidak mengukur kedekatan atau saling memahami.";
+      archetype = "Word choice-nya mirip juga";
+      subtitle = "Kategori kata yang dipake berdua mirip — angka doang, bukan bukti paham sama lain.";
     } else if (dw && dw.overall_dry_text_pct >= 15) {
-      archetype = "Pesan cocok pola singkat";
-      subtitle = "Sebagian pesan cocok dengan daftar pola pendek; alasan atau nada di baliknya tidak dapat disimpulkan dari panjang teks.";
+      archetype = "Chat kalian simpen-simpel gitu";
+      subtitle = "Banyak pesan yang cuma satu-dua kata. Tapi teks pendek bukan bukti jutek atau cuek.";
     }
 
     const highlights = [];
@@ -1123,24 +1123,24 @@
 
     let funFact = "";
     if (conflict && conflict.dramatic_playful_messages >= 20) {
-      funFact = `${conflict.dramatic_playful_messages} pesan cocok dengan aturan emoji dramatis; periksa konteksnya.`;
+      funFact = `${conflict.dramatic_playful_messages} pesan dapet label "emoji drama" — iya beneran dramatis ato cuma gaya ngetik, cek sendiri ya.`;
     } else if (conflict && conflict.peak_warm_window) {
-      funFact = `Penanda positif paling banyak muncul pada kelompok waktu ${conflict.peak_warm_window}.`;
+      funFact = `Vibes paling banyak nongol pas ${conflict.peak_warm_window} — jam segitu emang paling rame.`;
     } else if (dt && dt.total_wait_followup > 0) {
-      funFact = `Ada ${dt.total_wait_followup}x pesan susulan setelah nunggu balasan ≥ 5 menit.`;
+      funFact = `Ada ${dt.total_wait_followup}x double-text abis nunggu ≥ 5 menit — sabar juga ya.`;
     }
 
     const prompts = [];
     if (conflict && conflict.peak_tense_window) {
-      prompts.push(`Daftar penanda negatif paling sering cocok pada kelompok waktu ${conflict.peak_tense_window}. Apakah contoh pesannya menunjukkan pola yang bermakna bagimu?`);
+      prompts.push(`Paling banyak negatif vibes di ${conflict.peak_tense_window}. Spill dong contoh pesannya — ada pola nggak?`);
     }
     if (conflict && conflict.repair_by_sender) {
-      prompts.push("Periksa beberapa contoh frasa tindak lanjut yang ditandai. Apakah konteksnya memang permintaan maaf atau upaya memperbaiki percakapan?");
+      prompts.push("Cek beberapa chat yang ditandainya. Itu beneran minta maaf ato cuma gaya ngetik?");
     }
     if (lsm && lsm.available) {
-      prompts.push(`Skor kemiripan kategori kata terpilih ${Math.round(lsm.overall_lsm * 100)}%. Kategori mana yang paling banyak berkontribusi pada hitungan ini?`);
+      prompts.push(`Kata kalian mirip ${Math.round(lsm.overall_lsm * 100)}%. Menurut kamu, kategori kata mana yang paling ngasih andil?`);
     }
-    prompts.push("Bagian mana dari ringkasan hitungan ini yang sesuai atau tidak sesuai dengan pengalamanmu?");
+    prompts.push("Mana aja bagian yang relate sama kalian, mana yang gak? Gaskeun diskusinya.");
 
     return {
       archetype,

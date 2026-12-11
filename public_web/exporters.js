@@ -117,7 +117,7 @@
     const ctxPills = [];
     if (f.relational_friction_messages != null) ctxPills.push(`Pesan bertanda negatif: ${esc(f.relational_friction_messages)}`);
     if (f.external_stress_messages) ctxPills.push(`Pesan cocok aturan konteks eksternal: ${esc(f.external_stress_messages)}`);
-    if (f.dramatic_playful_messages) ctxPills.push(`Pesan cocok aturan emoji dramatis: ${esc(f.dramatic_playful_messages)}`);
+    if (f.dramatic_playful_messages) ctxPills.push(`Pesan yang dapet label emoji drama: ${esc(f.dramatic_playful_messages)}`);
     const ctxLine = ctxPills.length
       ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(28,25,23,0.08);font-size:0.78rem;color:#57534E;">Kategori hitungan heuristik: ${ctxPills.join(" · ")}</div>`
       : "";
