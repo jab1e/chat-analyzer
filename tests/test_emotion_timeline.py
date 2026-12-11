@@ -592,7 +592,7 @@ def test_m7_report_empty_positive_legacy_and_caveat_line_595():
     assert "belum memenuhi jumlah atau ambang sampel operasional minimal" in md_empty
     assert "relatif sehat" not in md_empty
     assert "Akurasi ~60-70%" not in md_empty
-    assert "Belum ada studi validasi akurasi pada kamus leksikal ini" in md_empty
+    assert "hitungan kata & emoji, bukan perasaan beneran" in md_empty
 
     # Positive trend report
     pos_msgs = (
@@ -803,7 +803,7 @@ def test_finding1_equal_month_ols_weighting_metadata_and_report_caveat():
     md = _render_report([res], msgs)
     assert "equal_month_weight" in md
     assert "diberi bobot yang sama" in md
-    assert "tanpa memandang volume pesan bulanan" in md
+    assert "bulan yang chat-nya lebih banyak tidak otomatis lebih dominan" in md
 
 
 def test_finding2_mixed_tz_response_time_skipped_pairs_tracked_and_reported():
