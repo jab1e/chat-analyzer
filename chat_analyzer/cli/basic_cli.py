@@ -634,7 +634,12 @@ class ReportGenerator:
         "Mencari Validasi Emosional": AnalysisKey.VALIDATION_SEEKING,
         "Kecenderungan Pencarian Validasi Emosional": AnalysisKey.VALIDATION_SEEKING,
         "Kirim Ulang Tanpa Balasan (Double Text)": AnalysisKey.DOUBLE_TEXT,
+        "Timeline Emosi": AnalysisKey.EMOTION_TIMELINE,
         "Tren Emosi (Heuristik Leksikal)": AnalysisKey.EMOTION_TIMELINE,
+        "Responsivitas Emosional & Keakraban (Bids & Peak-End)": AnalysisKey.RESPONSIVENESS_CLOSENESS,
+        "Linguistic Style Matching (Sinkronisasi Gaya Bahasa)": AnalysisKey.LINGUISTIC_STYLE_MATCHING,
+        "Dry Text & Pola Kejar-Tarik (Demand-Withdraw)": AnalysisKey.DEMAND_WITHDRAW_DRY_TEXT,
+        "Humor Bersama & Kehangatan Ringan": AnalysisKey.SHARED_HUMOR_AFFECTION,
     }
 
     def __init__(self, results: List[AnalysisResult], parser: ChatParser, language: str = 'id'):

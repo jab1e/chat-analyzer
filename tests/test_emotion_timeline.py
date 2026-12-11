@@ -93,7 +93,7 @@ def test_empty_messages_clean_output_and_no_trailing_space():
     f = res.findings
 
     assert res.key == AnalysisKey.EMOTION_TIMELINE
-    assert res.name == "Timeline Emosi"
+    assert res.name == "Tren Emosi (Heuristik Leksikal)"
     assert f["timeline"] == []
     assert f["trend"] == "Data tidak cukup untuk tren bulanan"
     assert f["trend_direction"] is None
