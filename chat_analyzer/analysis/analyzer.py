@@ -993,7 +993,7 @@ class ChatAnalyzer:
 
         return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.EMOTION_TIMELINE,
-            name="Timeline Emosi",
+            name="Tren Emosi (Heuristik Leksikal)",
             description=(
                 "Frekuensi kemunculan sinyal leksikal positif/negatif per bulan berbasis kamus terbatas "
                 "(sinyal teks teramati bukan pengukuran keadaan emosi nyata)"
@@ -1162,7 +1162,7 @@ class ChatAnalyzer:
         if overall_data is None:
             return AnalysisResult(
                 key=AnalysisKey.LINGUISTIC_STYLE_MATCHING,
-                name="Linguistic Style Matching (Sinkronisasi Gaya Bahasa)",
+                name="Kemiripan Kata Fungsi",
                 description="Mengukur keselarasan penggunaan kata fungsi antar dua peserta (Gonzales et al., 2010; Ireland & Henderson, 2014).",
                 findings={"available": False, "reason": "requires_exactly_two_active_participants", "participants": self.participants},
                 insight="LSM membutuhkan tepat 2 peserta aktif dengan pesan teks yang cukup untuk dibandingkan.",
@@ -1210,7 +1210,7 @@ class ChatAnalyzer:
         )
         return AnalysisResult(
             key=AnalysisKey.LINGUISTIC_STYLE_MATCHING,
-            name="Linguistic Style Matching (Sinkronisasi Gaya Bahasa)",
+            name="Kemiripan Kata Fungsi",
             description="Mengukur keselarasan penggunaan kata fungsi antar dua peserta (Gonzales et al., 2010; Ireland & Henderson, 2014).",
             findings=findings,
             insight=insight,

@@ -129,7 +129,7 @@ VARIABLE_CATALOG: Tuple[VariableDefinition, ...] = (
     ),
     VariableDefinition(
         key=AnalysisKey.LINGUISTIC_STYLE_MATCHING,
-        name="Linguistic Style Matching (Sinkronisasi Gaya Bahasa)",
+        name="Kemiripan Kata Fungsi",
         category="Keakraban & Sinkronisasi",
         description="Mengukur seberapa selaras penggunaan kata fungsi (kata ganti, preposisi, konjungsi, negasi) antar pasangan sebagai indikator keterlibatan & keakraban psikologis.",
         scientific_basis="Synchrony kata fungsi mencerminkan atensi bersama dan kedekatan relasional.",
@@ -151,7 +151,7 @@ VARIABLE_CATALOG: Tuple[VariableDefinition, ...] = (
     ),
     VariableDefinition(
         key=AnalysisKey.EMOTION_TIMELINE,
-        name="Timeline Emosi & Pergeseran Afek Bulanan",
+        name="Tren Emosi (Heuristik Leksikal) & Pergeseran Afek Bulanan",
         category="Konflik & Perbaikan",
         description="Melacak tren ekspresi emosi positif dan negatif per bulan untuk melihat periode hangat vs periode tegang.",
         scientific_basis="Pelacakan longitudinal afek dalam komunikasi termediasi teks.",

@@ -30,7 +30,7 @@ class ReportGenerator:
         "Mencari Validasi Emosional": AnalysisKey.VALIDATION_SEEKING,
         "Kecenderungan Pencarian Validasi Emosional": AnalysisKey.VALIDATION_SEEKING,
         "Kirim Ulang Tanpa Balasan (Double Text)": AnalysisKey.DOUBLE_TEXT,
-        "Timeline Emosi": AnalysisKey.EMOTION_TIMELINE,
+        "Tren Emosi (Heuristik Leksikal)": AnalysisKey.EMOTION_TIMELINE,
     }
 
     def __init__(self, results: List[AnalysisResult], parser: ChatParser, language: str = 'id'):
