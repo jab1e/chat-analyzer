@@ -101,7 +101,7 @@ chat-analyzer/
 
 ## 6. High-Level Existing Limitations
 
-- **Broken report & CLI wiring** due to renamed `AnalysisResult.name` values (`Pola Komunikasi Relasional (Deskriptif, Heuristik)` vs `"Klasifikasi Status Hubungan"`, and `Kecenderungan Pencarian Validasi Emosional` vs `"Mencari Validasi Emosional"`).
+- **Broken report & CLI wiring** due to renamed `AnalysisResult.name` values (`Pola Komunikasi Relasional (Deskriptif, Heuristik)` vs legacy `"Klasifikasi Status Hubungan"`, and `Hitungan Frasa Pola Konfirmasi` (formerly `"Kecenderungan Pencarian Validasi Emosional"`) vs legacy `"Mencari Validasi Emosional"`).
 - **Non-functional `--lang en` flag**: `lang` is stored on `ReportGenerator` but never checked; all output is hardcoded Indonesian.
 - **Naive conversation modeling**: no session/episode segmentation; every sender switch is counted as both a response and an initiation.
 - **Fragile regex-only parser**: fails on 12-hour AM/PM exports, US `MM/DD/YYYY` dates, Unicode directional marks, or sender names containing `:`.

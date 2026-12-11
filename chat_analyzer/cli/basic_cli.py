@@ -452,7 +452,7 @@ class ChatAnalyzer:
 
         return AnalysisResult(
             key=AnalysisKey.VALIDATION_SEEKING,
-            name="Mencari Validasi Emosional",
+            name="Hitungan Frasa Pola Konfirmasi",
             description="Kebutuhan berulang akan konfirmasi cinta/perhatian/komitmen",
             findings=findings,
             insight=insight,

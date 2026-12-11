@@ -94,7 +94,7 @@ Complete inventory of every metric implemented in `chat_analyzer_enhanced.py` (a
 - **Denominator:** `len(sender_msgs)`.
 - **Edge Cases & Bugs:**
   - **CONFIRMED BUG (Wrong CI formula):** Line 997 computes `1.96 * sqrt(count / n)` = `1.96 * sqrt(p)`, omitting `(1 - p)` and `/ n`! For `p = 0.1`, this outputs `0.62` regardless of whether `N = 10` or `N = 10,000`!
-  - **CONFIRMED BUG (Report omission):** Result `name` is `"Kecenderungan Pencarian Validasi Emosional"`, which does not match `ReportGenerator`'s `"Mencari Validasi Emosional"` check.
+  - **CONFIRMED BUG (Report omission):** Result `name` is `"Kecenderungan Pencarian Validasi Emosional"` (now `"Hitungan Frasa Pola Konfirmasi"`), which does not match `ReportGenerator`'s legacy `"Mencari Validasi Emosional"` check.
 - **Validation Status:** **BROKEN**.
 
 ---
@@ -137,6 +137,6 @@ Complete inventory of every metric implemented in `chat_analyzer_enhanced.py` (a
   - `ci_95 = 1.96 * sqrt(conf * (1 - conf) / n_messages)`.
 - **Expected Mathematical Definition:** Heuristic score is not a binomial proportion over `n_messages`; treating `best_score / sum(scores)` as `p` in a binomial CI over message count is statistically invalid.
 - **Edge Cases & Bugs:**
-  - `name` mismatch (`"Pola Komunikasi Relasional (Deskriptif, Heuristik)"` vs `"Klasifikasi Status Hubungan"`) breaks `ReportGenerator`, `--no-stage`, `DeepResearcher`, and `test_chat_analyzer.py`.
+  - `name` mismatch (`"Pola Komunikasi Relasional (Deskriptif, Heuristik)"` vs legacy `"Klasifikasi Status Hubungan"`) breaks `ReportGenerator`, `--no-stage`, `DeepResearcher`, and `test_chat_analyzer.py`.
   - `RelationshipClassifier._compute_metrics` hardcodes 3 validation patterns instead of 6 used in `ChatAnalyzer.analyze_validation_seeking`.
 - **Validation Status:** **BROKEN**.

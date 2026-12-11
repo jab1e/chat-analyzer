@@ -9,8 +9,8 @@ All issues are classified as **CONFIRMED** (directly verified in source code), *
 - **Severity:** **Critical (P0)**
 - **Evidence:**
   - `chat_analyzer_enhanced.py:1193` returns `name="Pola Komunikasi Relasional (Deskriptif, Heuristik)"`.
-  - `chat_analyzer_enhanced.py:1010` returns `name="Kecenderungan Pencarian Validasi Emosional"`.
-  - `ReportGenerator.generate()` checks `r.name == "Klasifikasi Status Hubungan"` (`1277, 1337, 1452, 1512`) and `r.name == "Mencari Validasi Emosional"` (`1411, 1541`).
+  - `chat_analyzer_enhanced.py:1010` returns `name="Kecenderungan Pencarian Validasi Emosional"` (currently `"Hitungan Frasa Pola Konfirmasi"` in `chat_analyzer/analysis/analyzer.py:716`).
+  - `ReportGenerator.generate()` checks legacy `r.name == "Klasifikasi Status Hubungan"` (`1277, 1337, 1452, 1512`) and `r.name == "Mencari Validasi Emosional"` (`1411, 1541`).
   - `main()` (`1850`) and `chat_analyzer_privacy.py:207` check `r.name != "Klasifikasi Status Hubungan"`.
   - `test_chat_analyzer.py:238` checks `r.name == "Klasifikasi Status Hubungan"` and silently skips assertions when `None`.
   - `DeepResearcher.get_comprehensive_evidence()` (`231-242`) uses 6 outdated keys (`'Response Time'`, `'Pertanyaan'`, `'Repetisi & Validasi'`, `'Double Text'`, `'Klasifikasi Status Hubungan'`, etc.).

@@ -7,7 +7,7 @@
 
 ## 1. Problem Summary & Root Cause
 
-`AnalysisResult` previously used `.name` as both a human-readable Indonesian display title and a machine-readable dispatch key. When display titles were updated to `"Pola Komunikasi Relasional (Deskriptif, Heuristik)"` and `"Kecenderungan Pencarian Validasi Emosional"`, downstream consumers (`ReportGenerator.generate()`, `--no-stage`, `DeepResearcher.get_comprehensive_evidence()`, and `TestConfidenceScoreDisclaimers`) continued comparing against legacy strings (`"Klasifikasi Status Hubungan"`, `"Mencari Validasi Emosional"`, etc.), silently skipping report sections, disabling `--no-stage`, dropping 6 of 9 deep-research mappings, and making `TestConfidenceScoreDisclaimers` pass vacuously.
+`AnalysisResult` previously used `.name` as both a human-readable Indonesian display title and a machine-readable dispatch key. When display titles were updated to `"Pola Komunikasi Relasional (Deskriptif, Heuristik)"` and `"Kecenderungan Pencarian Validasi Emosional"` (now `"Hitungan Frasa Pola Konfirmasi"`), downstream consumers (`ReportGenerator.generate()`, `--no-stage`, `DeepResearcher.get_comprehensive_evidence()`, and `TestConfidenceScoreDisclaimers`) continued comparing against legacy strings (`"Klasifikasi Status Hubungan"`, `"Mencari Validasi Emosional"`, etc.), silently skipping report sections, disabling `--no-stage`, dropping 6 of 9 deep-research mappings, and making `TestConfidenceScoreDisclaimers` pass vacuously.
 
 ---
 
