@@ -118,12 +118,12 @@ class VariableDefinition:
 VARIABLE_CATALOG: Tuple[VariableDefinition, ...] = (
     VariableDefinition(
         key=AnalysisKey.CONFLICT_REPAIR_RATIO,
-        name="Rasio Afek Positif–Negatif & Perbaikan Konflik",
+        name="Hitungan Penanda Kata & Emoji",
         category="Konflik & Perbaikan",
-        description="Mengukur keseimbangan ekspresi positif vs negatif (benchmark Gottman 5:1 vs 0.8:1), episode konflik, upaya perbaikan (repair attempts), dan pemulihan pascakonflik.",
-        scientific_basis="Teori keseimbangan afek dan mekanisme repair/rebound dalam interaksi pasangan.",
-        citation="Gottman & Levenson (2004/1999); Meunier & Bumberry (2017); Gottman & Tabares (2017)",
-        doi="10.1111/j.1545-5300.1999.00143.x",
+        description="Hitungan eksperimental kecocokan leksikal positif/negatif dan rangkaian pesan berbasis aturan; tidak mengukur afek, konflik, atau kualitas hubungan.",
+        scientific_basis="Belum divalidasi sebagai ukuran konstruk hubungan.",
+        citation="",
+        doi="",
         default_enabled=True,
         focus_conflict_closeness=True,
     ),

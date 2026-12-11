@@ -5,19 +5,19 @@
   const VARIABLE_CATALOG = [
     {
       key: "conflict_repair_ratio",
-      name: "Hangat vs Tegang (dan Cara Baikan)",
+      name: "Hitungan Penanda Kata & Emoji",
       category: "Konflik & Perbaikan",
-      description: "Ngintip perbandingan momen manis vs lagi kesel, plus gimana kalian berdua baikan setelah beda pendapat.",
-      citation: "Gottman & Levenson (2004/1999); Meunier & Bumberry (2017); Gottman & Tabares (2017)",
-      doi: "10.1111/j.1545-5300.1999.00143.x",
+      description: "Menghitung pesan yang cocok dengan daftar kata/emoji positif dan negatif. Ini indikator leksikal eksperimental, bukan pengukur emosi, konflik, atau kualitas hubungan.",
+      citation: "",
+      doi: "",
       default_enabled: true,
       focus_conflict_closeness: true
     },
     {
       key: "linguistic_style_matching",
-      name: "Seberapa Sefrekuensi Gaya Ngetik Kalian?",
-      category: "Keakraban & Sinkronisasi",
-      description: "Tanpa sadar, orang yang lagi nyambung sering pakai kata kecil yang mirip. Ini ngukur seberapa sinkron ritme bahasa kalian.",
+      name: "Kemiripan Kata Fungsi",
+      category: "Pola Bahasa",
+      description: "Menghitung kemiripan penggunaan kata fungsi. Skor tidak membuktikan kedekatan atau sinkronisasi hubungan.",
       citation: "Gonzales, Hancock, & Pennebaker (2010) dalam Ireland & Henderson (2014); Gonzales & Hancock (2011)",
       doi: "10.1111/ncmr.12025",
       default_enabled: true,
@@ -25,9 +25,9 @@
     },
     {
       key: "responsiveness_closeness",
-      name: "Hadir Nggak Pas Pasangan Lagi Cerita?",
-      category: "Keakraban & Sinkronisasi",
-      description: "Nggak cuma 'udah makan belum?', ini ngelihat seberapa nyambung pasangan nangkep cerita atau keluhan kecilmu.",
+      name: "Balasan dalam Jendela Aturan",
+      category: "Pola Respons",
+      description: "Menghitung balasan yang cocok dengan aturan heuristik setelah pesan tertentu; tidak menilai pemahaman, dukungan, atau kualitas balasan.",
       citation: "Reis & Shaver (1988); Gable et al. (2004); De Netto et al. (2026)",
       doi: "10.1037/0022-3514.87.2.228",
       default_enabled: true,
@@ -35,9 +35,9 @@
     },
     {
       key: "emotion_timeline",
-      name: "Naik-Turun Suasana Chat per Bulan",
+      name: "Tren Hitungan Penanda Kata/Emoji",
       category: "Konflik & Perbaikan",
-      description: "Biar kelihatan bulan mana obrolan kalian paling adem dan bulan mana yang lagi banyak ujiannya.",
+      description: "Menampilkan perubahan hitungan kecocokan leksikal dari waktu ke waktu; bukan tren suasana atau konflik.",
       citation: "Christensen & Malae (2026); Hampel & Dailey (2010)",
       doi: "10.1177/0093650210362678",
       default_enabled: true,
@@ -45,11 +45,11 @@
     },
     {
       key: "validation_seeking",
-      name: "Butuh Ditenangin & Kepastian Perasaan",
-      category: "Konflik & Perbaikan",
-      description: "Ngelihat seberapa sering muncul pertanyaan buat mastiin perasaan atau rasa aman di hubungan.",
-      citation: "Freedman et al. (2020); Riggs (2010)",
-      doi: "10.3390/ijerph17031116",
+      name: "Hitungan Kecocokan Frasa",
+      category: "Pola Bahasa",
+      description: "Menghitung pesan yang cocok dengan pola frasa tertentu; ini bukan ukuran tervalidasi atas kebutuhan emosional atau niat.",
+      citation: "",
+      doi: "",
       default_enabled: true,
       focus_conflict_closeness: true
     },
@@ -85,9 +85,9 @@
     },
     {
       key: "question_patterns",
-      name: "Seberapa Kepo & Peduli Lewat Pertanyaan",
+      name: "Hitungan Pertanyaan",
       category: "Pola Komunikasi Dasar",
-      description: "Mengukur seberapa sering kalian saling lempar pertanyaan buat ngikutin keseharian masing-masing.",
+      description: "Menghitung pesan yang terdeteksi sebagai pertanyaan; bukan ukuran kepedulian atau minat.",
       citation: "Linder et al. (2002)",
       doi: "10.1111/1467-9507.00187",
       default_enabled: false,
@@ -97,7 +97,7 @@
       key: "repetition_patterns",
       name: "Kata yang Sering Keulang (Maaf, Yaudah, Sibuk)",
       category: "Pola Komunikasi Dasar",
-      description: "Ngitung frasa yang sering banget muncul di chat. Kadang kata 'yaudah' yang keseringan nyimpen rasa yang belum kelar.",
+      description: "Menghitung pengulangan frasa terpilih; pengulangan tidak menjelaskan maksud atau perasaan di baliknya.",
       citation: "Riggs (2010)",
       doi: "10.1080/10926770903475968",
       default_enabled: false,
@@ -105,9 +105,9 @@
     },
     {
       key: "double_text",
-      name: "Double-Text: Kirim Chat Susulan Sebelum Dibalas",
+      name: "Pesan Berurutan dari Pengirim Sama",
       category: "Pola Komunikasi Dasar",
-      description: "Melihat kebiasaan ngirim pesan beruntun saat pesan sebelumnya belum sempat dibales.",
+      description: "Menghitung rangkaian pesan berurutan sebelum pesan dari peserta lain; tidak memastikan pesan sebelumnya belum dibaca atau dijawab secara makna.",
       citation: "Navarro et al. (2021); Freedman et al. (2020)",
       doi: "10.24310/espsiescpsi.v13i2.9960",
       default_enabled: false,
@@ -115,9 +115,9 @@
     },
     {
       key: "relationship_stage",
-      name: "Potret Besar Dinamika Chat Kalian",
+      name: "Ringkasan Pola Terukur",
       category: "Keakraban & Sinkronisasi",
-      description: "Rangkuman santai keseluruhan obrolan kalian sebagai cermin refleksi bareng, bukan buat nge-judge ya.",
+      description: "Merangkum hitungan deskriptif dari indikator teks; bukan klasifikasi tahap atau kualitas hubungan.",
       citation: "Rathode & Bhad (2023); Christensen & Malae (2026)",
       doi: "10.1111/soc4.70260",
       default_enabled: true,
@@ -125,9 +125,9 @@
     },
     {
       key: "demand_withdraw_dry_text",
-      name: "Dry Text & Pola Kejar-Tarik",
+      name: "Pola Pesan Pendek & Jeda",
       category: "Konflik & Perbaikan",
-      description: "Ngelihat seberapa sering balasan singkat ('y', 'oh', 'ok') muncul dan momen satu pihak ngejar sementara satunya lagi narik diri.",
+      description: "Menghitung pola pesan pendek dan jeda berbasis aturan; tidak menetapkan pola demand-withdraw atau niat menarik diri.",
       citation: "Mosley, Yoshida, & Turner (2025); Pollmann et al. (2020)",
       doi: "10.1111/jmft.70053",
       default_enabled: true,
@@ -135,9 +135,9 @@
     },
     {
       key: "shared_humor_affection",
-      name: "Humor Bersama & Kehangatan Ringan",
+      name: "Penanda Tawa & Afeksi Tertulis",
       category: "Keakraban & Sinkronisasi",
-      description: "Mengukur tawa berbalas (wkwk/haha barengan) dan pesan afeksi hangat yang bikin obrolan nggak terasa kaku.",
+      description: "Menghitung pola tawa dan kata afeksi terpilih; kecocokan teks bukan ukuran humor bersama atau kehangatan.",
       citation: "Hall (2017); Coyne et al. (2011)",
       doi: "10.1111/pere.12183",
       default_enabled: true,
@@ -436,10 +436,6 @@
     const byKey = {};
     const metaMap = new Map(VARIABLE_CATALOG.map((v) => [v.key, v]));
 
-    const lowSampleBase = textMsgs.length < 30
-      ? `Catatan sampel kecil (${textMsgs.length} pesan teks; disarankan >= 30 pesan agar pola lebih stabil).`
-      : null;
-
     function wrap(key, findings, headlineMetric, headlineLabel, tone, insight, recommendation, sampleEvidence, extraLimitations) {
       const meta = metaMap.get(key) || { name: key, description: "", citation: "", doi: "" };
       const lims = [
@@ -455,7 +451,9 @@
         headline_metric: headlineMetric,
         headline_label: headlineLabel,
         tone: tone || "neutral",
-        low_sample_warning: lowSampleBase,
+        low_sample_warning: key === "conflict_repair_ratio" && textMsgs.length === 0
+          ? "Tidak ada pesan teks yang tersedia untuk dihitung."
+          : null,
         limitations: lims,
         findings,
         insight,
@@ -493,7 +491,7 @@
           sentiments.push(0);
         }
       }
-      const ratio = neg > 0 ? +(pos / neg).toFixed(2) : (pos > 0 ? pos : 0);
+      const ratio = neg > 0 ? +(pos / neg).toFixed(2) : null;
       const episodes = [];
       const evidence = [];
       for (let i = 0; i < textMsgs.length; i++) {
@@ -572,40 +570,34 @@
       const sortedRep = Object.entries(repairBySender).sort((a, b) => b[1] - a[1]);
       const topApologizer = sortedRep.length >= 2 && sortedRep[0][1] > sortedRep[1][1] ? sortedRep[0][0] : null;
 
-      const tone = (neg === 0 || ratio >= 5) ? "good" : ratio >= 2 ? "warm" : "caution";
+      const tone = "neutral";
       let extraStory = "";
-      if (peakWarmWindow && peakTenseWindow) {
-        extraStory += ` Obrolan kalian paling sering adem di waktu ${peakWarmWindow}, sementara momen tegang paling sering muncul di jam ${peakTenseWindow}.`;
-      } else if (peakWarmWindow) {
-        extraStory += ` Suasana paling hangat sering muncul di waktu ${peakWarmWindow}.`;
-      }
+      if (peakWarmWindow) extraStory += ` Penanda positif paling banyak terdeteksi pada kelompok waktu ${peakWarmWindow}.`;
+      if (peakTenseWindow) extraStory += ` Penanda negatif paling banyak terdeteksi pada kelompok waktu ${peakTenseWindow}.`;
       if (topApologizer) {
-        extraStory += ` Soal nurunin gengsi buat minta maaf duluan, ${topApologizer} tercatat lebih sering memulai duluan (${repairBySender[topApologizer]}x).`;
+        extraStory += ` Pola frasa tindak lanjut cocok pada ${topApologizer} sebanyak ${repairBySender[topApologizer]} kali; konteksnya belum dinilai.`;
       }
       if (topTenseWords.length >= 2) {
-        extraStory += ` Kata yang sering ikut muncul pas lagi kesel antara lain: ${topTenseWords.join(", ")}.`;
+        extraStory += ` Kata yang sering muncul dalam pesan bertanda negatif: ${topTenseWords.join(", ")}.`;
       }
       if (externalStress > 0 || dramaticPlayful > 0) {
         const partsCtx = [];
-        if (externalStress > 0) partsCtx.push(`${externalStress} curhat fisik/kesibukan luar`);
-        if (dramaticPlayful > 0) partsCtx.push(`${dramaticPlayful} ekspresi dramatis/bercanda (seperti 😭 atau candaan)`);
-        extraStory += ` Supaya nggak salah baca situasi, sistem memisahkan ${partsCtx.join(" dan ")} dari hitungan gesekan relasional (${neg} pesan).`;
+        if (externalStress > 0) partsCtx.push(`${externalStress} pesan cocok dengan aturan konteks eksternal`);
+        if (dramaticPlayful > 0) partsCtx.push(`${dramaticPlayful} pesan cocok dengan aturan ekspresi dramatis`);
+        extraStory += ` Kategori heuristik terpisah dari ${partsCtx.join(" dan ")}.`;
       }
 
-      const insightText = neg === 0 && pos > 0
-        ? `Ada ${pos} pesan bernada hangat di obrolan kalian tanpa satu pun penanda ketegangan yang nyangkut. Kalian kelihatan nyaman menikmati obrolan ringan sehari-hari tanpa banyak gesekan.${extraStory}`
-        : `Bayangin obrolan kalian seperti tabungan kecil: setiap 1 momen yang agak tegang diimbangi sekitar ${ratio} momen hangat (${pos} positif vs ${neg} negatif). ` +
-          (totalEps > 0
-            ? `Dari ${totalEps} momen pas suasana sempat memanas, ${repairRate}% di antaranya langsung disusul langkah buat baikan—tanda kalian sama-sama nggak betah lama-lama diem-dieman.`
-            : `Serunya, nggak ada rangkaian konflik panjang yang kebaca di sini; kalau pun ada kesel sesekali, biasanya cepat reda.`) + extraStory;
+      const ratioText = ratio === null ? "tidak terdefinisi" : `${ratio}:1`;
+      const insightText = `Daftar kata/emoji heuristik cocok pada ${pos} pesan positif dan ${neg} pesan negatif; ${neu} pesan tidak didominasi salah satunya. Rasio hitungan positif:negatif ${ratioText}. ` +
+        `Aturan teks menandai ${totalEps} kemungkinan rangkaian; frasa repair terdeteksi pada ${repairRate === null ? "N/A" : `${repairRate}%`} dan penanda positif lanjutan pada ${reboundRate === null ? "N/A" : `${reboundRate}%`}. Ini bukan verifikasi makna, emosi, konflik, atau keberhasilan repair.${extraStory}`;
       byKey.conflict_repair_ratio = wrap(
         "conflict_repair_ratio",
-        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, relational_friction_messages: neg, external_stress_messages: externalStress, dramatic_playful_messages: dramaticPlayful, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender },
-        neg === 0 ? (pos > 0 ? "Adem (0 tegang)" : "0 : 0") : `${ratio} : 1`,
-        "Rasio Hangat vs Tegang",
-        tone,
+        { positive_messages: pos, negative_messages: neg, neutral_messages: neu, relational_friction_messages: neg, external_stress_messages: externalStress, dramatic_playful_messages: dramaticPlayful, positive_negative_ratio: ratio, conflict_episodes_count: totalEps, repair_attempt_rate_pct: repairRate, post_conflict_rebound_rate_pct: reboundRate, peak_warm_window: peakWarmWindow, peak_tense_window: peakTenseWindow, top_tense_words: topTenseWords, repair_by_sender: repairBySender, limitations: ["Hitungan heuristik kata/emoji, bukan pengukuran emosi, konflik, atau kualitas hubungan.", "Rasio tidak terdefinisi jika tidak ada penanda negatif yang terdeteksi.", "Episode dan repair dideteksi dengan aturan teks/jendela pesan, bukan penilaian makna."] },
+        ratioText,
+        "Rasio hitungan penanda leksikal",
+        "neutral",
         insightText,
-        "Riset Gottman nemuin kalau hubungan yang awet biasanya punya 'tabungan' momen hangat sekitar 5:1. Waktu lagi beda pendapat, hal kecil apa yang biasanya paling cepat bikin suasana kalian mencair lagi?",
+        "Tinjau contoh pesan yang ditandai dalam konteks. Hitungan kata dan emoji ini bukan ukuran afek, stabilitas, konflik, atau kualitas hubungan.",
         evidence
       );
     }
@@ -770,13 +762,13 @@
       byKey.validation_seeking = wrap(
         "validation_seeking",
         { total_validation_messages: total, per_sender: counts },
-        `${total}x`,
-        "Permintaan Kepastian",
-        total <= 3 ? "good" : "warm",
+        `${total} pesan cocok`,
+        "Hitungan Kecocokan Frasa",
+        "neutral",
         total > 0
-          ? `Kadang di tengah hari yang capek atau jarak yang jauh, muncul ${total} pesan yang diam-diam minta kepastian rasa aman. Sesekali butuh ditenangin lewat chat itu manusiawi banget, bukan tanda lemah.`
-          : "Nggak muncul pola pertanyaan berulang yang minta kepastian perasaan. Kalian kelihatan cukup tenang dan yakin satu sama lain.",
-        "Kalau rasa cemas itu lagi muncul, hal sederhana apa dari pasangan yang biasanya paling cepat bikin hati tenang?",
+          ? `${total} pesan cocok dengan pola frasa yang ditentukan. Hitungan ini tidak memastikan maksud atau kebutuhan emosional.`
+          : "Tidak ada pesan yang cocok dengan pola frasa ini. Itu bukan bukti bahwa kebutuhan konfirmasi tidak ada.",
+        "Periksa contoh dan konteks pesan untuk menilai sendiri apakah kecocokan frasa ini relevan.",
         evidence
       );
     }
@@ -915,8 +907,8 @@
         `${sumR}x`,
         "Frasa Berulang",
         "neutral",
-        `Kata-kata yang terus berulang—seperti minta maaf, 'yaudah', atau kabar sibuk (${sumR}x)—sering jadi jejak suasana hati yang nggak sempat terucap panjang.`,
-        "Kalau kata 'yaudah' muncul berkali-kali pas lagi bahas sesuatu, kira-kira ada hal apa yang sebenarnya masih mengganjal tapi belum sempat diobrolin?"
+        `Daftar frasa terpilih muncul ${sumR} kali. Pengulangan saja tidak menunjukkan suasana hati atau maksud.`,
+        "Periksa contoh kemunculan frasa dalam konteks sebelum menyimpulkan artinya."
       );
     }
 
@@ -1084,46 +1076,46 @@
     const dt = byKey.double_text && byKey.double_text.findings;
     const rt = byKey.response_time;
     const rtVals = rt && rt.findings ? Object.values(rt.findings) : [];
-    const isFastReply = rtVals.length > 0 && rtVals.every((v) => Number(v.median_minutes || 0) <= 2);
+    const isFastReply = rtVals.length > 0 && rtVals.every((v) => v.median_minutes != null && Number(v.median_minutes) <= 2);
 
-    let archetype = "Partner Cerita Paling Konsisten";
-    let subtitle = "Punya ritme obrolan sendiri yang pelan-pelan tumbuh bareng waktu dan rutinitas harian.";
-    if (humor && humor.reciprocal_laughter_count >= 10 && conflict && conflict.positive_negative_ratio >= 3) {
-      archetype = "Grup Komedi Berdua";
-      subtitle = "Apa aja diketik, ujung-ujungnya tetap ketawa bareng. Tabungan momen hangat kalian jauh di atas tegangnya.";
-    } else if (lsm && lsm.overall_lsm >= 0.85 && conflict && conflict.positive_negative_ratio >= 4) {
-      archetype = "Satu Otak, Dua HP";
-      subtitle = "Tanpa janjian, pilihan kata dan ritme ngetik kalian nyambung terus—kayak ngobrol sama versi lain diri sendiri.";
+    let archetype = "Snapshot pola chat";
+    let subtitle = "Ringkasan pola hitungan dari teks ini saja; bukan penilaian kedekatan atau kualitas hubungan.";
+    if (humor && humor.reciprocal_laughter_count >= 10) {
+      archetype = "Pola tawa tertulis terdeteksi";
+      subtitle = "Ada beberapa pesan tawa tertulis berurutan menurut aturan hitung. Periksa konteks; ini bukan penilaian suasana hati.";
+    } else if (lsm && lsm.overall_lsm >= 0.85 && conflict && conflict.positive_negative_ratio !== null && conflict.positive_negative_ratio >= 4) {
+      archetype = "Kategori kata terpilih serupa";
+      subtitle = "Kategori kata fungsi yang dipilih memiliki proporsi serupa; ini hanya hasil perbandingan frekuensi.";
     } else if (conflict && conflict.repair_attempt_rate_pct !== null && conflict.repair_attempt_rate_pct >= 65) {
-      archetype = "Berantem Bentar, Baikan Secepat Kilat";
-      subtitle = "Boleh sesekali beda pendapat, tapi nggak betah lama-lama diem-dieman—selalu ada yang cepat mencairkan suasana.";
+      archetype = "Frasa tindak lanjut terdeteksi";
+      subtitle = "Aturan teks menemukan frasa yang ditandai setelah rangkaian pesan; ini tidak membuktikan permintaan maaf atau rekonsiliasi berhasil.";
     } else if (conflict && conflict.peak_warm_window && conflict.peak_warm_window.includes("Larut")) {
-      archetype = "Penghuni Jam Larut Malam";
-      subtitle = "Dunia udah tidur, tapi obrolan kalian baru mulai seru-serunya. Jam larut malam jadi ruang cerita paling jujur.";
+      archetype = "Penanda positif lebih sering malam hari";
+      subtitle = "Hitungan kecocokan leksikal paling tinggi ada di kelompok jam malam; jumlah dan konteks pesan tetap perlu ditinjau.";
     } else if (isFastReply && resp && resp.overall_responsiveness_pct >= 75) {
-      archetype = "Tim Fast-Reply Tanpa Gengsi";
-      subtitle = "Sekali bunyi notifikasi, langsung sahut-sahutan. Nggak pake drama nunggu lama atau sok jual mahal.";
+      archetype = "Jeda balasan terukur singkat";
+      subtitle = "Median jeda berbalas yang terukur singkat; ini tidak menjelaskan alasan atau kecocokan respons.";
     } else if (resp && resp.overall_responsiveness_pct >= 80) {
-      archetype = "Safe Space Paling Nyaman";
-      subtitle = "Cerita sekecil apa pun selalu disambut utuh. Obrolan kalian bukan cuma basa-basi, tapi tempat pulang paling aman.";
+      archetype = "Balasan dalam jendela aturan";
+      subtitle = "Banyak pesan berbagi diikuti pesan lain dalam jendela hitung; makna dan kecocokannya belum dinilai.";
     } else if (dt && dt.total_burst_sequences >= 200) {
-      archetype = "Tim Spam Bubble Sejati";
-      subtitle = "Chat kalian jalan kayak ngobrol langsung—nyambung lewat rentetan bubble cepat tanpa nunggu satu paragraf kelar.";
+      archetype = "Rangkaian pesan berurutan";
+      subtitle = "Ada banyak rangkaian beberapa pesan dari pengirim yang sama sebelum balasan; ini hanya pola urutan.";
     } else if (lsm && lsm.overall_lsm >= 0.8) {
-      archetype = "Satu Frekuensi Tanpa Briefing";
-      subtitle = "Ritme kata-kata kecil kalian mirip banget, tanda dua orang yang beneran nyimak setiap detail cerita.";
+      archetype = "Proporsi kategori kata serupa";
+      subtitle = "Kategori kata terpilih memiliki frekuensi relatif serupa; tidak mengukur kedekatan atau saling memahami.";
     } else if (dw && dw.overall_dry_text_pct >= 15) {
-      archetype = "Hemat Energi, Tapi Tetap Ada";
-      subtitle = "Nggak selalu banyak kata di layar, kadang cukup 'ok' atau 'sip' buat bilang aku masih di sini.";
+      archetype = "Pesan cocok pola singkat";
+      subtitle = "Sebagian pesan cocok dengan daftar pola pendek; alasan atau nada di baliknya tidak dapat disimpulkan dari panjang teks.";
     }
 
     const highlights = [];
-    if (conflict) highlights.push({ label: "Rasio Hangat", value: conflict.negative_messages === 0 ? (conflict.positive_messages > 0 ? "Adem" : "0 : 0") : `${conflict.positive_negative_ratio} : 1` });
-    if (lsm && lsm.available) highlights.push({ label: "Sefrekuensi", value: `${Math.round(lsm.overall_lsm * 100)}%` });
-    if (humor) highlights.push({ label: "Ketawa Bareng", value: `${humor.reciprocal_laughter_count}x` });
-    if (resp) highlights.push({ label: "Responsif Cerita", value: `${resp.overall_responsiveness_pct}%` });
-    if (dw && highlights.length < 4) highlights.push({ label: "Porsi Dry Text", value: `${dw.overall_dry_text_pct}%` });
-    if (rt && highlights.length < 4) highlights.push({ label: "Kecepatan Nyaut", value: rt.headline_metric });
+    if (conflict) highlights.push({ label: "Rasio hitungan kata/emoji", value: conflict.positive_negative_ratio === null ? "Tidak terdefinisi" : `${conflict.positive_negative_ratio} : 1` });
+    if (lsm && lsm.available) highlights.push({ label: "Kemiripan frekuensi kata terpilih", value: `${Math.round(lsm.overall_lsm * 100)}%` });
+    if (humor) highlights.push({ label: "Urutan penanda tawa tertulis", value: `${humor.reciprocal_laughter_count}x` });
+    if (resp) highlights.push({ label: "Respons dalam jendela aturan", value: `${resp.overall_responsiveness_pct}%` });
+    if (dw && highlights.length < 4) highlights.push({ label: "Pesan cocok pola singkat", value: `${dw.overall_dry_text_pct}%` });
+    if (rt && highlights.length < 4) highlights.push({ label: "Median jeda balas", value: rt.headline_metric });
     if (highlights.length < 2) {
       highlights.push({ label: "Total Pesan", value: String(summary.total_messages || 0) });
       highlights.push({ label: "Periode", value: summary.period || "-" });
@@ -1131,27 +1123,24 @@
 
     let funFact = "";
     if (conflict && conflict.dramatic_playful_messages >= 20) {
-      funFact = `Plot twist: ${conflict.dramatic_playful_messages} pesan pakai 😭 ternyata cuma ekspresi dramatis/bercanda.`;
+      funFact = `${conflict.dramatic_playful_messages} pesan cocok dengan aturan emoji dramatis; periksa konteksnya.`;
     } else if (conflict && conflict.peak_warm_window) {
-      funFact = `Jam favorit ngobrol hangat: ${conflict.peak_warm_window}.`;
+      funFact = `Penanda positif paling banyak muncul pada kelompok waktu ${conflict.peak_warm_window}.`;
     } else if (dt && dt.total_wait_followup > 0) {
       funFact = `Ada ${dt.total_wait_followup}x pesan susulan setelah nunggu balasan ≥ 5 menit.`;
     }
 
     const prompts = [];
     if (conflict && conflict.peak_tense_window) {
-      prompts.push(`Menurut data chat, momen tegang paling sering muncul di jam ${conflict.peak_tense_window}. Bener nggak sih biasanya pas lagi capek di jam segitu?`);
+      prompts.push(`Daftar penanda negatif paling sering cocok pada kelompok waktu ${conflict.peak_tense_window}. Apakah contoh pesannya menunjukkan pola yang bermakna bagimu?`);
     }
     if (conflict && conflict.repair_by_sender) {
-      const topRep = Object.entries(conflict.repair_by_sender).sort((a, b) => b[1] - a[1])[0];
-      if (topRep && topRep[1] > 0) {
-        prompts.push("Kalau lagi beda pendapat, biasanya siapa yang paling cepet nurunin gengsi buat ngajak baikan duluan?");
-      }
+      prompts.push("Periksa beberapa contoh frasa tindak lanjut yang ditandai. Apakah konteksnya memang permintaan maaf atau upaya memperbaiki percakapan?");
     }
     if (lsm && lsm.available) {
-      prompts.push(`Skor sefrekuensi gaya bahasa kalian ${Math.round(lsm.overall_lsm * 100)}%. Kata atau kebiasaan ngetik apa yang paling sering ketularan dari pasanganmu?`);
+      prompts.push(`Skor kemiripan kategori kata terpilih ${Math.round(lsm.overall_lsm * 100)}%. Kategori mana yang paling banyak berkontribusi pada hitungan ini?`);
     }
-    prompts.push("Dari semua fase chat kalian, bulan atau momen mana yang paling bikin kangen kalau diinget lagi?");
+    prompts.push("Bagian mana dari ringkasan hitungan ini yang sesuai atau tidak sesuai dengan pengalamanmu?");
 
     return {
       archetype,

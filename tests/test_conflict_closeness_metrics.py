@@ -47,6 +47,21 @@ def test_lsm_single_participant_graceful():
     assert res.findings["available"] is False
 
 
+def test_conflict_marker_ratio_is_undefined_without_negative_matches():
+    base = datetime(2025, 4, 2, 19, 0)
+    msgs = [
+        _mk_msg(0, "A", "Senang sekali, terima kasih ya", base),
+        _mk_msg(1, "B", "Aku ikut senang dan makasih", base + timedelta(minutes=1)),
+    ]
+    result = ChatAnalyzer(msgs, {"A", "B"}).analyze_conflict_repair_ratio()
+    assert result.findings["negative_messages"] == 0
+    assert result.findings["positive_negative_ratio"] is None
+    assert "gottman_reference_stable" not in result.findings
+    assert "5:1" not in result.insight
+    assert "5:1" not in result.recommendation
+    assert "tidak mengukur" in result.description.lower()
+
+
 def test_conflict_repair_ratio_detects_episode_and_repair():
     base = datetime(2025, 4, 2, 19, 0)
     msgs = [
@@ -78,6 +93,19 @@ def test_responsiveness_closeness_turns_toward():
     assert res.findings["total_bids"] == 2
     assert res.findings["total_turned_toward"] == 1
     assert res.findings["overall_responsiveness_pct"] == 50.0
+
+
+def test_conflict_marker_ratio_is_undefined_without_any_lexical_hits():
+    base = datetime(2025, 4, 4, 20, 0)
+    msgs = [
+        _mk_msg(0, "A", "Pesan biasa tentang jadwal", base),
+        _mk_msg(1, "B", "Oke, sampai nanti", base + timedelta(minutes=1)),
+    ]
+    result = ChatAnalyzer(msgs, {"A", "B"}).analyze_conflict_repair_ratio()
+    assert result.findings["positive_messages"] == 0
+    assert result.findings["negative_messages"] == 0
+    assert result.findings["positive_negative_ratio"] is None
+    assert "tidak" in result.insight.lower() or "bukan" in result.insight.lower()
 
 
 def test_conflict_repair_zero_episodes_returns_none_and_ignores_negative_sayang():

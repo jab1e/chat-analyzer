@@ -61,6 +61,35 @@ def test_public_web_external_stressor_curhat_excluded_from_conflict():
     assert res.returncode == 0, res.stderr
 
 
+def test_public_web_conflict_marker_ratio_is_undefined_without_negative_hits():
+    node = shutil.which("node")
+    if not node:
+        return
+    script = """
+    const fs = require('fs');
+    global.window = {};
+    eval(fs.readFileSync('public_web/analyzer.js', 'utf8'));
+    const { parseWhatsAppText, analyzeSelected } = window.ChatAnalyzerWeb;
+    const cases = [
+      ['05/04/25 19.00 - A: Senang sekali, terima kasih ya\\n05/04/25 19.01 - B: Aku ikut senang dan makasih', 2],
+      ['05/04/25 19.00 - A: Pesan biasa tentang jadwal\\n05/04/25 19.01 - B: Oke, sampai nanti', 0]
+    ];
+    for (const [chat, expectedPositive] of cases) {
+      const parsed = parseWhatsAppText(chat, false);
+      const result = analyzeSelected(parsed, ['conflict_repair_ratio'])[0];
+      if (result.findings.negative_messages !== 0) throw new Error('Expected no negative markers');
+      if (result.findings.positive_negative_ratio !== null) throw new Error('Expected undefined ratio');
+      if (result.findings.positive_messages !== expectedPositive) throw new Error('Unexpected positive marker count');
+      if (/nyaman|stabil|gottman|5:1/i.test(result.insight + result.status)) throw new Error('Unsupported relationship inference remained');
+    }
+    const empty = analyzeSelected({ messages: [], participants: [], filterStats: {} }, ['conflict_repair_ratio'])[0];
+    if (empty.findings.positive_negative_ratio !== null) throw new Error('Empty input ratio should be undefined');
+    if (!empty.low_sample_warning) throw new Error('Empty text warning missing');
+    """
+    res = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+
+
 def test_public_web_new_social_research_variables():
     node = shutil.which("node")
     if not node:

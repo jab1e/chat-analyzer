@@ -110,11 +110,11 @@ class TestReportingAndResearchDispatch(unittest.TestCase):
         )
         self.assertEqual(
             by_key[AnalysisKey.VALIDATION_SEEKING].name,
-            "Kecenderungan Pencarian Validasi Emosional",
+            "Hitungan Frasa Pola Konfirmasi",
         )
         report = ReportGenerator(results, parser).generate()
         self.assertIn("## 1. Pola Komunikasi Relasional (Deskriptif, Heuristik)", report)
-        self.assertIn("## 7. Kecenderungan Pencarian Validasi Emosional", report)
+        self.assertIn("## 7. Hitungan Frasa Pola Konfirmasi", report)
 
     def test_c_report_dispatch_uses_key_not_display_name(self):
         """Test C: ReportGenerator dispatches by .key even if .name changes."""
@@ -122,7 +122,7 @@ class TestReportingAndResearchDispatch(unittest.TestCase):
 
         real_report = ReportGenerator(results, parser).generate()
         self.assertIn("| Indikasi Heuristik |", real_report)
-        self.assertIn("| Validasi emosional |", real_report)
+        self.assertIn("| Kecocokan frasa |", real_report)
 
         renamed = [
             replace(r, name="Custom Stage Title")
@@ -136,7 +136,7 @@ class TestReportingAndResearchDispatch(unittest.TestCase):
         self.assertIn("## 1. Custom Stage Title", custom_report)
         self.assertIn("| Indikasi Heuristik |", custom_report)
         self.assertIn("## 7. Custom Validation Title", custom_report)
-        self.assertIn("| Validasi emosional |", custom_report)
+        self.assertIn("| Kecocokan frasa |", custom_report)
 
     def test_e_deep_researcher_dispatches_all_keys(self):
         """Test E: DeepResearcher.get_comprehensive_evidence maps all evidence-backed analysis keys."""

@@ -697,42 +697,27 @@ class ChatAnalyzer:
                             examples.append(self._format_legacy_preview(msg, 100))
                         break
             n = len(sender_msgs)
-            if n > 0:
-                p = count / n
-                se = (p * (1 - p) / n) ** 0.5
-                margin = 1.96 * se
-                lower = max(0.0, p - margin)
-                upper = min(1.0, p + margin)
-            else:
-                p = 0.0
-                margin = 0.0
-                lower = 0.0
-                upper = 0.0
+            proportion = count / n if n else 0.0
             findings[sender] = {
                 'count': count,
                 'examples': examples,
                 'sample_size': n,
-                'proportion': round(p, 4),
-                'confidence_interval': round(margin, 3),
-                'confidence_interval_bounds': [round(lower, 4), round(upper, 4)],
+                'proportion': round(proportion, 4),
+                'method_note': 'Counts messages matching fixed phrases; this is a descriptive heuristic, not a validated measure or population estimate.',
             }
 
-        sender_list = list(findings.keys())
-        if len(sender_list) == 2:
-            a, b = sender_list
-            insight = f"{a} mencari validasi ~{findings[a]['count']} kali (N={findings[a]['sample_size']}, CI={findings[a]['confidence_interval']}), {b} ~{findings[b]['count']} kali (N={findings[b]['sample_size']}, CI={findings[b]['confidence_interval']})."
-            if findings[a]['count'] > 5 and findings[a]['count'] > findings[b]['count'] * 3:
-                insight += f" {a} menunjukkan kecenderungan pencarian validasi tinggi (bukan diagnosis 'anxious attachment')."
-        else:
-            insight = "Validasi: " + ", ".join(f"{k}: {v['count']}x (N={v['sample_size']})" for k, v in findings.items())
+        insight = "Penanda frasa yang cocok: " + ", ".join(
+            f"{sender}: {data['count']} dari {data['sample_size']} pesan teks"
+            for sender, data in findings.items()
+        ) + ". Jumlah ini tidak mengukur kebutuhan emosional atau niat."
 
         return self._attach_evidence(AnalysisResult(
             key=AnalysisKey.VALIDATION_SEEKING,
-            name="Kecenderungan Pencarian Validasi Emosional",
-            description="Kebutuhan berulang akan konfirmasi cinta/perhatian/komitmen (indikasi pola komunikasi, bukan diagnosis psikologis)",
+            name="Hitungan Frasa Pola Konfirmasi",
+            description="Jumlah pesan yang cocok dengan pola frasa tetap; bukan ukuran tervalidasi atas kebutuhan konfirmasi, emosi, atau kondisi psikologis.",
             findings=findings,
             insight=insight,
-            recommendation="Butuh kepastian itu manusiawi, terutama saat lelah atau sedang ada hal yang belum jelas. Jika pola ini muncul berulang, catat topik atau situasi yang paling sering memicunya agar bisa dibicarakan langsung secara tenang (bukan sebagai diagnosis klinis atau ukuran trauma).",
+            recommendation="Tinjau contoh pesan dan konteksnya secara langsung. Pola frasa dapat memiliki makna berbeda, dan pesan yang tidak cocok bukan bukti bahwa suatu kebutuhan tidak ada.",
         ))
 
     def analyze_after_read(self) -> AnalysisResult:
@@ -1233,7 +1218,7 @@ class ChatAnalyzer:
         )
 
     def analyze_conflict_repair_ratio(self) -> AnalysisResult:
-        """Hitung rasio afek positif:negatif, episode konflik, repair attempts, dan rebound (Gottman & Levenson, 2004; Meunier & Bumberry, 2017)."""
+        """Count heuristic positive/negative lexical matches and adjacent rule-based sequences."""
         repair_re = re.compile(
             r"(?<!\w)(?:maaf+|maap+|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|"
             r"jangan\s+marah|jgn\s+marah|jangan\s+ngambek|jgn\s+ngambek|damai|baikan|peluk|sini\s+peluk|"
@@ -1295,7 +1280,7 @@ class ChatAnalyzer:
             if repair_re.search(m.content):
                 per_sender[m.sender]["repair_attempts"] += 1
 
-        ratio = round(pos_msgs / neg_msgs, 2) if neg_msgs > 0 else (float(pos_msgs) if pos_msgs > 0 else 0.0)
+        ratio = round(pos_msgs / neg_msgs, 2) if neg_msgs > 0 else None
 
         # Detect conflict episodes: clusters of negative messages within 3 hours
         conflict_episodes: List[Dict[str, object]] = []
@@ -1346,16 +1331,14 @@ class ChatAnalyzer:
         repair_rate = round(repaired_eps / total_eps * 100, 1) if total_eps > 0 else None
         rebound_rate = round(rebound_eps / total_eps * 100, 1) if total_eps > 0 else None
 
-        if neg_msgs == 0 and pos_msgs > 0:
-            ratio_status = "Sangat Positif (tidak ada penanda afek negatif leksikal)"
-        elif ratio >= 5.0:
-            ratio_status = "Di atas acuan 5:1 (hangat / stabil secara deskriptif)"
-        elif ratio >= 2.0:
-            ratio_status = "Moderat (2:1 – 4.9:1; cukup positif namun ada gesekan)"
-        elif ratio >= 0.8:
-            ratio_status = "Rentan (0.8:1 – 1.9:1; afek negatif cukup sering muncul)"
+        if pos_msgs == 0 and neg_msgs == 0:
+            ratio_status = "Tidak ada pesan yang cocok dengan penanda leksikal"
+        elif neg_msgs == 0:
+            ratio_status = "Tidak ada penanda negatif yang terdeteksi; rasio tidak terdefinisi"
+        elif pos_msgs == 0:
+            ratio_status = "Tidak ada penanda positif yang terdeteksi"
         else:
-            ratio_status = "Di bawah 0.8:1 (tekanan afek negatif lebih tinggi dari positif)"
+            ratio_status = "Hitungan deskriptif penanda leksikal; bukan ukuran afek atau kualitas hubungan"
 
         findings = {
             "total_text_messages": len(text_msgs),
@@ -1366,8 +1349,6 @@ class ChatAnalyzer:
             "external_stress_messages": external_stress_msgs,
             "dramatic_playful_messages": dramatic_playful_msgs,
             "positive_negative_ratio": ratio,
-            "gottman_reference_stable": 5.0,
-            "gottman_reference_distressed": 0.8,
             "ratio_status": ratio_status,
             "conflict_episodes_count": total_eps,
             "repair_attempt_rate_pct": repair_rate,
@@ -1376,24 +1357,28 @@ class ChatAnalyzer:
             "conflict_episodes": conflict_episodes[:20],
             "sample_evidence": sample_evidence,
             "limitations": [
-                "Deteksi afek & repair menggunakan kamus leksikal teks (tidak menangkap nada suara, ekspresi wajah, atau sarkasme).",
-                "Acuan 5:1 Gottman berasal dari studi observasi tatap muka pasangan menikah, digunakan di sini hanya sebagai pembanding deskriptif.",
+                "Hitungan adalah kecocokan leksikal heuristik, bukan pengukuran afek, konflik, atau kualitas hubungan; konteks, ironi, sarkasme, dan makna tersirat dapat terlewat.",
+                "Rasio tidak terdefinisi saat tidak ada penanda negatif yang terdeteksi; ketiadaan kecocokan bukan bukti ketiadaan emosi atau konflik.",
+                "Episode, repair, dan rebound ditandai dari aturan teks/jendela pesan, bukan penilaian makna percakapan.",
             ],
         }
-        repair_txt = f"{repair_rate}%" if repair_rate is not None else "N/A (tidak ada episode ketegangan)"
+        ratio_txt = f"{ratio}:1" if ratio is not None else "tidak terdefinisi"
+        repair_txt = f"{repair_rate}%" if repair_rate is not None else "N/A (tidak ada episode terdeteksi)"
         rebound_txt = f"{rebound_rate}%" if rebound_rate is not None else "N/A"
         insight = (
-            f"Rasio afek positif terhadap negatif: **{ratio}:1** ({pos_msgs} positif vs {neg_msgs} negatif) — {ratio_status}. "
-            f"Terdeteksi **{total_eps}** episode ketegangan/konflik, dengan tingkat upaya perbaikan (repair) **{repair_txt}** dan rebound positif **{rebound_txt}**."
+            f"Penanda leksikal: {pos_msgs} pesan cocok dengan daftar positif, {neg_msgs} dengan daftar negatif, "
+            f"dan {neutral_msgs} tidak menunjukkan dominasi salah satunya. Rasio hitungan positif:negatif **{ratio_txt}**; {ratio_status}. "
+            f"Aturan ini menandai {total_eps} rangkaian pesan sebagai kemungkinan episode dan mendeteksi frasa repair pada {repair_txt} "
+            f"serta penanda positif lanjutan pada {rebound_txt}; hasilnya bukan verifikasi makna atau keberhasilan repair."
         )
         recommendation = (
-            "Jika rasio di bawah 5:1 atau rebound rendah, coba perjelas sinyal perbaikan saat berselisih "
-            "(mis. mengakui perasaan pasangan atau memberi jeda tenang sebelum melanjutkan topik)."
+            "Gunakan contoh pesan yang ditandai untuk memeriksa konteksnya. Jangan menafsirkan hitungan ini sebagai ukuran afek, "
+            "stabilitas, konflik, atau kualitas hubungan."
         )
         return AnalysisResult(
             key=AnalysisKey.CONFLICT_REPAIR_RATIO,
-            name="Rasio Afek Positif–Negatif & Perbaikan Konflik",
-            description="Mengukur keseimbangan afek positif vs negatif, episode konflik, repair attempts, dan rebound pascakonflik (Gottman & Levenson, 2004; Meunier & Bumberry, 2017).",
+            name="Hitungan Penanda Kata & Emoji",
+            description="Menghitung kecocokan leksikal heuristik dan rangkaian pesan berbasis aturan; tidak mengukur afek, konflik, atau kualitas hubungan.",
             findings=findings,
             insight=insight,
             recommendation=recommendation,

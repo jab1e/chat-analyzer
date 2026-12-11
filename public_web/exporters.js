@@ -33,7 +33,7 @@
     if (!timelineResult || !timelineResult.findings || !Array.isArray(timelineResult.findings.monthly_data)) return "";
     const monthly = timelineResult.findings.monthly_data;
     if (monthly.length < 2) {
-      return `<div class="chart-card"><h3>Tren Suasana Hangat vs Tegang</h3><p style="margin:0;font-size:0.86rem;color:#57534E;">Minimal butuh 2 bulan chat untuk menggambar grafik tren bulanan.</p></div>`;
+      return `<div class="chart-card"><h3>Tren Penanda Leksikal</h3><p style="margin:0;font-size:0.86rem;color:#57534E;">Minimal butuh 2 bulan dengan pesan teks untuk menggambar tren hitungan.</p></div>`;
     }
     const w = 640, h = 215, pl = 44, pr = 18, pt = 20, pb = 32;
     const pw = w - pl - pr, ph = h - pt - pb;
@@ -56,7 +56,7 @@
       }
       const hitX = Math.max(pl, x - stepW / 2);
       const hitW = (idx === 0 || idx === monthly.length - 1) ? stepW / 2 + 4 : stepW;
-      hits.push(`<rect class="chart-hit" tabindex="0" role="button" aria-label="${esc(m.month)}: Hangat ${((m.positive_rate || 0) * 100).toFixed(1)}%, Tegang ${((m.negative_rate || 0) * 100).toFixed(1)}%" x="${hitX.toFixed(1)}" y="${pt}" width="${hitW.toFixed(1)}" height="${ph}" fill="transparent" data-x="${x.toFixed(1)}" data-yp="${yp.toFixed(1)}" data-yn="${yn.toFixed(1)}" data-month="${esc(m.month)}" data-pos="${((m.positive_rate || 0) * 100).toFixed(1)}" data-neg="${((m.negative_rate || 0) * 100).toFixed(1)}" data-total="${esc(m.total || 0)}" />`);
+      hits.push(`<rect class="chart-hit" tabindex="0" role="button" aria-label="${esc(m.month)}: penanda positif ${((m.positive_rate || 0) * 100).toFixed(1)}%, penanda negatif ${((m.negative_rate || 0) * 100).toFixed(1)}%" x="${hitX.toFixed(1)}" y="${pt}" width="${hitW.toFixed(1)}" height="${ph}" fill="transparent" data-x="${x.toFixed(1)}" data-yp="${yp.toFixed(1)}" data-yn="${yn.toFixed(1)}" data-month="${esc(m.month)}" data-pos="${((m.positive_rate || 0) * 100).toFixed(1)}" data-neg="${((m.negative_rate || 0) * 100).toFixed(1)}" data-total="${esc(m.total || 0)}" />`);
     });
 
     const posLine = catmullRomToBezierPath(posPts, pt, baseY);
@@ -73,7 +73,7 @@
     const uid = Math.random().toString(36).slice(2, 8);
     return `<div class="chart-card emotion-chart-box">
       <div class="chart-head-row">
-        <h3>Tren Suasana Hangat vs Tegang</h3>
+        <h3>Tren Penanda Leksikal</h3>
         <div class="chart-tooltip" aria-live="polite">Sentuh / arahkan kursor ke grafik untuk detail bulan</div>
       </div>
       <svg viewBox="0 0 ${w} ${h}" class="chart-svg">
@@ -98,38 +98,41 @@
         ${xLabels.join("")}
         ${hits.join("")}
       </svg>
-      <div class="legend"><span><i class="dot" style="background:#15803D"></i>Nada Hangat</span><span><i class="dot" style="background:#B45309"></i>Nada Tegang</span></div>
+      <div class="legend"><span><i class="dot" style="background:#15803D"></i>Penanda positif</span><span><i class="dot" style="background:#B45309"></i>Penanda negatif</span></div>
     </div>`;
   }
 
   function buildBalanceMeter(conflictResult) {
     if (!conflictResult || !conflictResult.findings) return "";
     const f = conflictResult.findings;
+    if (!f.total_text_messages) return `<div class="chart-card"><h3>Hitungan Penanda Kata/Emoji</h3><p>Tidak ada pesan teks yang tersedia.</p></div>`;
     const pos = f.positive_messages || 0;
     const neu = f.neutral_messages || 0;
     const neg = f.negative_messages || 0;
     const total = Math.max(pos + neu + neg, 1);
-    const pPos = (pos / total * 100).toFixed(1);
-    const pNeu = (neu / total * 100).toFixed(1);
-    const pNeg = (neg / total * 100).toFixed(1);
+    const hasMessages = pos + neu + neg > 0;
+    const pPos = hasMessages ? (pos / total * 100).toFixed(1) : "0.0";
+    const pNeu = hasMessages ? (neu / total * 100).toFixed(1) : "0.0";
+    const pNeg = hasMessages ? (neg / total * 100).toFixed(1) : "0.0";
     const ctxPills = [];
-    if (f.relational_friction_messages != null) ctxPills.push(`Gesekan relasional: ${esc(f.relational_friction_messages)}`);
-    if (f.external_stress_messages) ctxPills.push(`Curhat fisik/luar: ${esc(f.external_stress_messages)}`);
-    if (f.dramatic_playful_messages) ctxPills.push(`Ekspresi dramatis/bercanda: ${esc(f.dramatic_playful_messages)}`);
+    if (f.relational_friction_messages != null) ctxPills.push(`Pesan bertanda negatif: ${esc(f.relational_friction_messages)}`);
+    if (f.external_stress_messages) ctxPills.push(`Pesan cocok aturan konteks eksternal: ${esc(f.external_stress_messages)}`);
+    if (f.dramatic_playful_messages) ctxPills.push(`Pesan cocok aturan emoji dramatis: ${esc(f.dramatic_playful_messages)}`);
     const ctxLine = ctxPills.length
-      ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(28,25,23,0.08);font-size:0.78rem;color:#57534E;">Peta Situasi: ${ctxPills.join(" · ")}</div>`
+      ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(28,25,23,0.08);font-size:0.78rem;color:#57534E;">Kategori hitungan heuristik: ${ctxPills.join(" · ")}</div>`
       : "";
     return `<div class="chart-card">
-      <h3>Proporsi Nada Pesan</h3>
+      <h3>Hitungan Penanda Kata/Emoji</h3>
+      <p>Jumlah pesan dengan penanda leksikal cocok; satu pesan masuk satu kategori berdasarkan dominasi.</p>
       <div class="seg-track">
-        <div class="seg-pos" style="width:${pPos}%" title="Hangat: ${pos}"></div>
-        <div class="seg-neu" style="width:${pNeu}%" title="Netral: ${neu}"></div>
-        <div class="seg-neg" style="width:${pNeg}%" title="Tegang: ${neg}"></div>
+        <div class="seg-pos" style="width:${pPos}%" title="Penanda positif: ${pos}"></div>
+        <div class="seg-neu" style="width:${pNeu}%" title="Tanpa dominasi penanda positif/negatif: ${neu}"></div>
+        <div class="seg-neg" style="width:${pNeg}%" title="Penanda negatif: ${neg}"></div>
       </div>
       <div class="legend" style="justify-content:space-between;flex-wrap:wrap;">
-        <span><i class="dot" style="background:#15803D"></i>Hangat ${pos} (${pPos}%)</span>
-        <span><i class="dot" style="background:#D6D3D1"></i>Netral ${neu} (${pNeu}%)</span>
-        <span><i class="dot" style="background:#B45309"></i>Tegang ${neg} (${pNeg}%)</span>
+        <span><i class="dot" style="background:#15803D"></i>Penanda positif ${pos} (${pPos}%)</span>
+        <span><i class="dot" style="background:#D6D3D1"></i>Tanpa dominasi ${neu} (${pNeu}%)</span>
+        <span><i class="dot" style="background:#B45309"></i>Penanda negatif ${neg} (${pNeg}%)</span>
       </div>
       ${ctxLine}
     </div>`;
@@ -140,12 +143,12 @@
     const f = respResult.findings;
     const pct = Math.max(0, Math.min(100, Number(f.overall_responsiveness_pct || 0)));
     return `<div class="chart-card">
-      <h3>Tingkat Merespons Cerita &amp; Tanya</h3>
+      <h3>Balasan dalam jendela aturan</h3>
       <div class="bar-row" style="grid-template-columns:1fr 48px;">
         <div class="bar-track" style="height:12px;"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:#15803D;"></div></div>
         <strong>${pct}%</strong>
       </div>
-      <div style="font-size:0.82rem;color:#57534E;margin-top:6px;">${esc(f.total_turned_toward)} dari ${esc(f.total_bids)} momen berbagi direspons utuh.</div>
+      <div style="font-size:0.82rem;color:#57534E;margin-top:6px;">${esc(f.total_turned_toward)} dari ${esc(f.total_bids)} pesan diikuti pesan dari peserta lain dalam jendela hitung. Isi balasan tidak dinilai.</div>
     </div>`;
   }
 
@@ -164,7 +167,7 @@
         guide.setAttribute("x1", x); guide.setAttribute("x2", x); guide.style.opacity = "1";
         dotP.setAttribute("cx", x); dotP.setAttribute("cy", yp); dotP.style.opacity = "1";
         dotN.setAttribute("cx", x); dotN.setAttribute("cy", yn); dotN.style.opacity = "1";
-        tip.textContent = `${hit.getAttribute("data-month")}: Hangat ${hit.getAttribute("data-pos")}% · Tegang ${hit.getAttribute("data-neg")}% (${hit.getAttribute("data-total")} pesan)`;
+        tip.textContent = `${hit.getAttribute("data-month")}: penanda positif ${hit.getAttribute("data-pos")}% · penanda negatif ${hit.getAttribute("data-neg")}% (${hit.getAttribute("data-total")} pesan)`;
       };
       box.querySelectorAll(".chart-hit").forEach((hit) => {
         hit.addEventListener("mouseenter", () => show(hit));
@@ -288,7 +291,7 @@
 <div class="wrap">
   <header class="hero">
     <div class="eyebrow">Jurnal Refleksi Komunikasi</div>
-    <h1>Potret Pola Hangat &amp; Dinamika Chat Kalian</h1>
+    <h1>Ringkasan Pola Pesan Kalian</h1>
     <div class="meta">
       <span><strong>Sumber:</strong> ${esc(summary.filename)}</span>
       <span><strong>Periode:</strong> ${esc(summary.period)}</span>

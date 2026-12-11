@@ -176,10 +176,14 @@ class ReportGenerator:
                     elif trend_dir is None and ('negatif' in trend.lower() or 'positif' in trend.lower()):
                         summary_points.append(f"Keseimbangan leksikal bersih (timeline): {trend}")
             elif r_key == AnalysisKey.CONFLICT_REPAIR_RATIO:
-                ratio = r.findings.get('positive_negative_ratio', 0)
-                eps = r.findings.get('conflict_episodes_count', 0)
-                rep = r.findings.get('repair_attempt_rate_pct', 0)
-                summary_points.append(f"Rasio Afek Positif:Negatif **{ratio}:1** ({eps} episode ketegangan, repair {rep}%)")
+                positive = r.findings.get('positive_messages', 0)
+                negative = r.findings.get('negative_messages', 0)
+                ratio = r.findings.get('positive_negative_ratio')
+                ratio_text = f"{ratio}:1" if ratio is not None else "tidak terdefinisi"
+                summary_points.append(
+                    f"Hitungan heuristik penanda kata/emoji: {positive} positif, {negative} negatif; "
+                    f"rasio hitungan {ratio_text}. Bukan ukuran afek atau kualitas hubungan."
+                )
             elif r_key == AnalysisKey.LINGUISTIC_STYLE_MATCHING and r.findings.get('available'):
                 lsm = r.findings.get('overall_lsm', 0)
                 summary_points.append(f"Linguistic Style Matching (LSM): **{lsm:.3f}** ({r.findings.get('interpretation_level', '')})")
@@ -367,7 +371,7 @@ class ReportGenerator:
                     lines.append("|--------|------|------|----------|---------|----------|")
                     for sender in [a, b]:
                         d = r.findings[sender]
-                        lines.append(f"| Validasi emosional | {d['count']} | — | Kebutuhan konfirmasi cinta/perhatian | {period_str} | {d['count']} kejadian |")
+                        lines.append(f"| Kecocokan frasa | {d['count']} | — | Pesan yang cocok dengan pola frasa tetap; bukan ukuran kebutuhan emosional | {period_str} | {d['count']} kejadian |")
                     lines.append("")
             
             elif r_key == AnalysisKey.DOUBLE_TEXT:

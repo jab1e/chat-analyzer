@@ -25,8 +25,8 @@ class TestT002MathAndCrashFixes(unittest.TestCase):
             char_count=len(content),
         )
 
-    def test_bug002_normal_proportion_wald_ci_and_denominator(self):
-        """Normal p (e.g. 2/10 = 0.2) uses SE = sqrt(p*(1-p)/N), not sqrt(p)."""
+    def test_validation_phrase_counts_do_not_claim_sampling_uncertainty(self):
+        """Heuristic phrase matches are descriptive, not a population estimate."""
         msgs = [
             self._make_msg("Aku", "Sayang kan?", 0),
             self._make_msg("Aku", "Kamu sayang aku", 1),
@@ -37,59 +37,39 @@ class TestT002MathAndCrashFixes(unittest.TestCase):
         res = analyzer.analyze_validation_seeking()
         aku = res.findings["Aku"]
 
-        n = 10
-        p = 2 / n
-        expected_margin = round(1.96 * math.sqrt(p * (1 - p) / n), 3)
-        self.assertEqual(aku["sample_size"], n)
-        self.assertAlmostEqual(aku["proportion"], round(p, 4), places=4)
-        self.assertAlmostEqual(aku["confidence_interval"], expected_margin, places=3)
-        lo, hi = aku["confidence_interval_bounds"]
-        self.assertGreaterEqual(lo, 0.0)
-        self.assertLessEqual(hi, 1.0)
-        self.assertLessEqual(lo, p)
-        self.assertGreaterEqual(hi, p)
+        self.assertEqual(aku["sample_size"], 10)
+        self.assertEqual(aku["proportion"], 0.2)
+        self.assertNotIn("confidence_interval", aku)
+        self.assertNotIn("confidence_interval_bounds", aku)
+        self.assertIn("matching", aku["method_note"].lower())
 
-    def test_bug002_p_equals_zero(self):
-        """p = 0 produces CI margin 0 and bounds [0.0, 0.0]."""
+    def test_validation_phrase_zero_matches_is_a_zero_count_not_a_ci(self):
+        """No regex matches is reported descriptively without an inferential interval."""
         msgs = [self._make_msg("Aku", "Halo", i) for i in range(5)]
         msgs.append(self._make_msg("Dia", "Hai", 10))
         res = ChatAnalyzer(msgs, {"Aku", "Dia"}).analyze_validation_seeking()
         aku = res.findings["Aku"]
         self.assertEqual(aku["count"], 0)
-        self.assertEqual(aku["confidence_interval"], 0.0)
-        self.assertEqual(aku["confidence_interval_bounds"], [0.0, 0.0])
+        self.assertEqual(aku["proportion"], 0.0)
+        self.assertNotIn("confidence_interval", aku)
+        self.assertNotIn("confidence_interval_bounds", aku)
 
-    def test_bug002_p_equals_one(self):
-        """p = 1 produces CI margin 0 and bounds [1.0, 1.0] (not > 1.0)."""
+    def test_all_messages_matching_reports_count_without_ci(self):
         msgs = [self._make_msg("Aku", "Sayang kan?", i) for i in range(5)]
         msgs.append(self._make_msg("Dia", "Iya", 10))
-        res = ChatAnalyzer(msgs, {"Aku", "Dia"}).analyze_validation_seeking()
-        aku = res.findings["Aku"]
-        self.assertEqual(aku["count"], 5)
-        self.assertEqual(aku["confidence_interval"], 0.0)
-        self.assertEqual(aku["confidence_interval_bounds"], [1.0, 1.0])
+        aku = ChatAnalyzer(msgs, {"Aku", "Dia"}).analyze_validation_seeking().findings["Aku"]
+        self.assertEqual(aku["count"], aku["sample_size"])
+        self.assertEqual(aku["proportion"], 1.0)
+        self.assertNotIn("confidence_interval", aku)
+        self.assertNotIn("confidence_interval_bounds", aku)
 
-    def test_bug002_n_equals_zero(self):
-        """N = 0 participant in participants set handles division by zero safely."""
+    def test_zero_message_participant_has_zero_count_without_ci(self):
         msgs = [self._make_msg("Aku", "Sayang kan?", 0)]
-        res = ChatAnalyzer(msgs, {"Aku", "Ghost"}).analyze_validation_seeking()
-        ghost = res.findings["Ghost"]
+        ghost = ChatAnalyzer(msgs, {"Aku", "Ghost"}).analyze_validation_seeking().findings["Ghost"]
         self.assertEqual(ghost["sample_size"], 0)
-        self.assertEqual(ghost["confidence_interval"], 0.0)
-        self.assertEqual(ghost["confidence_interval_bounds"], [0.0, 0.0])
-
-    def test_bug002_clamped_bounds_within_unit_interval(self):
-        """Even with small N where Wald margin exceeds p or 1-p, bounds stay in [0, 1]."""
-        msgs = [
-            self._make_msg("Aku", "Sayang kan?", 0),
-            self._make_msg("Aku", "Halo", 1),
-            self._make_msg("Aku", "Hai", 2),
-            self._make_msg("Dia", "Ok", 3),
-        ]
-        res = ChatAnalyzer(msgs, {"Aku", "Dia"}).analyze_validation_seeking()
-        lo, hi = res.findings["Aku"]["confidence_interval_bounds"]
-        self.assertGreaterEqual(lo, 0.0)
-        self.assertLessEqual(hi, 1.0)
+        self.assertEqual(ghost["proportion"], 0.0)
+        self.assertNotIn("confidence_interval", ghost)
+        self.assertNotIn("confidence_interval_bounds", ghost)
 
     def test_bug003_a_zero_b_positive(self):
         """Participant A has 0 avg words, B has positive avg words -> no crash, report stable."""
