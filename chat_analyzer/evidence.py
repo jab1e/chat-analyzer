@@ -357,13 +357,16 @@ _WORD_TOKEN_RE = re.compile(r"[\w']+")
 _CLASSIFIER_POS_WORDS: Tuple[str, ...] = (
     "senang", "bahagia", "syukur", "cinta", "sayang", "love", "happy",
     "great", "good", "mantap", "keren", "bagus", "hebat", "terima kasih",
-    "makasih", "thanks", "senyum", "tawa", "haha", "wkwk",
-    "😊", "😍", "❤️", "🥰", "😘",
+    "makasih", "thanks", "senyum", "tawa", "haha", "wkwk", "awokawok",
+    "ngakak", "gemes", "kangen", "semangat", "slay", "cuan", "gacor",
+    "gaskeun", "delulu",
+    "🎉", "😊", "😍", "❤️", "🥰", "😘",
 )
 _CLASSIFIER_NEG_WORDS: Tuple[str, ...] = (
     "sedih", "kecewa", "marah", "sakit", "pusing", "stress", "capek",
     "lelah", "bosan", "jenuh", "benci", "munyak", "tolol", "bodoh",
     "goblok", "anjing", "bangsat", "fuck", "shit", "damn",
+    "bete", "kesel", "males", "mager", "gabut", "cringe", "zonk", "garing",
     "😭", "😢", "😡", "😤", "💔", "😞", "😔",
 )
 

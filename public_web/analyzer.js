@@ -145,8 +145,8 @@
     }
   ];
 
-  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang+|syg+|sygku|lov|luv|lucu+|gemes|rindu|kangen|kgn|happy|great|good|mantap|keren|bagus|hebat|makasih+|makasi|mksh|mksih|thanks|tq|ty|senyum|tawa|semangat|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)/gi;
-  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|bete|bt(?!\s+(?:apa|makan|beli|besok|aku|ak|km|kamu|dia|itu|ini|yg|yang|klo|kalau|bikin|bayar|cari|ngapain)\b)|kesel|kesal|ngambek|pundung|ngeselin|nyebelin|sebel|sebal|terserah|serah|males|malas|badmood|bad\s+mood|overthinking|ovt|cuek|jutek|read\s+doang|sibuk\s+terus|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
+  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang+|syg+|sygku|lov|luv|lucu+|gemes|rindu|kangen|kgn|happy|great|good|mantap|keren|bagus|hebat|makasih+|makasi|mksh|mksih|thanks|tq|ty|senyum|tawa|awok(?:awok)?|ngakak+|kwkw+|slay|gaskeun|semangat|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)/gi;
+  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|bete|bt(?!\s+(?:apa|makan|beli|besok|aku|ak|km|kamu|dia|itu|ini|yg|yang|klo|kalau|bikin|bayar|cari|ngapain)\b)|kesel|kesal|ngambek|pundung|ngeselin|nyebelin|sebel|sebal|terserah|serah|males|malas|mager|gabut|garing|zonk|cringe|badmood|bad\s+mood|overthinking|ovt|cuek|jutek|read\s+doang|sibuk\s+terus|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
   const POS_EMOJI_RE = /(?:\u2764\ufe0f?|😊|😍|🥰|😘)/g;
   const NEG_EMOJI_RE = /(?:😢|😡|😤|💔|😞|😔)/g;
   const DRAMATIC_EMOJI_RE = /😭/g;
@@ -160,7 +160,7 @@
   const DRY_TEXT_RE = /^(?:y|ya|oh|o|oo+|ok|oke|oke\s+deh|hm+|hmm+|sip|sip\s+deh|k|iya|iya\s+deh|gt|oh\s+gitu|o\s+gt|emg|gpp|ywdh|yaudah|ydh|yowes|terserah|serah)\.?$/i;
   const CAPITALIZATION_RE = /(?<!\w)(?:berhasil|lulus|diterima|dapet|dapat\s+kerja|menang|(?:akhirnya|alhamdulillah)\s+(?:\S+\s+){0,2}(?:lulus|diterima|dapet|dapat|berhasil|menang|acc|wisuda|sempro|sidang|kelar|selesai|nikah|tunangan|naik\s+gaji|promosi)|yeay|yay|seneng\s+banget|senang\s+banget|got\s+the\s+job|promoted|passed|accepted)(?!\w)/i;
   const CELEBRATION_RE = /(?<!\w)(?:selamat|congrats|keren|hebat|bangga|ikut\s+senang|ikut\s+seneng|mantap|proud|awesome|yay)(?!\w)|🎉|🥳|👏|❤️/i;
-  const HUMOR_RE = /(?<!\w)(?:w[wk]{3,}|ha(?:ha)+h?|he(?:he)+h?|hi(?:hi)+h?|xi(?:xi)+|kwkw+|awok(?:awok)+|ngakak+)(?!\w)|😂|🤣|😆/i;
+  const HUMOR_RE = /(?<!\w)(?:w[wk]{3,}|ha(?:ha)+h?|he(?:he)+h?|hi(?:hi)+h?|xi(?:xi)+|kwkw+|awok(?:awok)+|ngakak+|anjay+|goks+)(?!\w)|😂|🤣|😆/i;
   const AFFECTION_RE = /(?<!\w)(?:sayang+|syng+|syg+|sygku|ayang|ay|beb|bebe|bub|say|babe|yank|cinta|lov|luv|love|kangen|kgn|rindu|gemes|lucu+|makasih+|makasi|mksh|mksih|terima\s+kasih|tq|ty|semangat|peluk|hug|miss\s+you|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)|❤️|🥰|😘|🤗/i;
   const VALIDATION_RES = [
     /(?<!\w)(?:masih|beneran|serius|emang|km|kamu|kmu|you)\s+(?:masih\s+)?(?:sayang|cinta|love)(?:\s+(?!km\b|kamu\b|kmu\b|lu\b|lo\b)\S+){0,2}\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b(?:\s*\?|\s*$)|^\s*(?:masih\s+)?(?:sayang|cinta|love)\s+(?:kan|yah|ya|ga|gak|nggak|enggak|right)\b\s*\??\s*$/i,

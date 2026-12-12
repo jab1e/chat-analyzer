@@ -530,8 +530,8 @@ class ChatAnalyzer:
     def analyze_emotion_timeline(self) -> AnalysisResult:
         """8. Perubahan emosi sepanjang waktu (berbulan)"""
         # Sederhana: hitung kata positif/negatif per bulan
-        positive_words = ['senang', 'bahagia', 'syukur', 'cinta', 'sayang', 'love', 'happy', 'great', 'good', 'mantap', 'keren', 'bagus', 'hebat', 'terima kasih', 'makasih', 'thanks', 'senyum', 'tawa', 'haha', 'wkwk', '😊', '😍', '❤️', '🥰', '😘']
-        negative_words = ['sedih', 'kecewa', 'marah', 'sakit', 'pusing', 'stress', 'capek', 'lelah', 'bosan', 'jenuh', 'benci', 'munyak', 'tolol', 'bodoh', 'goblok', 'anjing', 'bangsat', 'fuck', 'shit', 'damn', '😭', '😢', '😡', '😤', '💔', '😞', '😔']
+        positive_words = ['senang', 'bahagia', 'syukur', 'cinta', 'sayang', 'love', 'happy', 'great', 'good', 'mantap', 'keren', 'bagus', 'hebat', 'terima kasih', 'makasih', 'thanks', 'senyum', 'tawa', 'haha', 'wkwk', 'awokawok', 'ngakak', 'gemes', 'kangen', 'semangat', 'slay', 'cuan', 'gacor', 'gaskeun', 'delulu', '🎉', '😊', '😍', '❤️', '🥰', '😘']
+        negative_words = ['sedih', 'kecewa', 'marah', 'sakit', 'pusing', 'stress', 'capek', 'lelah', 'bosan', 'jenuh', 'benci', 'munyak', 'tolol', 'bodoh', 'goblok', 'anjing', 'bangsat', 'fuck', 'shit', 'damn', 'bete', 'kesel', 'males', 'mager', 'gabut', 'cringe', 'zonk', 'garing', '😭', '😢', '😡', '😤', '💔', '😞', '😔']
 
         monthly = defaultdict(lambda: {'pos': 0, 'neg': 0, 'total': 0, 'senders': defaultdict(lambda: {'pos': 0, 'neg': 0})})
 

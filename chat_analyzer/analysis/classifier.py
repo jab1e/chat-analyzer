@@ -106,8 +106,8 @@ def _compute_metrics_impl(messages: Sequence[Message], a: str, b: str, seg: Segm
                     val_b += 1
                 break
 
-    pos_words = ['senang', 'bahagia', 'syukur', 'cinta', 'sayang', 'love', 'happy', 'great', 'good', 'mantap', 'keren', 'bagus', 'hebat', 'terima kasih', 'makasih', 'thanks', 'senyum', 'tawa', 'haha', 'wkwk', '😊', '😍', '❤️', '🥰', '😘']
-    neg_words = ['sedih', 'kecewa', 'marah', 'sakit', 'pusing', 'stress', 'capek', 'lelah', 'bosan', 'jenuh', 'benci', 'munyak', 'tolol', 'bodoh', 'goblok', 'anjing', 'bangsat', 'fuck', 'shit', 'damn', '😭', '😢', '😡', '😤', '💔', '😞', '😔']
+    pos_words = ['senang', 'bahagia', 'syukur', 'cinta', 'sayang', 'love', 'happy', 'great', 'good', 'mantap', 'keren', 'bagus', 'hebat', 'terima kasih', 'makasih', 'thanks', 'senyum', 'tawa', 'haha', 'wkwk', 'awokawok', 'ngakak', 'gemes', 'kangen', 'semangat', 'slay', 'cuan', 'gacor', 'gaskeun', 'delulu', '🎉', '😊', '😍', '❤️', '🥰', '😘']
+    neg_words = ['sedih', 'kecewa', 'marah', 'sakit', 'pusing', 'stress', 'capek', 'lelah', 'bosan', 'jenuh', 'benci', 'munyak', 'tolol', 'bodoh', 'goblok', 'anjing', 'bangsat', 'fuck', 'shit', 'damn', 'bete', 'kesel', 'males', 'mager', 'gabut', 'cringe', 'zonk', 'garing', '😭', '😢', '😡', '😤', '💔', '😞', '😔']
 
     for msg in messages:
         cl = msg.content.lower()

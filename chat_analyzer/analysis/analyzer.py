@@ -66,6 +66,16 @@ _POSITIVE_LEXICAL_PATTERNS = (
     r"jangan\s+lupa\s+makan",
     r"ha(?:ha)+h?",
     r"wk(?:wk)+w?k?",
+    # 2024 viral slang with clear valence (Kompas/Detik/Wolipop listicles)
+    r"awok(?:awok)+",
+    r"ngakak+",
+    r"kwkw+",
+    r"slay+",
+    r"cuan",
+    r"gacor",
+    r"gaskeun",
+    r"gws",
+    r"ily",
 )
 
 _NEGATIVE_LEXICAL_PATTERNS = (
@@ -111,6 +121,12 @@ _NEGATIVE_LEXICAL_PATTERNS = (
     r"fuck",
     r"shit",
     r"damn",
+    # 2024 viral slang negatives (Kompas/Detik/Wolipop listicles)
+    r"gabut",
+    r"garing",
+    r"zonk",
+    r"cringe",
+    r"mager",
 )
 
 _POS_LEXICAL_RE = re.compile(
