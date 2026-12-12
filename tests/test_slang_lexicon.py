@@ -22,6 +22,11 @@ from chat_analyzer.models import AnalysisKey, Message, MessageType
         "gacor abis, mantap",
         "gws ya semoga cepat sembuh",
         "ily banget deh",
+        "josjis, mantul abis",
+        "gokil sih ini keren banget",
+        "wadidaw, cakep banget",
+        "hoki banget hari ini",
+        "mantep, kece parah",
     ],
 )
 def test_positive_slang_yields_positive_hits(text):
@@ -36,11 +41,20 @@ def test_positive_slang_yields_positive_hits(text):
         "zonk total rencananya",
         "cringe bgt kelakuannya",
         "garing, gak lucu sama sekali",
+        "kzl banget hari ini",
+        "salty abis, toxic pula",
+        "gajelas banget obrolannya",
+        "ancur nih rencana",
     ],
 )
 def test_negative_slang_yields_negative_hits(text):
     pos, neg = _extract_lexical_signals(text)
     assert neg > pos, f"expected negative dominance in {text!r}, got pos={pos} neg={neg}"
+
+
+def test_negated_positive_does_not_count():
+    pos, neg = _extract_lexical_signals("gak mantap sama sekali")
+    assert pos == 0, f"negated positive should not count, got pos={pos}"
 
 
 @pytest.mark.parametrize(

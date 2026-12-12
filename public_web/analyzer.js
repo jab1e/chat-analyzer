@@ -145,13 +145,13 @@
     }
   ];
 
-  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang+|syg+|sygku|lov|luv|lucu+|gemes|rindu|kangen|kgn|happy|great|good|mantap|keren|bagus|hebat|makasih+|makasi|mksh|mksih|thanks|tq|ty|senyum|tawa|awok(?:awok)?|ngakak+|kwkw+|slay|gaskeun|semangat|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)/gi;
-  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|bete|bt(?!\s+(?:apa|makan|beli|besok|aku|ak|km|kamu|dia|itu|ini|yg|yang|klo|kalau|bikin|bayar|cari|ngapain)\b)|kesel|kesal|ngambek|pundung|ngeselin|nyebelin|sebel|sebal|terserah|serah|males|malas|mager|gabut|garing|zonk|cringe|badmood|bad\s+mood|overthinking|ovt|cuek|jutek|read\s+doang|sibuk\s+terus|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
+  const POS_WORDS_RE = /(?<!\w)(?:terima\s+kasih|senang|bahagia|syukur|cinta|sayang+|syg+|sygku|lov|luv|lucu+|gemes|rindu|kangen|kgn|happy|great|good|mantap|mant[ae]p|mantul|keren|bagus|hebat|makasih+|makasi|mksh|mksih|thanks|tq|ty|senyum|tawa|awok(?:awok)?|ngakak+|kwkw+|slay|gaskeun|josjis|gokil|wadidaw|hoki|semangat|hati-?hati|ati2|kabarin\s+ya|selamat\s+sampai|jangan\s+lupa\s+makan)(?!\w)/gi;
+  const NEG_WORDS_RE = /(?<!\w)(?:sedih|kecewa|marah|sakit|pusing|stress|capek|lelah|bosan|jenuh|benci|munyak|bete|bt(?!\s+(?:apa|makan|beli|besok|aku|ak|km|kamu|dia|itu|ini|yg|yang|klo|kalau|bikin|bayar|cari|ngapain)\b)|kesel|kesal|ngambek|pundung|ngeselin|nyebelin|sebel|sebal|terserah|serah|males|malas|mager|gabut|garing|zonk|cringe|kzl|salty|toxic|gajelas|ancur|badmood|bad\s+mood|overthinking|ovt|cuek|jutek|read\s+doang|sibuk\s+terus|tolol|bodoh|goblok|anjing|bangsat|fuck|shit|damn)(?!\w)/gi;
   const POS_EMOJI_RE = /(?:\u2764\ufe0f?|😊|😍|🥰|😘)/g;
   const NEG_EMOJI_RE = /(?:😢|😡|😤|💔|😞|😔)/g;
   const DRAMATIC_EMOJI_RE = /😭/g;
   const CASUAL_EXCLAMATION_RE = /(?<!\w)(?:anjing|anjir|njir|bejir|goblok|tolol|bodoh|bangsat|fuck|shit|damn)(?!\w)/i;
-  const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont", "didn't", "didnt", "isn't", "isnt", "wasn't", "wasnt", "won't", "wont"]);
+  const NEGATION_WORDS = new Set(["tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "gk", "engga", "gaa", "bukan", "jangan", "kurang", "belum", "not", "no", "never", "don't", "dont", "didn't", "didnt", "isn't", "isnt", "wasn't", "wasnt", "won't", "wont"]);
   const EXTERNAL_STRESSOR_RE = /(?<!\w)(?:kerjaan|kantor|bos|atasan|klien|client|meeting|deadline|tugas|skripsi|kuliah|dosen|macet|hujan|lembur|revisi|ujian|office|work|traffic|exam|laptop|error|perut|kepala|badan|demam|batuk|pilek|flu|ngantuk|lapar|laper|obat|dokter|haid|mens|pms|pegel|pegal|mandi|bangun)(?!\w)/i;
   const RELATIONAL_YOU_RE = /(?<!\w)(?:kamu|km|kau|lu|lo|kmu|you|kita|kalian)(?!\w)/i;
   const REPAIR_RE = /(?<!\w)(?:maaf+|maap+|maafin|maapin|maafkan|sorry|minta\s+maaf|salahku|salah\s+aku|aku\s+salah|aku\s+khilaf|jangan\s+marah|jgn\s+marah|jangan\s+ngambek|jgn\s+ngambek|damai|baikan|peluk|sini\s+peluk|ngerti\s+kok|iya\s+deh|my\s+bad|forgive|it'?s\s+okay|gapapa|gak\s+papa|ga\s+papa|nggak\s+papa|gpp+)(?!\w)/i;

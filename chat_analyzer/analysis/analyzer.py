@@ -42,6 +42,7 @@ _POSITIVE_LEXICAL_PATTERNS = (
     r"great",
     r"good",
     r"mantap",
+    r"mant[ae]p",
     r"keren",
     r"bagus",
     r"hebat",
@@ -76,6 +77,16 @@ _POSITIVE_LEXICAL_PATTERNS = (
     r"gaskeun",
     r"gws",
     r"ily",
+    # 2025-2026 slang with clear valence (Detik/Kumparan/Mamikos/NoLimit listicles)
+    r"mantul",
+    r"mantaap",
+    r"gokil",
+    r"wadidaw",
+    r"kece",
+    r"cakep",
+    r"savage",
+    r"banger",
+    r"hoki",
 )
 
 _NEGATIVE_LEXICAL_PATTERNS = (
@@ -127,6 +138,15 @@ _NEGATIVE_LEXICAL_PATTERNS = (
     r"zonk",
     r"cringe",
     r"mager",
+    # 2025-2026 slang with clear valence (Detik/Kumparan/Mamikos/NoLimit listicles)
+    r"kzl",
+    r"salty",
+    r"toxic",
+    r"red\s+flag",
+    r"yikes",
+    r"gajelas",
+    r"ancur",
+    r"bapuk",
 )
 
 _POS_LEXICAL_RE = re.compile(
@@ -144,7 +164,7 @@ _DRAMATIC_EMOJI_RE = re.compile(r"😭")
 _CASUAL_EXCLAMATION_RE = re.compile(r"(?<!\w)(?:anjing|anjir|njir|bejir|goblok|tolol|bodoh|bangsat|fuck|shit|damn)(?!\w)", re.IGNORECASE)
 
 _NEGATION_WORDS = frozenset({
-    "tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk",
+    "tidak", "tak", "ga", "gak", "nggak", "enggak", "tdk", "gk", "engga", "gaa",
     "bukan", "jangan", "kurang", "belum",
     "not", "no", "never",
     "don't", "dont", "didn't", "didnt",
