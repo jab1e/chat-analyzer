@@ -359,7 +359,7 @@ _CLASSIFIER_POS_WORDS: Tuple[str, ...] = (
     "great", "good", "mantap", "mantep", "mantul", "mantaap", "keren", "bagus", "hebat", "terima kasih",
     "makasih", "thanks", "senyum", "tawa", "haha", "wkwk", "awokawok",
     "ngakak", "gemes", "kangen", "semangat", "slay", "cuan", "gacor",
-    "gaskeun", "delulu", "josjis",
+    "gaskeun", "delulu", "josjis", "gokil", "wadidaw", "hoki",
     "🎉", "😊", "😍", "❤️", "🥰", "😘",
 )
 _CLASSIFIER_NEG_WORDS: Tuple[str, ...] = (
@@ -367,6 +367,7 @@ _CLASSIFIER_NEG_WORDS: Tuple[str, ...] = (
     "lelah", "bosan", "jenuh", "benci", "munyak", "tolol", "bodoh",
     "goblok", "anjing", "bangsat", "fuck", "shit", "damn",
     "bete", "kesel", "males", "mager", "gabut", "cringe", "zonk", "garing",
+    "kzl", "salty", "toxic", "gajelas", "ancur",
     "😭", "😢", "😡", "😤", "💔", "😞", "😔",
 )
 
